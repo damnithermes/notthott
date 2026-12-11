@@ -32,10 +32,11 @@ import search
 import absence
 import quest as quest_data
 
-# The AGPL source offer lives in every footer but the front door's, so it
+# The AGPL source offer lives in every footer, the front door's included, so it
 # cannot drift from the licence: §13 wants a visitor to be able to reach the
-# Corresponding Source. The front door's quiet two-line footer is the one
-# exception the card t_d613c743 declares; every other page keeps the offer.
+# Corresponding Source from the page they arrive on. It is a licence
+# obligation, not a build receipt, so t_d613c743 moves the receipt to the proof
+# pages and leaves this line where it was.
 # One constant, one owner: the repository moved to ianweedlun/notthott on
 # 2026-12-08, and every footer link follows this pair rather than repeating it.
 SOURCE_URL = "https://github.com/ianweedlun/notthott"
@@ -393,10 +394,10 @@ def _provenance_for(block, context):
 def _attach_receipt(schema_id, document, blocks, context):
     """Put the page's receipt in its footer, straight from the projection.
 
-    A quiet front-door footer carries no receipt: its two lines are the count
-    and the disclaimer, and the build and gate names live on `/how` and
-    `/prove`. `_footer(front_door=True)` marks it; every other footer is
-    annotated exactly as before.
+    A quiet front-door footer carries no receipt: its lines are the count,
+    the disclaimer and the source offer, and the build and gate names live on
+    `/how` and `/prove`. `_footer(front_door=True)` marks it; every other
+    footer is annotated exactly as before.
     """
     page = _receipts_projection()["pages"].get(schema_id)
     footer = next((block for block in blocks if block.get("kind") == "footer"), None)
@@ -774,14 +775,14 @@ def _kind_links(document):
 
 
 def _footer(document, front_door=False):
-    """The read-model count and the disclaimer; the front door carries only those.
+    """The count, the disclaimer and the source offer; the front door carries those.
 
     The build and gate receipt belongs on the pages that prove how the site is
     made (`/how` and `/prove`), which already render it. A first-time visitor's
-    last impression is the one line they can check and the disclaimer, not our
-    file layout. `front_door` asks for a quiet footer: two lines, no projected
-    receipt and no release identity, but it keeps the AGPL source link. Every
-    other page keeps the "Built" stamp, the receipt and the source link too.
+    last impression is the one line they can check, the disclaimer and the
+    licence's source offer, not our file layout. `front_door` asks for a quiet
+    footer: no projected receipt and no release identity, and no `Built` stamp.
+    Every other page keeps the stamp and the receipt as before.
     """
     counts = document.get("counts") or {}
     bits = [
