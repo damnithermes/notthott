@@ -5843,11 +5843,23 @@ def case_flip_scan_page(ctx):
         if needle not in text:
             _fail("flip-scan-page", f"the composed page draws {needle!r}",
                   text[:1800])
-    # `/vendor-watch` is an alias, not a second page: same request, same bytes.
+    # `/vendor-watch` is an alias, not a second page: the two URLs draw the same
+    # sections from the same snapshot, and each page's construction link names
+    # the URL the visitor is on (the surface table keys a link per route).
     alias_status, alias = _screen_response(ctx, "/vendor-watch")
-    if alias_status != 200 or alias != text:
+
+    def _without_receipt_href(body):
+        return re.sub(r'href="/prove\?page=[^"]*"', 'href="/prove"', body)
+
+    if alias_status != 200 or _without_receipt_href(alias) != _without_receipt_href(text):
         _fail("flip-scan-page", "the alias answers the same page",
               f"{alias_status}, {_first_difference(alias, text)}")
+    if 'page=%2Fvendor-watch&amp;claim=how-made' not in alias:
+        _fail("flip-scan-page", "the alias's receipt names /vendor-watch",
+              alias[-600:])
+    if 'page=%2Fflip-scan&amp;claim=how-made' not in text:
+        _fail("flip-scan-page", "the canonical page's receipt names /flip-scan",
+              text[-600:])
     # The data chip in the footer is the page's own freshness claim, and it
     # reads the same block the notice above the table reads: "when read" is
     # `_auction_detail`'s wording and appears nowhere else, so a footer that

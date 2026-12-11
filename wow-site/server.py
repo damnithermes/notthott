@@ -2276,9 +2276,10 @@ def _parse_id(raw):
 
 
 # `/vendor-watch` is the flip scan's old name for the same market page: one
-# page answers both, and every old link and every ask.py route keeps working.
-# The alias is resolved once, so the page's own proof link names the canonical
-# URL instead of handing a reader a second receipt for one document.
+# page answers both, so every old link and every ask.py route keeps working.
+# The route is what is canonicalised, not the URL: the page's construction
+# link still names the route the visitor asked for, because the surface table
+# keys one proven page per route.
 ALIASES = {"/vendor-watch": "/flip-scan"}
 
 
@@ -2590,8 +2591,10 @@ def respond(path, query, read_db, kb_db, character_dir=None, *, method="GET",
     # including a door's query and a failed request's exact key.
     if response.content_type == HTML:
         from html import escape
-        page = canonical_path(path) + ("?" + urlencode(query, doseq=True)
-                                       if query else "")
+        # The receipt names the URL the visitor is on: each documented route,
+        # alias or not, keeps the page-keyed construction link the surface
+        # table's own row asks for.
+        page = path + ("?" + urlencode(query, doseq=True) if query else "")
         href = ('href="' + escape(view.receipts.prove_url(page), quote=True)
                 + '"').encode("utf-8")
         response = response._replace(body=response.body.replace(
