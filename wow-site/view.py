@@ -3887,6 +3887,7 @@ def auction_vendor_watch_page(document):
             _cell(_auction_money(row.get("ah_median"))),
             _cell(row.get("total_listings")),
             _cell(row.get("total_units")),
+            _cell(_auction_money(row.get("market_unit"))),
             _cell(_auction_money(row.get("net_at_market"))),
             _cell(f"{float(row.get('ratio_at_market') or 0):g}x"),
             _cell(_vendor_stock(row)),
@@ -3894,17 +3895,20 @@ def auction_vendor_watch_page(document):
     if rows:
         blocks.append({
             "kind": "prose", "title": "How the ranking recomputes",
-            "text": ("Ranked on Net at market: the depth price less the cut and "
-                     "the vendor price. Recompute any row from the printed "
-                     "columns. No total is summed here, on purpose: a margin per "
-                     "unit does not add up across books of different depth."),
+            "text": ("Ranked on Net at market: the depth price (the qty-weighted "
+                     "price of the cheapest 15% of units) less the cut and the "
+                     "vendor price, so int(Depth price x (1 - cut)) - Vendor "
+                     "price = Net at market for every row. No total is summed "
+                     "here, on purpose: a margin per unit does not add up across "
+                     "books of different depth."),
         })
         blocks.append({
             "kind": "section",
             "title": f"Vendor flips ({len(rows)})",
             "columns": ["#", "Item", "Name", "Vendor price", "Sold by", "Book",
                         "Cheapest ask", "Units at ask", "Median", "Listings",
-                        "Units", "Net at market", "Over vendor", "Stock"],
+                        "Units", "Depth price", "Net at market", "Over vendor",
+                        "Stock"],
             "rows": rows,
         })
     else:
