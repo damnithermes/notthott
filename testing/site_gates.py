@@ -189,6 +189,8 @@ What this refuses:
                      the page or its hover card, the page never carries both it
                      and "Source is unverified", and an aggregate-only item
                      keeps its own chip and notice unchanged
+  prove-page         page + claim construction proof and named cannot-prove index
+  prove-golden       the item construction proof is byte-compared
   receipt-line       the footer receipt is the committed projection, not a
                      hand-written mapping: receipts.py --check matches both
                      tables, every shipped page's receipt carries its entry
@@ -578,7 +580,7 @@ EXPECTED_SCHEMAS = ("search-results", "item-page", "item-tooltip", "quest-page",
                     "wow-auction-flip-scan/1", "wow-auction-vendor-watch/1",
                     "wow-auction-professions/1",
                     "ask-menu", "chat-page", "addon-install", "about-page",
-                    "thanks-page", "how-page", "gaps-page", "timeline-page",
+                    "thanks-page", "how-page", "prove-page", "gaps-page", "timeline-page",
                     "roadmap-page",
                     "stats-dashboard/1",
                     "pulse-page",
@@ -8599,6 +8601,73 @@ def _check_claims(case, ctx, sections, text):
         _fail(case, "at least one file or gate named on the page", "none")
 
 
+def case_prove_page(ctx):
+    """Construction only: exact key, named refusals, projected facts and trust."""
+    def read(page=None, claim=None):
+        query = {}
+        if page is not None:
+            query["page"] = [page]
+        if claim is not None:
+            query["claim"] = [claim]
+        status, _, body, _ = ctx.server.respond(
+            "/prove", query, ctx.read_db, ctx.read_db)
+        if status != 200:
+            _fail("prove-page", "a readable construction summary", str(status))
+        return body.decode("utf-8")
+    text = read("/item/19019")
+    projection = ctx.receipts.load(ctx.module_dir / "data/receipts.json")
+    entry = projection["pages"]["item-page"]
+    for value in [entry["module"], *entry["capabilities"],
+                  *entry["entry_points"], *entry["gates"]]:
+        if escape_text(value, quote=True) not in text:
+            _fail("prove-page", f"projected construction value {value}", text[:400])
+    if "The page for /item/19019" not in text or "<table" in text:
+        _fail("prove-page", "the exact entity before sources, not a table", text[:400])
+    for sentence in (
+        "Client data is first-party evidence because",
+        "The read model is first-party-derived evidence where",
+        "The knowledge base is community evidence where",
+        "The world dump is first-party-derived evidence because",
+    ):
+        if sentence not in text:
+            _fail("prove-page", sentence, "missing trust explanation")
+    for page, claim, reason in (("/nope", None, "unknown_page"),
+                                (None, None, "page_required"),
+                                ("/item/19019", "damage", "claim_not_supported"),
+                                ("https://example.com/item/19019", None, "unknown_page"),
+                                ("/item/19019/extra", None, "unknown_page"),
+                                ("http://[", None, "unknown_page"),
+                                ("/item/not-an-id", None, "unknown_page"),
+                                ("/item/19019", "", "claim_not_supported")):
+        refused = read(page, claim)
+        if reason not in refused or "Pages with construction receipts" not in refused:
+            _fail("prove-page", f"{reason} with the provable index", refused[:400])
+        if refused.count(">Prove It</a>") != 1:
+            _fail("prove-page", "one shell link even when nothing can be proved", refused[:400])
+    # The claim is part of the key, never silently replaced by the default.
+    if read("/item/19019", "how-made") == read("/item/19019", "damage"):
+        _fail("prove-page", "distinct supported and unsupported claims", "identical")
+    for route in projection["pages"]["item-page"]["routes"]:
+        if not ctx.receipts.proof_document(route).get("receipt"):
+            _fail("prove-page", "a usable construction index link", route)
+    pending = dict(projection, pending={"parked": {
+        "routes": ["/parked"], "state": "not-yet"}})
+    if ctx.receipts.proof_document("/parked", projection=pending).get("reason") != "page_not_shipped":
+        _fail("prove-page", "a distinct pending-page reason", "wrong reason")
+    report = ctx.receipts.proof_document("/plan?report=1")
+    if (report.get("receipt") or {}).get("schema") != "wow-auction-report/1":
+        _fail("prove-page", "fixed query facets select the report receipt", str(report))
+    hostile = read('/<script>alert("x")</script>', '<img src=x onerror=alert(1)>')
+    if '<script>alert' in hostile or '<img src=x' in hostile:
+        _fail("prove-page", "escaped page and claim input", "raw markup")
+    if text != read("/item/19019"):
+        _fail("prove-page", "byte-stable construction receipt", "changed")
+
+
+def case_prove_golden(ctx):
+    _check_golden(ctx, "prove-golden")
+
+
 def case_how_page(ctx):
     """`/how`: the method, and a file or a gate behind every claim.
 
@@ -9780,6 +9849,7 @@ EXPECTED_MENU_ROWS = (
      "who made this possible, and how does something get on that list",
      "/thanks"),
     ("how does this site answer a question", "how an answer is made", "/how"),
+    ("prove it", "how this page is made — its construction receipt", "/prove"),
     ("what can't this site answer", "what this site cannot answer, and why",
      "/gaps"),
     ("stats dashboard",
@@ -11032,6 +11102,7 @@ CANARY_LABELS = (
     "availability-badge canary",
     "availability-honesty canary",
     "receipt-line canary",
+    "prove-page canary",
     "release-line canary",
     "timeline-page canary",
     "timeline-token-wrap canary",
@@ -12242,6 +12313,14 @@ def _golden_thanks(ctx):
     return "text/html; charset=utf-8", body
 
 
+def _golden_prove(ctx):
+    status, content_type, body, _ = ctx.server.respond(
+        "/prove", {"page": ["/item/19019"]}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("prove-golden", "200 for the item construction receipt", str(status))
+    return content_type, body
+
+
 def _golden_timeline(ctx):
     status, content_type, body, _ = ctx.server.respond(
         "/timeline", {}, ctx.read_db, ctx.read_db)
@@ -12259,6 +12338,7 @@ ADDON_RENAME_WHERE_LINE = (
     r'(hermes-addon|notthott)/NOTICE</span>')
 
 GOLDEN_CASES = {spec.case: spec for spec in (
+    Golden("prove-golden", "prove-item.html", _golden_prove),
     Golden("search-golden", SEARCH_GOLDEN, _golden_search,
            allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)),
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
@@ -12367,8 +12447,11 @@ def _diff_changes(diff):
 
 def _unrecognised(spec, diff):
     """The change lines this case has not declared, if any."""
+    shell_link = (r'<a class="nav-link" data-prove-link '
+                  r'href="/prove\?page=[^"<>]*&amp;claim=how-made">Prove It</a>')
     return [line for line in _diff_changes(diff)
-            if not any(re.fullmatch(pattern, line) for pattern in spec.allows)]
+            if not any(re.fullmatch(pattern, line)
+                       for pattern in (*spec.allows, shell_link))]
 
 
 def bless_golden(ctx, case, confirm_diff=None):
@@ -12534,6 +12617,8 @@ CASES = (
     ("availability-badge", case_availability_badge),
     ("availability-honesty", case_availability_honesty),
     ("receipt-line", case_receipt_line),
+    ("prove-page", case_prove_page),
+    ("prove-golden", case_prove_golden),
     ("release-line", case_release_line),
     ("absence-literal", case_absence_literal),
     ("numbers", case_numbers),
@@ -12829,8 +12914,8 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-shape-as-host"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "server.py",
-               "        return unavailable_response(error.document, notice=error.notice())\n",
-               "        return unavailable_response(\"database\")\n")
+               "        response = unavailable_response(error.document, notice=error.notice())\n",
+               "        response = unavailable_response(\"database\")\n")
         code, output = _run_child(module_copy, fixture, "shape-vs-host",
                                   character_fixture)
         failures += expect_red("shape-vs-host canary", code, output, "shape-vs-host")
@@ -13804,6 +13889,13 @@ def self_test(module_dir, fixture, character_fixture=None):
                '                     "href": _github("wow-site/typo.py")}],')
         code, output = _run_child(module_copy, fixture, "receipt-line")
         failures += expect_red("receipt-line canary", code, output, "receipt-line")
+
+        module_copy = tmp / "module-prove-claim"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "receipts.py", 'elif claim != "how-made":',
+               'elif False and claim != "how-made":')
+        code, output = _run_child(module_copy, fixture, "prove-page")
+        failures += expect_red("prove-page canary", code, output, "prove-page")
 
         # 36b. Hand-write a lore name into the committed projection: the footer
         #      would name a release the two sources do not, so release-line must

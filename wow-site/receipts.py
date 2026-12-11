@@ -36,6 +36,7 @@ import json
 import re
 import sys
 from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 MODULE_DIR = Path(__file__).resolve().parent
 ROOT = MODULE_DIR.parent
@@ -257,6 +258,123 @@ def build(capabilities_text, design_text,
         "pages": {schema: pages[schema] for schema in sorted(pages)},
         "pending": {schema: pending[schema] for schema in sorted(pending)},
     }
+
+
+# Trust describes the chain, not field ownership. The field-specific ordering
+# remains docs/data-precedence.md's ladder. These are source-family declarations,
+# not evidence that a particular id was found (that is the later claim ledger).
+TRUST_SOURCES = {
+    "client": "Client data is first-party evidence because the pinned game files "
+              "come from Blizzard; it answers only fields the client carries.",
+    "read-model": "The read model is first-party-derived evidence where it "
+                  "projects client or server records; its community-only fields "
+                  "remain community evidence, not first-party facts.",
+    "kb": "The knowledge base is community evidence where its chain has no "
+          "client or server record; its leaf label alone cannot establish trust.",
+    "server": "The world dump is first-party-derived evidence because the "
+              "server records reach us through a community TDB, not a direct "
+              "first-party export.",
+    "auction": "The auction cache is first-party-derived evidence because it "
+               "is a saved projection of the first-party auction API, not a live book.",
+    "character": "Character state is first-party evidence for what the player "
+                 "captured; an addon or import transports it without observing "
+                 "anything the capture did not contain.",
+    "route": "The route model and quest pack are community evidence because "
+             "their routes and joins are community-authored, not client records.",
+    "written": "The repository documents are first-party evidence for how this "
+               "site is built, not authority for facts about the game.",
+}
+SOURCE_FAMILIES = {
+    "item-page": ("client", "read-model", "kb", "server"),
+    "item-tooltip": ("client", "read-model", "kb"),
+    "quest-page": ("client", "read-model", "kb"),
+    "npc-page": ("read-model", "kb", "server"),
+    "npc-map-page": ("client", "server", "read-model"),
+    "spell-page": ("client", "read-model", "kb"),
+    "set-page": ("read-model", "kb"),
+    "search-results": ("read-model", "kb"),
+    "stats-dashboard/1": ("read-model", "kb"),
+    "character-page": ("character",),
+    "dump-plan": ("character",),
+    "leveling-plan": ("route", "character"),
+    "quest-endpoints": ("route",),
+    "drafted-guide": ("route", "character"),
+    "timeline-page": ("client", "server"),
+    "talents-page": ("client",),
+}
+
+
+def prove_url(page, claim="how-made"):
+    """One stable, encoded key; no referrer and no client script required."""
+    return "/prove?" + urlencode({"page": page, "claim": claim})
+
+
+def _route_matches(template, page):
+    """Match one local route and its fixed query facets, never a prefix."""
+    try:
+        wanted, actual = urlsplit(template), urlsplit(page)
+    except ValueError:
+        return False
+    if actual.scheme or actual.netloc or actual.fragment:
+        return False
+    # The cannot-prove index links the documented family itself; that is also
+    # a valid construction key, never a claim that a concrete entity exists.
+    if template == page:
+        return True
+    parts = re.split(r"(\{\w+\})", wanted.path)
+    pattern = "".join(r"[0-9]+" if part == "{id}" else
+                      r"[^/]+" if part.startswith("{") else re.escape(part)
+                      for part in parts)
+    if not re.fullmatch(pattern, actual.path):
+        return False
+    query = parse_qs(actual.query, keep_blank_values=True)
+    for key, values in parse_qs(wanted.query, keep_blank_values=True).items():
+        if key not in query:
+            # Missing optional input still has a construction receipt (the
+            # refusal page is made by the same module).
+            if any("{" in value for value in values):
+                continue
+            return False
+        if not any("{" in value for value in values) and query[key] != values:
+            return False
+    return True
+
+
+def proof_document(page, claim="how-made", projection=None):
+    """Resolve page + claim against committed receipts, not live game data."""
+    projection = load() if projection is None else projection
+    document = {"page": page, "claim": claim, "receipt": None,
+                "index": sorted({route for entry in projection["pages"].values()
+                                 for route in entry["routes"]}),
+                "construction_sources": list(projection["sources"]),
+                "sources": []}
+    matches = [entry for entry in projection["pages"].values()
+               if any(_route_matches(route, page) for route in entry["routes"])] if page else []
+    # /plan?report=1 is more specific than the generic /plan construction.
+    matches.sort(key=lambda entry: max(
+        (sum("{" not in value for values in parse_qs(urlsplit(route).query).values()
+             for value in values) for route in entry["routes"]), default=0), reverse=True)
+    if not page:
+        reason, detail = "page_required", "no page id was supplied; choose a page below."
+    elif not matches:
+        pending = [entry for entry in projection.get("pending", {}).values()
+                   if any(_route_matches(route, page) for route in entry["routes"])]
+        reason = "page_not_shipped" if pending else "unknown_page"
+        detail = ("this page has no shipped construction receipt."
+                  if pending else "this page id has no committed construction receipt.")
+    elif claim != "how-made":
+        reason, detail = "claim_not_supported", (
+            f"claim {claim!r} has no ledger in this slice; only how-made is supported.")
+    else:
+        entry = matches[0]
+        document["receipt"] = entry
+        families = SOURCE_FAMILIES.get(entry["schema"],
+                   ("auction", "client", "kb") if entry["module"] == "wow-auction"
+                   else ("written",))
+        document["sources"] = [TRUST_SOURCES[key] for key in families]
+        return document
+    document.update(reason=reason, detail=detail)
+    return document
 
 
 def projection_text(document):

@@ -2254,6 +2254,11 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         # The credit ledger's human face: the committed projection of
         # ATTRIBUTION.md, never the ledger at request time.
         return thanks_response()
+    if path == "/prove":
+        document = view.receipts.proof_document(
+            (query.get("page") or [""])[0],
+            (query.get("claim") or ["how-made"])[0])
+        return _html(HTTPStatus.OK, _render("prove-page", document))
     if path == "/how":
         # How an answer is made: written prose with the gates named in it.
         # No database and no request input; the page is the same bytes for
@@ -2464,14 +2469,22 @@ def respond(path, query, read_db, kb_db, character_dir=None, *, method="GET",
     failure is not a reason to restart anything, so it never borrows that page.
     """
     try:
-        return _route(path, query, Path(read_db), Path(kb_db), character_dir,
-                      method, body, content_type, auction, claim)
+        response = _route(path, query, Path(read_db), Path(kb_db), character_dir,
+                          method, body, content_type, auction, claim)
     except shape.DocumentShapeError as error:
-        return unavailable_response(error.document, notice=error.notice())
-    except FileNotFoundError:
-        return unavailable_response("database")
-    except sqlite3.Error:
-        return unavailable_response("database")
+        response = unavailable_response(error.document, notice=error.notice())
+    except (FileNotFoundError, sqlite3.Error):
+        response = unavailable_response("database")
+    # The shell owns the link; only this seam knows the originating URL,
+    # including a door's query and a failed request's exact key.
+    if response.content_type == HTML:
+        from html import escape
+        page = path + ("?" + urlencode(query, doseq=True) if query else "")
+        href = ('href="' + escape(view.receipts.prove_url(page), quote=True)
+                + '"').encode("utf-8")
+        response = response._replace(body=response.body.replace(
+            b'href="/prove?page=&amp;claim=how-made"', href, 1))
+    return response
 
 
 # --------------------------------------------------------------- access log

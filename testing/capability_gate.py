@@ -27,17 +27,20 @@ serves. This gate is why it stays true:
                      no capability; a `not-yet` row that names a drawable schema
                      also names its route, or the page has no home
   not-yet-cards      a `not-yet` row names the card id that will build it
+  prove-links        every full-page surface carries exactly one originating-page
+                     construction link; a tooltip fragment has no shell
 
 A row that is neither shipped nor `not-yet` with a card id is the defect this
 file exists to catch: that is how wow-leveling dropped out of a roadmap while
 its three rows (four entry points) stayed reachable from the CLI.
 
-`--self-test` plants nine defects in a throwaway tree — a schema id SCHEMAS
+`--self-test` plants ten defects in a throwaway tree — a schema id SCHEMAS
 does not have, a route that 404s, a `not-yet` row with no card, a whole module
 dropped from the matrix, a declared module that is absent from the checkout and
 not gitignored, a schema with no capability row, a `not-yet` row parking a
 drawable schema with no route, a resolvable-objective count that falls while its
-total stands, and a deploy-shaped tree that answers no example line — and
+total stands, a deploy-shaped tree that answers no example line, and a missing
+shell construction link — and
 requires each to turn the gate red. A gate that cannot be shown to fail guards
 nothing.
 
@@ -59,7 +62,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode
+from urllib.parse import parse_qs, urlencode, urlsplit
+from html.parser import HTMLParser
 
 import auction_plan_fixture as plan_fixture
 
@@ -576,6 +580,73 @@ def check_objective_coverage(ctx, measure=None, baseline=None):
     return failures, (note if not failures else None), ""
 
 
+class ProveLinkParser(HTMLParser):
+    """Count actual anchors, not text in a comment or a script."""
+    def __init__(self):
+        super().__init__()
+        self.links = []
+        self.current = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "a":
+            self.current = [dict(attrs).get("href", ""), ""]
+
+    def handle_data(self, data):
+        if self.current is not None:
+            self.current[1] += data
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.current is not None:
+            if self.current[1].strip() == "Prove It":
+                self.links.append(self.current[0])
+            self.current = None
+
+
+def check_prove_links(ctx):
+    """Every documented full-page surface has exactly one page-keyed shell link.
+
+    The tooltip is a fragment by contract, not a document with a shell. Read the
+    required set from the surface table, including its repeated leveling route.
+    """
+    design = ctx["root"] / "docs/design-system.md"
+    if not design.is_file():
+        return ["surface table is missing"], ""
+    rows = find_table(parse_tables(design.read_text(encoding="utf-8")),
+                      ("surface", "route", "schema id", "module", "golden"),
+                      "surface")
+    failures, checked, fragments = [], 0, 0
+    for _name, route, schema, _module, _golden in rows:
+        result = probe_route(ctx["server"], ctx["view"], route,
+                             ctx["read_db"], ctx["character_dir"], ctx.get("auction"))
+        if "error" in result:
+            failures.append(f"{route}: {result['error']}")
+            continue
+        parser = ProveLinkParser()
+        body = result["body"]
+        parser.feed(body.decode("utf-8") if isinstance(body, bytes) else body)
+        if schema == "item-tooltip":
+            fragments += 1
+            if parser.links:
+                failures.append(f"{route}: a tooltip fragment gained a shell link")
+            continue
+        checked += 1
+        if len(parser.links) != 1:
+            failures.append(f"{route}: {len(parser.links)} Prove It links, expected one")
+            continue
+        href = urlsplit(parser.links[0])
+        key = parse_qs(href.query, keep_blank_values=True)
+        probes = dict(PROBES)
+        for prefix, overlay in ROUTE_PROBES.items():
+            if route.startswith(prefix):
+                probes.update(overlay)
+        expected = route
+        for name, value in probes.items():
+            expected = expected.replace("{" + name + "}", value)
+        if href.path != "/prove" or key != {"page": [expected], "claim": ["how-made"]}:
+            failures.append(f"{route}: wrong construction key {parser.links[0]!r}")
+    return failures, f"{checked} full-page routes checked; {fragments} tooltip fragment (no shell); {len(rows)} surface rows"
+
+
 def check_schema_orphans(ctx, matrix):
     """Every drawable schema is claimed by a matrix row, shipped or waiting.
 
@@ -609,6 +680,7 @@ def run_checks(ctx, deploy=None, forced=False):
     matrix = find_table(tables, MATRIX_HEADER, "capability matrix")
     registry = find_table(tables, REGISTRY_HEADER, "non-capability registry")
     coverage_problems, coverage_note, coverage_skip = check_objective_coverage(ctx)
+    prove_problems, prove_note = check_prove_links(ctx)
     return (
         ("manifest-parses", check_manifest_parses(ctx, matrix), "", ""),
         ("module-coverage", check_module_coverage(ctx, matrix, registry), "", ""),
@@ -619,6 +691,7 @@ def run_checks(ctx, deploy=None, forced=False):
          *check_shipped_row_answers(ctx, deploy, forced)),
         ("objective-coverage", coverage_problems, coverage_skip, coverage_note or ""),
         ("schema-orphans", check_schema_orphans(ctx, matrix), "", ""),
+        ("prove-links", prove_problems, "", prove_note),
     )
 
 
@@ -656,7 +729,7 @@ OTHER_MODULES = ("wow-sync", "wow-leveling", "wow-auction", "wow-character",
 # the model-render cache is drawn by `lab/models/backfill.py`, a tracked file the
 # page reads. The fixture root has to link it or the gate refuses a clean tree
 # for a row that is telling the truth (#329).
-OTHER_ROOTS = ("lab",)
+OTHER_ROOTS = ("lab", "docs")
 
 
 def _build_tree(base):
@@ -780,7 +853,8 @@ def _expect_red(label, root, case):
 # behind in prose.
 CANARY_LABELS = ("schema-id-canary", "route-canary", "card-canary",
                  "module-canary", "typo-canary", "orphan-canary",
-                 "parked-canary", "coverage-canary", "answer-canary")
+                 "parked-canary", "coverage-canary", "answer-canary",
+                 "prove-link-canary")
 
 
 def self_test():
@@ -883,6 +957,12 @@ def self_test():
               f"(answered={answered}, answered-skip={answered_skip!r}, "
               f"refused={refused}, refused-skip={refused_skip!r})")
         failures += 1
+
+    canaries.append("prove-link-canary")
+    with tempfile.TemporaryDirectory(prefix="capability-prove-link-") as tmp:
+        root = _build_tree(Path(tmp) / "missing-link")
+        _plant(root, "wow-site/render/html.py", ">Prove It</a>", ">Removed proof link</a>")
+        failures += _expect_red("prove-link-canary", root, "prove-links")
 
     if tuple(canaries) != CANARY_LABELS:
         print("FAIL self-test: planted canaries do not match CANARY_LABELS")

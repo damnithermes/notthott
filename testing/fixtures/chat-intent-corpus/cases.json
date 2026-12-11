@@ -8,6 +8,13 @@
   ],
   "cases": [
     {
+      "id": "prove-construction-index",
+      "q": "prove it",
+      "group": "prove",
+      "expect": {"status": "matched", "intent": "prove", "slots": {}},
+      "why": "Without an originating page, the construction route names page_required and lists the receipts it can prove."
+    },
+    {
       "id": "search-who-drops-name",
       "q": "who drops thunderfury",
       "group": "search",

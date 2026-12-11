@@ -252,6 +252,8 @@ INTENTS = (
            examples=("how does this site answer a question",
                      "how is an answer made",
                      "how does the site work")),
+    Intent(name="prove", capability="how this page is made — its construction receipt",
+           route="/prove", slots=(), kind="query", examples=("prove it",)),
     Intent(name="gaps",
            capability="what this site cannot answer, and why",
            route="/gaps", slots=(), kind="query",
@@ -446,6 +448,7 @@ RULES = (
     _rule("how", r"\bhow\s+does\s+(?:this|the)\s+site\s+"
                  r"(?:answer|work|decide|know)\b", 92),
     _rule("how", r"\bhow\s+(?:this|the)\s+site\s+answers?\b", 90),
+    _rule("prove", r"\bprove\s+it\b", 90),
     _rule("gaps", r"\bknown\s+gaps?\b", 92),
     _rule("gaps", r"\bgaps?\s+page\b", 92),
     _rule("gaps", r"\bwhat\s+can(?:'?t|not)\s+(?:this|the)\s+site\s+"

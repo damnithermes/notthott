@@ -1344,6 +1344,7 @@ def render(blocks, fragment=False, announce: bool | dict | None = False):
         '<a class="nav-link" href="/ask">Ask</a>\n'
         '<a class="nav-link" href="/search">Search</a>\n'
         '<a class="nav-link" href="/roadmap">Roadmap</a>\n'
+        '<a class="nav-link" data-prove-link href="/prove?page=&amp;claim=how-made">Prove It</a>\n'
         "</nav>\n</header>\n",
         '<main class="page" id="main" tabindex="-1">\n',
         _render_block(page) + "\n" if page.get("heading") else "",
