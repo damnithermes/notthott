@@ -221,9 +221,12 @@ def profiles_on_disk(root: Path = PROFILES) -> set[str]:
     """Every assignee the dispatcher can actually spawn.
 
     `default` is the profile this host always has; the rest are directories under
-    the profiles root. Anything else is a name the board invented.
+    the profiles root. `teammates` is the plugin's lane rather than a profile
+    directory — `hermes kanban assignees` lists it and the dispatcher routes the
+    card to a teammate — so it is assignable and must not be reported as a name
+    the board invented. Everything else is.
     """
-    found = {"default"}
+    found = {"default", "teammates"}
     if root.is_dir():
         found |= {p.name for p in root.iterdir() if p.is_dir()}
     return found
