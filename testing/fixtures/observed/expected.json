@@ -1,0 +1,182 @@
+{
+  "source": "hand-authored from testing/fixtures/observed/session.json before testing/observed_capture_gate.py --replay was first run, not dumped from the gate. The clock starts at 1796271377 and the driver advances it one second before firing each event, so the five XP lines land at +4, +6, +8, +9 and +11 and the loot line at +13. level is the player level at that event (58 until the fourth kill updates it to 59), targetLevel/mobLevel/npcId/elite/classification come from the last PLAYER_TARGET_CHANGED before the kill, and groupSize is the raw group plus one with partyMembers excluding self. expected is the pinned diagnostic denominator: the kill rule in ObservedXp.lua ((m*5+45) with the level-difference term, doubled for elite: 335*2=670, 335*1.05=352, 340, 357*2=714) and quest 8464's {58, 6200} row in ObservedQuestXp.lua, share 1 at level 58. multiplier is amount/expected as the addon's Lua tostring renders it (%.14g). units, drops, mapsSeen, messages, caps, dropped and queries are counted from the same event list. input_sha256 is sha256sum of session.json, so an edited session fails the replay until this table is re-derived.",
+  "case": "three kills, one turn-in, one group kill",
+  "input_sha256": "aa455176d887c910f62562434983702ea29ed7a9ed0b3fa0c522cdc5bd1d690f",
+  "expected": {
+    "xp": [
+      {
+        "amount": 340,
+        "classification": "elite",
+        "elite": true,
+        "entryGUID": "Creature-0-1-0-230-101-0000ABCD",
+        "expected": 670,
+        "expectedSource": "Forever kill baseline v1 (unbonused solo)",
+        "groupCountRaw": 0,
+        "groupSize": 1,
+        "groupSizeSource": "GetNumGroupMembers",
+        "kind": "kill",
+        "level": 58,
+        "mobLevel": 58,
+        "multiplier": 0.50746268656716,
+        "npcId": 101,
+        "partyMembers": 0,
+        "subzone": "Shadowforge City",
+        "targetLevel": 58,
+        "time": 1796271381,
+        "zone": "Blackrock Depths"
+      },
+      {
+        "amount": 410,
+        "classification": "normal",
+        "elite": false,
+        "entryGUID": "Creature-0-1-0-230-202-0000EF01",
+        "expected": 352,
+        "expectedSource": "Forever kill baseline v1 (unbonused solo)",
+        "groupCountRaw": 0,
+        "groupSize": 1,
+        "groupSizeSource": "GetNumGroupMembers",
+        "kind": "kill",
+        "level": 58,
+        "mobLevel": 59,
+        "multiplier": 1.1647727272727,
+        "npcId": 202,
+        "partyMembers": 0,
+        "subzone": "Shadowforge City",
+        "targetLevel": 59,
+        "time": 1796271383,
+        "zone": "Blackrock Depths"
+      },
+      {
+        "amount": 6386,
+        "classification": "absent (api)",
+        "elite": "absent (api)",
+        "entryGUID": "absent (api)",
+        "expected": 6200,
+        "expectedSource": "forever-db quest.jsonl sha256:ed176dd7ddd9097c8265614947ad6e1ca218c22ab65ea6028350c98b1eeed02d",
+        "groupCountRaw": 0,
+        "groupSize": 1,
+        "groupSizeSource": "GetNumGroupMembers",
+        "kind": "quest",
+        "level": 58,
+        "mobLevel": "absent (api)",
+        "multiplier": 1.03,
+        "npcId": "absent (api)",
+        "partyMembers": 0,
+        "questId": 8464,
+        "subzone": "Shadowforge City",
+        "targetLevel": "absent (api)",
+        "time": 1796271385,
+        "zone": "Blackrock Depths"
+      },
+      {
+        "amount": 380,
+        "classification": "normal",
+        "elite": false,
+        "entryGUID": "Creature-0-1-0-230-202-0000EF01",
+        "expected": 340,
+        "expectedSource": "Forever kill baseline v1 (unbonused solo)",
+        "groupCountRaw": 0,
+        "groupSize": 1,
+        "groupSizeSource": "GetNumGroupMembers",
+        "kind": "kill",
+        "level": 59,
+        "mobLevel": 59,
+        "multiplier": 1.1176470588235,
+        "npcId": 202,
+        "partyMembers": 0,
+        "subzone": "Shadowforge City",
+        "targetLevel": 59,
+        "time": 1796271386,
+        "zone": "Blackrock Depths"
+      },
+      {
+        "amount": 500,
+        "classification": "elite",
+        "elite": true,
+        "entryGUID": "Creature-0-1-0-230-303-0000AB12",
+        "expected": 714,
+        "expectedSource": "Forever kill baseline v1 (unbonused solo)",
+        "groupCountRaw": 5,
+        "groupSize": 5,
+        "groupSizeSource": "GetNumGroupMembers",
+        "kind": "kill",
+        "level": 59,
+        "mobLevel": 60,
+        "multiplier": 0.70028011204482,
+        "npcId": 303,
+        "partyMembers": 4,
+        "subzone": "Shadowforge City",
+        "targetLevel": 60,
+        "time": 1796271388,
+        "zone": "Blackrock Depths"
+      }
+    ],
+    "units": [
+      {
+        "classification": "elite",
+        "elite": true,
+        "entryGUID": "Creature-0-1-0-230-101-0000ABCD",
+        "level": 58,
+        "mapID": 230,
+        "npcId": 101,
+        "zone": "Blackrock Depths"
+      },
+      {
+        "classification": "normal",
+        "elite": false,
+        "entryGUID": "Creature-0-1-0-230-202-0000EF01",
+        "level": 59,
+        "mapID": 230,
+        "npcId": 202,
+        "zone": "Blackrock Depths"
+      },
+      {
+        "classification": "elite",
+        "elite": true,
+        "entryGUID": "Creature-0-1-0-230-303-0000AB12",
+        "level": 60,
+        "mapID": 230,
+        "npcId": 303,
+        "zone": "Blackrock Depths"
+      }
+    ],
+    "drops": [
+      {
+        "count": 1,
+        "itemId": 287025,
+        "npcId": 303,
+        "time": 1796271390
+      }
+    ],
+    "caps": {
+      "drops": 500,
+      "units": 500,
+      "xp": 4000
+    },
+    "dropped": {
+      "drops": 0,
+      "units": 0,
+      "xp": 0
+    },
+    "messages": {
+      "lootParsed": 1,
+      "lootSecret": 0,
+      "lootSeen": 1,
+      "xpParsed": 5,
+      "xpSecret": 0,
+      "xpSeen": 5
+    },
+    "mapsSeen": {
+      "230": 4
+    },
+    "api": {
+      "lootSlots": "absent (api)"
+    },
+    "queries": {
+      "requested": 0,
+      "results": []
+    },
+    "idQueries": [],
+    "timerLog": []
+  }
+}

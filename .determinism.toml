@@ -510,15 +510,15 @@ reason = "complete on arrival in 6ba5dfe: --self-test 33/33 planted defects, --r
 
 [[file]]
 path = "observed_capture_gate.py"
-missing = ["replay", "bindings", "header"]
+missing = []
 kind = "consumer-gate"
-reason = "frozen on arrival 2026-12-11 (t_e6005470): the addon capture lane shipped with --self-test catching 12 planted defects, but no --replay expectation, no BINDINGS declaration and no provenance header yet; the card pays those three down"
+reason = "complete (t_e6005470): --replay compares the captured document field by field against the hand-derived table in testing/fixtures/observed/expected.json, including the sha256 of the session it was derived from; --check-bindings flips all nine declared reads (session, module, toc, the inert id file, the id file's query path, export, format, contract, importer) and requires the answer to move by name; --header carries source/build/generated_at/content_checked_at and names the dump the numbers came from; --self-test still plants twelve defects"
 
 [[file]]
 path = "build_observed_xp.py"
 missing = []
 kind = "true-capability"
-reason = "complete (t_e6005470, paid down by t_b0ae54b2): --self-test plants both rules (zero level, zero xp, a numeric string, an absent row) in 11 checks, --replay over the hand-authored table in testing/fixtures/observed-xp/expected.json including the sha256 of its own input bytes, --check-bindings flips the source values, bytes and row set and requires each to move the Lua body, --header names the quest.jsonl provenance and the check date"
+reason = "complete (t_e6005470, landed with the observed-capture lane): --self-test plants both rules (zero level, zero xp, a numeric string, an absent row) in 11 checks, --replay over the hand-authored table in testing/fixtures/observed-xp/expected.json including the sha256 of its own input bytes, --check-bindings flips the source values, bytes and row set and requires each to move the Lua body, --header names the quest.jsonl provenance and the check date"
 
 [[file]]
 path = "board_health.py"
