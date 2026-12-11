@@ -41,7 +41,7 @@ from pathlib import Path
 
 BOARD_DB = Path.home() / ".hermes" / "kanban" / "boards" / "notthott" / "kanban.db"
 PROFILES = Path.home() / ".hermes" / "profiles"
-REPO = Path(os.environ.get("NOTTHOTT_HOME") or "/home/ian/notthott")
+REPO = Path(os.environ.get("NOTTHOTT_HOME") or Path(__file__).resolve().parent.parent)
 STRAND_SECONDS = 1800
 UNLANDED_WINDOW_SECONDS = 3 * 24 * 3600
 TERMINAL = {"done", "archived"}
