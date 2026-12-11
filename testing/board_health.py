@@ -522,7 +522,7 @@ def self_test() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="the three ways the board lies about itself")
+    parser = argparse.ArgumentParser(description="the four ways the board lies about itself")
     parser.add_argument("--db", default=str(BOARD_DB))
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--self-test", action="store_true")
