@@ -106,6 +106,10 @@ footer.site p { margin: 0 0 3px; }
 footer.site a.source { color: var(--link); }
 footer.site a.source:hover, footer.site a.source:focus { text-decoration: underline; }
 
+/* The front door's closing lines are a sentence, not a results-page band:
+   no rule and no shell background above the count and the disclaimer. */
+.front-door footer.site { border-top: 0; background: none; }
+
 /* The front door has no content column or result-page chrome. The field,
    not a Bootstrap container, is the bounded object at the viewport centre. */
 .front-door header.site {
