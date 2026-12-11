@@ -3,9 +3,13 @@
 # a public host.
 url = "http://127.0.0.1:8080"
 
-# The tracker of record. The public repository, because that is where a defect
-# has to be visible to the person who can fix it.
-repo = "damnithermes/notthott"
+# The tracker of record: the canonical owner, which is also this checkout's
+# `origin`. A renamed or transferred repository still redirects for
+# `gh issue view`, but the `--label` filter on `gh issue list` does not survive
+# the redirect, so any other spelling makes every census issue invisible while
+# the run reports healthy (#381). `census.py` refuses a slug that is not the
+# checkout's origin; this name and `remote.origin.url` must stay the same.
+repo = "ianweedlun/notthott"
 
 # Where the capped fix cards are filed, and who owns them.
 board = "notthott"

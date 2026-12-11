@@ -50,6 +50,13 @@ was filed, so there is nothing for the scheduler to deliver. Cron treats a
 non-zero exit as a failure to notify, so every non-zero path prints its report
 on stdout first: exit 1 is a delivered report, not a silent failure.
 
+The tracker of record has to be this checkout's own `origin`. `gh` follows a
+renamed repository for `issue view`, but not for `gh issue list --label`: the
+filter answers zero rows, so `open_issues()` sees none of the census's issues
+while the run still reports healthy. A configured repo that differs refuses
+with `repo-not-origin` (exit 3) before any run starts; a tree with no git (the
+deploy copy the cron reads) reports the skip instead (#381).
+
 Run:  python3 testing/census.py --tree --json
       python3 testing/census.py --live http://127.0.0.1:8080
       python3 testing/census.py --live URL --file-issues --close-fixed
@@ -81,7 +88,7 @@ TESTING = ROOT / "testing"
 DEFAULT_CONFIG = TESTING / "census.toml"
 DEFAULT_STATE = Path.home() / ".hermes" / "state" / "notthott-census.json"
 DEFAULT_URL = "http://127.0.0.1:8080"
-DEFAULT_REPO = "damnithermes/notthott"
+DEFAULT_REPO = "ianweedlun/notthott"
 DEFAULT_ASSIGNEE = "default"
 DEFAULT_BOARD = "notthott"
 DEFAULT_CARD_CAP = 3
@@ -262,6 +269,86 @@ class State:
                 handle.close()
             if Path(handle.name).exists():
                 Path(handle.name).unlink()
+
+
+# ------------------------------------------------------------ tracker identity
+
+def parse_remote_slug(url):
+    """`OWNER/REPO` from a git remote URL, or "" when it names no such slug.
+
+    Only the shapes git writes for GitHub remotes are read: an `http://`,
+    `https://`, `ssh://` or `git://` URL, or the scp-like `git@host:owner/repo`.
+    Anything else — a local path, a bare name — answers "", because a slug
+    invented from a path would be compared as if it meant something.
+    """
+    text = str(url or "").strip()
+    if not text:
+        return ""
+    if "://" in text:
+        scheme = text.split("://", 1)[0].lower()
+        if scheme not in ("http", "https", "ssh", "git"):
+            return ""
+        path = urlsplit(text).path
+    elif re.match(r"^[^/@\s]+@[^/:\s]+:", text):
+        path = text.split(":", 1)[1]
+    else:
+        return ""
+    parts = [part for part in path.replace("\\", "/").split("/") if part]
+    if len(parts) < 2:
+        return ""
+    owner, name = parts[-2], parts[-1]
+    if name.endswith(".git"):
+        name = name[:-4]
+    return f"{owner}/{name}" if owner and name else ""
+
+
+def origin_slug(root, git="git"):
+    """The `origin` remote's slug for `root`, or "" when it cannot be compared.
+
+    "" is "no answer", never a pass: a tree with no git (the deploy copy the
+    cron runs, `~/notthott-live`) and a checkout with no `origin` both answer it,
+    and the caller reports the skip.
+    """
+    root = Path(root)
+    if not root.is_dir():
+        return ""
+    try:
+        done = subprocess.run([git, "-C", str(root), "config", "--get",
+                               "remote.origin.url"],
+                              capture_output=True, text=True)
+    except OSError as exc:
+        raise Unreadable(f"repo-origin: cannot run {git!r}: {exc}") from exc
+    if done.returncode != 0:
+        return ""
+    return parse_remote_slug(done.stdout)
+
+
+def repo_origin_check(root, repo):
+    """Refuse a tracker that is not this checkout's own origin (#381).
+
+    `gh` follows a renamed or transferred repository for `issue view`, but the
+    `--label` filter on `gh issue list` does not survive that redirect: it
+    answers zero rows, so `Tracker.open_issues()` sees none of the census's own
+    issues and both `--close-fixed` and the `already_open` dedupe go blind while
+    every run still says healthy. Nothing at runtime notices, so a mismatch
+    refuses here instead of warning.
+
+    Returns the note the report prints. A comparison that cannot be made — no
+    git, no origin, no configured repo — is a named skip, never a pass.
+    """
+    if not repo:
+        return "repo-origin: skipped — no tracker repo is configured"
+    slug = origin_slug(root)
+    if not slug:
+        return (f"repo-origin: skipped — no git origin under {root} to compare "
+                f"{repo!r} against; the tracker was not verified")
+    if slug != repo:
+        raise Unreadable(
+            f"repo-not-origin: the tracker of record is {repo!r}, but this "
+            f"checkout's origin is {slug!r}. gh's --label filter does not "
+            f"survive a repository redirect, so every census issue would be "
+            f"invisible and --close-fixed could never close one (#381)")
+    return f"repo-origin: {repo} is this checkout's origin"
 
 
 # -------------------------------------------------------------------- tracker
@@ -1475,6 +1562,57 @@ def self_test():
               and document_["classes"][0]["key"] == group.key,
               document_["classes"])
 
+        # ------------------------- the tracker must be this checkout's origin
+        # A redirected repository answers 0 rows to `issue list --label`, so a
+        # slug that is not the origin blinds every run (#381). Plant the old
+        # name on a real checkout and require the refusal by name.
+        origin_tree = tmp / "origin-tree"
+        origin_tree.mkdir()
+        subprocess.run(["git", "init", "-q", str(origin_tree)], check=True,
+                       capture_output=True)
+        subprocess.run(["git", "-C", str(origin_tree), "remote", "add",
+                        "origin", "https://github.com/ianweedlun/notthott.git"],
+                       check=True, capture_output=True)
+        for url, slug in (
+                ("https://github.com/ianweedlun/notthott.git", "ianweedlun/notthott"),
+                ("https://github.com/ianweedlun/notthott", "ianweedlun/notthott"),
+                ("git@github.com:ianweedlun/notthott.git", "ianweedlun/notthott"),
+                ("ssh://git@github.com/ianweedlun/notthott.git", "ianweedlun/notthott"),
+                ("/srv/git/notthott.git", "")):
+            check(f"a remote URL parses to its slug: {url}",
+                  parse_remote_slug(url) == slug, parse_remote_slug(url))
+        check("the origin of a real checkout is read from git",
+              origin_slug(origin_tree) == "ianweedlun/notthott",
+              origin_slug(origin_tree))
+        check("the origin check passes on a matching tracker",
+              "is this checkout's origin" in repo_origin_check(
+                  origin_tree, "ianweedlun/notthott"))
+        try:
+            repo_origin_check(origin_tree, "damnithermes/notthott")
+        except Unreadable as exc:
+            refused = str(exc)
+        else:
+            refused = ""
+        check("a redirected tracker name refuses by name",
+              refused.startswith("repo-not-origin") and "ianweedlun/notthott" in refused,
+              refused)
+        no_git = tmp / "no-git"
+        no_git.mkdir()
+        skip = repo_origin_check(no_git, "ianweedlun/notthott")
+        check("a tree with no git reports a skip, never a pass",
+              "skipped" in skip and "is this checkout's origin" not in skip, skip)
+        # The wiring, through the real entry point: --tree refuses before any
+        # gate runs, so a renamed repository cannot stay silently blind.
+        wiring = io.StringIO()
+        with contextlib.redirect_stdout(wiring):
+            wiring_rc = main(["--tree", "--root", str(origin_tree),
+                              "--repo", "damnithermes/notthott",
+                              "--config", str(tmp / "absent.toml"),
+                              "--state", str(tmp / "wiring-state.json")])
+        check("--tree refuses a tracker that is not the origin",
+              wiring_rc == 3 and "repo-not-origin" in wiring.getvalue(),
+              f"rc={wiring_rc} {wiring.getvalue()[:300]}")
+
     if failures:
         print(f"self-test FAILED: {failures} of {len(canaries)} checks")
         return 1
@@ -1522,7 +1660,11 @@ def main(argv=None):
         if args.state:
             cfg.state = Path(args.state).expanduser()
         args.run_id = args.run_id or run_id()
-        notes = {}
+        # The tracker must be the repository this checkout pushes to, or the
+        # label filter goes blind behind a redirect (#381). Runs before either
+        # entry point: --tree is where a rename has to be loud.
+        notes = {"repo-origin": repo_origin_check(Path(args.root),
+                                                  args.repo or cfg.repo)}
         crashed = False
         if args.live is not None:
             source = args.live or cfg.url
@@ -1531,8 +1673,10 @@ def main(argv=None):
             mode = "live"
         else:
             source = "tree"
-            findings, notes = tree_findings(Path(args.root))
+            findings, tree_notes = tree_findings(Path(args.root))
+            notes.update(tree_notes)
             healthy, mode = True, "tree"
+
             if args.file_issues:
                 raise Usage("--file-issues needs --live: a finding a gate already "
                             "blocks is a red CI, not a census issue")
@@ -1544,7 +1688,7 @@ def main(argv=None):
         else:
             state.document["last_run"] = args.run_id
             state.save()
-        skipped = notes if mode == "tree" else {}
+        skipped = notes
         if args.json:
             print(json.dumps(document(mode, source, args.run_id, findings,
                                       healthy, actions, skipped, {}),
