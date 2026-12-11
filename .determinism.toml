@@ -504,6 +504,6 @@ reason = "complete on arrival in 6ba5dfe: --self-test 33/33 planted defects, --r
 
 [[file]]
 path = "board_health.py"
-missing = ["replay", "bindings", "header"]
+missing = []
 kind = "consumer-gate"
-reason = "frozen on arrival 2026-12-11 (t_e6005470): all three board lies are planted and caught in --self-test, but there is no --replay fixture, no BINDINGS declaration and no provenance header yet; the same card pays that down"
+reason = "complete (t_e6005470, paid down by t_b0ae54b2): --replay over the hand-written case table in testing/fixtures/board-health/cases.json, --check-bindings flips all six declared reads and requires each to move the findings by name, --header carries the board/profiles/config/git sources and the check date; --self-test plants the three lies and the near-misses"

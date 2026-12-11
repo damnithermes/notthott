@@ -49,6 +49,167 @@ REPO = Path(os.environ.get("NOTTHOTT_HOME") or Path(__file__).resolve().parent.p
 STRAND_SECONDS = 1800
 UNLANDED_WINDOW_SECONDS = 3 * 24 * 3600
 TERMINAL = {"done", "archived"}
+FIXTURE = Path(__file__).resolve().parent / "fixtures" / "board-health" / "cases.json"
+CONTENT_CHECKED = "2026-12-11"
+BUILD = "board-health/1"
+
+BINDINGS = {
+    "reads": {
+        "cards": ("the board database's tasks and task_runs rows — varies with the "
+                  "board: a card's status, assignee, age and cited commits are the "
+                  "findings' only material"),
+        "profiles": ("the profile directories under ~/.hermes/profiles — varies "
+                     "with the host: an assignee is spawnable or it is a name the "
+                     "board invented"),
+        "limits": ("the kanban section of ~/.hermes/config.yaml — varies with the "
+                   "operator's concurrency caps; a full queue is not a stranding"),
+        "open_parents": ("the task_links rows joined to their parents' status — "
+                         "varies with the graph; a card waiting on an unfinished "
+                         "parent is a dependency queue doing its job"),
+        "landed_ids": ("the card ids named in commit subjects on origin/main — "
+                       "varies with the repository; a squash merge names its card"),
+        "commits": ("each cited sha's existence, ancestry and subject against "
+                    "origin/main — varies with the repository"),
+    },
+    "writes": ["name", "key", "detail"],
+}
+
+
+def replay(fixture: Path | None = None) -> int:
+    """The findings against a hand-written case table, name by name.
+
+    The table is authored in `testing/fixtures/board-health/cases.json` and its
+    `source` says so; it is not dumped from this tool's output. Each case carries
+    the evidence it asserts over and the findings a human expects, in order.
+    """
+    path = Path(fixture or FIXTURE)
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"FAIL replay: {path}: {error}")
+        return 1
+    cases = document.get("cases") or []
+    failures = 0
+    for index, case in enumerate(cases, 1):
+        evidence = _evidence_for_replay(case.get("evidence") or {})
+        got = [f["name"] for f in find(evidence)]
+        want = list(case.get("expected") or [])
+        if got != want:
+            failures += 1
+            print(f"FAIL replay case {index} ({case.get('name', '?')}): "
+                  f"expected {want}, got {got}")
+    if failures:
+        print(f"FAIL replay: {failures}/{len(cases)} case(s) disagree with "
+              f"{document.get('source', path)}")
+        return 1
+    print(f"PASS replay: {len(cases)} hand-written cases, every finding name matches "
+          f"({document.get('source', path)})")
+    return 0
+
+
+def _evidence_for_replay(raw: dict) -> dict:
+    """A fixture's JSON evidence, with the sets the reader expects restored."""
+    evidence = {
+        "db_present": raw.get("db_present", True),
+        "now": raw.get("now", 0.0),
+        "profiles": set(raw.get("profiles") or ["default"]),
+        "cards": list(raw.get("cards") or []),
+        "commits": dict(raw.get("commits") or {}),
+        "open_parents": dict(raw.get("open_parents") or {}),
+        "limits": dict(raw.get("limits") or {}),
+    }
+    if "landed_ids" in raw:
+        evidence["landed_ids"] = set(raw.get("landed_ids") or [])
+    else:
+        evidence["landed_ids"] = set()
+    return evidence
+
+
+def check_bindings() -> int:
+    """Every varying read must reach a finding by name.
+
+    Six flips, one per declared read: the assignee becomes a real profile, the
+    card gets young or gets a live run, the queue fills, the parent stays open,
+    the cited commit lands on main. A read whose movement changes no finding is
+    decorative, and a BINDINGS entry that claims it would be worse than none.
+    """
+    base_card = {"id": "t_a", "status": "ready", "assignee": "default",
+                 "created_at": 99_000.0, "run_status": None, "summary": ""}
+    base = {"db_present": True, "now": 100_000.0, "profiles": {"default"},
+            "cards": [dict(base_card)], "commits": {}, "open_parents": {},
+            "limits": {}, "landed_ids": set()}
+
+    def names(**over):
+        evidence = dict(base, **over)
+        return [f["name"] for f in find(evidence)]
+
+    flips = {
+        "cards (age)": (names(cards=[dict(base_card, created_at=90_000.0)]),
+                        names(cards=[dict(base_card, created_at=99_500.0)])),
+        "profiles": (
+            names(cards=[dict(base_card, assignee="teammates", created_at=99_500.0)]),
+            names(cards=[dict(base_card, assignee="teammates", created_at=99_500.0)],
+                  profiles={"default", "teammates"})),
+        "limits": (
+            names(cards=[dict(base_card, created_at=90_000.0)]),
+            names(cards=[dict(base_card, created_at=90_000.0),
+                         {"id": "t_r1", "status": "running", "assignee": "default"}],
+                  limits={"total": 1})),
+        "open_parents": (names(cards=[dict(base_card, status="todo",
+                                           created_at=90_000.0)]),
+                         names(cards=[dict(base_card, status="todo",
+                                           created_at=90_000.0)],
+                               open_parents={"t_a": ["t_parent"]})),
+        "commits": (
+            names(cards=[dict(base_card, status="done", completed_at=99_000.0,
+                              summary="landed as abc12345")],
+                  commits={"abc12345": "local-only"}),
+            names(cards=[dict(base_card, status="done", completed_at=99_000.0,
+                              summary="landed as abc12345")],
+                  commits={"abc12345": "on-main"})),
+        "landed_ids": (
+            names(cards=[dict(base_card, status="done", completed_at=99_000.0,
+                              summary="head=abc12345")],
+                  commits={"abc12345": "local-only"}),
+            names(cards=[dict(base_card, status="done", completed_at=99_000.0,
+                              summary="head=abc12345")],
+                  commits={"abc12345": "local-only"}, landed_ids={"t_a"})),
+    }
+    # The limits flip: a stranded card, then the same card behind a full queue.
+    flips["limits"] = (
+        names(cards=[dict(base_card, created_at=90_000.0)]),
+        names(cards=[dict(base_card, created_at=90_000.0),
+                     {"id": "t_r1", "status": "running", "assignee": "default"}],
+              limits={"total": 1}))
+    moved = [read for read, (before, after) in flips.items() if before != after]
+    stuck = sorted(set(flips) - set(moved))
+    if stuck:
+        print(f"FAIL check-bindings: these reads changed nothing: {', '.join(stuck)}")
+        return 1
+    print(f"PASS check-bindings: {len(moved)} varying reads each moved the findings "
+          f"by name ({', '.join(moved)}); {len(BINDINGS['writes'])} declared output fields")
+    return 0
+
+
+def header() -> int:
+    """The provenance of this reader's answer, as a JSON document."""
+    git = subprocess.run(["git", "-C", str(REPO), "log", "-1", "--format=%cI",
+                          "--", "testing/board_health.py"],
+                         capture_output=True, text=True)
+    document = {
+        "header": {
+            "source": [str(BOARD_DB), str(PROFILES),
+                       str(Path.home() / ".hermes" / "config.yaml"),
+                       "git log origin/main --format=%s"],
+            "build": BUILD,
+            "generated_at": "input-derived; no clock read",
+            "content_checked_at": CONTENT_CHECKED,
+            "source_commit_date": git.stdout.strip() or "unrecorded",
+            "bindings": BINDINGS,
+        }
+    }
+    print(json.dumps(document, sort_keys=True, indent=2))
+    return 0
 
 
 def profiles_on_disk(root: Path = PROFILES) -> set[str]:
@@ -256,9 +417,11 @@ def find(evidence: dict) -> list[dict]:
 
 def self_test() -> int:
     failures = 0
+    checks = 0
 
     def check(name: str, ok: bool, detail: str = "") -> None:
-        nonlocal failures
+        nonlocal failures, checks
+        checks += 1
         if not ok:
             failures += 1
             print(f"SELFTEST FAIL - {name}" + (f": {detail}" if detail else ""))
@@ -321,12 +484,12 @@ def self_test() -> int:
           find({"db_present": False})[0]["name"] == "board-unreadable")
 
     if failures:
-        print(f"FAIL - {failures} self-test failure(s)")
+        print(f"FAIL - {failures} of {checks} self-test checks failed")
         return 1
-    print("PASS - clean board silent, all three lies named, and the near-misses "
-          "stay quiet: real profile, live run, young card, dependency-gated card, "
-          "landed commit, card named on main, declared no code change, "
-          "out-of-window card, absent database")
+    print(f"PASS - {checks}/{checks} checks: clean board silent, all three lies named, "
+          f"and the near-misses stay quiet: real profile, live run, young card, "
+          f"dependency-gated card, full queue, landed commit, card named on main, "
+          f"declared no code change, out-of-window card, absent database")
     return 0
 
 
@@ -335,9 +498,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--db", default=str(BOARD_DB))
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--replay", nargs="?", metavar="CASES",
+                        const=str(FIXTURE), default=None,
+                        help="the findings against a hand-written case table "
+                             "(default: the fixture's cases.json)")
+    parser.add_argument("--check-bindings", action="store_true",
+                        help="prove every declared read reaches a finding by name")
+    parser.add_argument("--header", action="store_true",
+                        help="print this reader's provenance as JSON")
     args = parser.parse_args(argv)
     if args.self_test:
         return self_test()
+    if args.replay:
+        return replay(Path(args.replay))
+    if args.check_bindings:
+        return check_bindings()
+    if args.header:
+        return header()
     import time
     findings = find(gather(Path(args.db), time.time()))
     if args.json:
