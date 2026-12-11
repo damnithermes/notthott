@@ -2,10 +2,12 @@
 # notthott-repin.wrapper.sh — DRAFT root-owned launcher for the root-owned
 # trustgate. NOT INSTALLED by this file.
 #
-# Install (Ian's hand step, after this lands on main):
-#   sudo install -o root -g root -m 0755 testing/notthott-repin.wrapper.sh \
-#       /usr/local/sbin/notthott-repin
-#   # sudoers — install exactly this path-only line for the operator user:
+# Install: `sudo bash ops/trustgate/install.sh` from origin/main installs this
+# file and the gatekeeper together, refuses a pair whose digests disagree, and
+# seeds /etc/sudoers.d/notthott-repin when the grant is absent. This file is not
+# installed by hand any more; installing it alone is how this host ended up with
+# a Dec-8 launcher execcing repo code as root beside a Dec-10 gatekeeper.
+#   # sudoers — exactly this path-only line for the operator user:
 #   #   <user> ALL=(root) NOPASSWD: /usr/local/sbin/notthott-repin
 #   # The no-arguments rule is enforced by this wrapper itself: its first
 #   # check refuses every argument by name before doing anything else.
