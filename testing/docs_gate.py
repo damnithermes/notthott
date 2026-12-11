@@ -46,14 +46,16 @@ What it refuses:
     resolved path it should have been. A canonical file that is empty is left
     to `read_model_status.py`, which reports its rows and age.
 
-  * a canonical workflow sentence living outside its home file. WORKFLOW.md is
-    the single authoritative workflow source; `testing/canonical-sentences.json`
-    registers each canonical sentence and its home, matched after
-    normalisation, so a full restatement in a derived rule file fails here
-    instead of drifting. The same registry names the pointer each derived file
-    must carry for a topic it abbreviates: a one-line summary without its
-    `WORKFLOW.md <section>` pointer is refused, because a bare summary drifts
-    and a bare pointer says nothing.
+  * a canonical rule sentence living outside its home file. WORKFLOW.md was the
+    single authoritative workflow source; it was retired on 2026-12-11, so the
+    registry below carries no topics and no rule is written down in one home
+    any more. `testing/canonical-sentences.json` still registers a sentence and
+    its home, matched after normalisation, so a restatement in a derived rule
+    file fails here instead of drifting, and it names the pointer each derived
+    file must carry for a topic it abbreviates: a one-line summary without its
+    pointer is refused, because a bare summary drifts and a bare pointer says
+    nothing. An empty `topics` list is legal and the self-test keeps the
+    mechanism canaried.
 
 Why this is a separate file and not an extra check in `portability.py`: that
 gate scans Python source for home paths, line endings and cross-module imports.
@@ -561,9 +563,11 @@ def check_zero_byte_databases(violations, root):
             f"rows', so it reads as a data gap instead of a wrong path")
 
 
-# The canonical-sentence registry: WORKFLOW.md sentences that live in exactly
-# one rule file, and the pointer each abbreviating file must carry. Data, not
-# code, because a sentence edit and its registry entry are one change.
+# The canonical-sentence registry: rule sentences that live in exactly one rule
+# file, and the pointer each abbreviating file must carry. Data, not code,
+# because a sentence edit and its registry entry are one change. Empty since
+# WORKFLOW.md was retired on 2026-12-11; the self-test keeps the mechanism
+# canaried so a future single-home rule is a data edit.
 CANONICAL_REGISTRY = "testing/canonical-sentences.json"
 
 CHANGELOG_TOOL = "testing/changelog.py"
@@ -581,8 +585,8 @@ def check_canonical_sentences(violations, root):
     Two checks over `testing/canonical-sentences.json`:
 
       * each registered sentence appears in exactly one rule file — its home —
-        so a restatement of WORKFLOW.md in a derived file is red here, not the
-        seed of a divergent copy;
+        so a restatement in a derived file is red here, not the seed of a
+        divergent copy;
       * each derived file that abbreviates a topic carries the pointer the
         registry requires, so the one-line summary points at its owner instead
         of reading as the rule.
