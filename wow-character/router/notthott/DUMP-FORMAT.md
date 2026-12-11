@@ -110,7 +110,7 @@ A map of section name → value. Sections come from files in TOC order:
   `character`, `stats`, `auras`, `quests`, `completedQuests`, `bags`,
   `equipment`, `spells`, `talents`, `legacy`, `professions`, `pet`,
   `actionBars`, `reputation`, `macros`, `currencies`, `cooldowns`, `played`,
-  `group`, `dungeons`, `equipmentSets`, `pvp`, `guide`, `questDb`.
+  `exploration`, `group`, `dungeons`, `equipmentSets`, `pvp`, `guide`, `questDb`.
 - **window sections** — collected when the player opens the matching window, and
   carried over from the previous dump otherwise:
   `trainer`/`trainers`, `vendor`/`vendors`, `buyback`, `stable`, `questOffer`,
@@ -308,6 +308,56 @@ Rules:
   are 287025, 274641, 275042). The shipped file is empty. With no file, zero
   requests; with ids, at most ten per session, at least two seconds apart, never
   in a loop over a range. A bigger sweep needs its own card, risk note and opt-in.
+## The `exploration` section
+
+The fog rectangles the client has revealed, per world-map zone, and the build they
+were read on. Collected on every dump (`Sections/Exploration.lua`) with one
+read-only `C_MapExplorationInfo.GetExploredMapTextures` call per zone map — the 24
+Kalimdor and 26 Eastern Kingdoms maps. No grid scan, no per-rectangle call, and no
+copy of the client's overlay table in the addon.
+
+```lua
+["exploration"] = {
+  ["build"] = 70862,          -- client build at capture (GetBuildInfo)
+  ["available"] = true,       -- false only when the client has no GetExploredMapTextures
+  ["zones"] = {
+    ["1411"] = { ["artID"] = 2169,
+                 ["exploredRects"] = { { 160, 210, 382, 281 }, { 315, 256, 101, 247 } } },
+    ["1454"] = { ["artID"] = 2176, ["exploredRects"] = {},
+                 ["reason"] = "the client returned no explored fog rectangles for this map" },
+    ["1412"] = { ["artID"] = 2170, ["error"] = "GetExploredMapTextures failed: …" },
+  },
+  ["reason"] = "…"            -- only when ["available"] = false
+}
+```
+
+| field | meaning |
+|---|---|
+| `build` | the client build the geometry was read on. Rectangle offsets are build-coupled, so this stamp is what lets a reader tell a shifted build from newly explored ground. |
+| `available` | `false` only when the client has no `GetExploredMapTextures`; the top-level `reason` says so. |
+| `zones["<uiMapID>"]` | one record per queried map, keyed by the zone's map id as a string. |
+| `zones[…].artID` | `C_Map.GetMapArtID(uiMapID)` — the join key. Absent with `artIDError` when the client has no `C_Map`. |
+| `zones[…].exploredRects[]` | one explored rectangle as `{textureWidth, textureHeight, offsetX, offsetY}`, in client order. **Geometry only**: the client's call names no areas. |
+| `zones[…].unreadableRects` | count of entries that did not carry four numbers. Absent means none; they are counted, never silently dropped. |
+| `zones[…].reason` | present when the call succeeded and returned no rectangles. A city drawn unfogged and a zone with nothing revealed yet both land here; the import decides which, because it owns the overlay table. |
+| `zones[…].error` | present when the call failed. There is no rectangle list in that record — a failed call is not an empty one. |
+
+Rules:
+
+- **No area ids in the dump.** The addon cannot name a rectangle without a grid
+  scan (rejected: ~1,000× the call volume) or a bundled `WorldMapOverlay`
+  (rejected: duplicates a table the repository already pins). The import joins
+  each rectangle to `WorldMapOverlay` on `(artID, the same four numbers)` and
+  reads `AreaID_0..3`.
+- **A zero is a fact with a reason, an absence is not a zero.** A successful call
+  that returns nothing writes `exploredRects = {}` plus a `reason`. A section that
+  is absent means the capture did not read exploration (`/notthott off
+  exploration`, or an addon older than `0.29.0`) — never "nothing explored".
+- **The import refuses ambiguity.** Two overlay rows may share one geometry key
+  (the shipped table has five rows at `0|0|0|0` on art 2031). Such a rectangle is
+  counted as unresolved, not named from whichever row was written last, and a
+  zone with unresolved rectangles never claims completeness. The resolved view
+  lives in `wow-character/<slug>/`, not in this dump (`STATE-CONTRACT.md`).
 
 ## Envelope fields
 
@@ -343,6 +393,8 @@ Never invent a value, and never read absence as zero:
   `xp`, `units` and `drops` are explicit empty tables on a capture with none.
   A row whose field is the string `"absent (api)"` names a client reader that did
   not answer; it is never a 0 and never a `false`.
+- **absent `exploration`** → the capture did not read exploration (`/notthott off exploration`, or
+  an addon build before `0.29.0`). It is not a character who has explored nothing.
 - **absent `settings`** → not a character fact; ignore.
 
 A character with an empty quest log, no guild, no bank and no auctions is valid
