@@ -91,6 +91,15 @@ agreeing without merging them.
   and its fixtures are fetched), generated guides, or the dump corpus. `.gitignore`
   is the enforcement; a commit that needs an exception is a bug in the ignore file.
   A single file carried inside the repository is not that — see *Vendoring*.
+- **A `Co-authored-by` trailer must name an address we control, and
+  `testing/commit_identity.py` is the check.** GitHub credits
+  co-authors by resolving the email, not the name, so an address verified on
+  somebody else's account makes them a co-author of your commit: a trailer with
+  `hermes@nousresearch.com` put an unrelated account on seventeen commits here.
+  Allowed: `351139622+damnithermes@users.noreply.github.com` and
+  `hermes@weedlun.me`. The checker runs as a lane in the registry, and as a
+  commit-msg hook (`git config core.hooksPath ops/hooks`, once per clone), so it
+  refuses the commit rather than being discovered later.
 
 ## Branches and review
 
