@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""board_health.py — the three ways a board lies about itself.
+"""board_health.py — the four ways a board lies about itself.
 
-The kanban board is the loop's memory of what is in flight. It lies in three
-distinct ways, and on 2026-12-11 all three were live at once:
+The kanban board is the loop's memory of what is in flight. It lies in four
+distinct ways, and on 2026-12-11 all four were live at once:
 
     board-unassignable  a card names an assignee that is not a profile on this
                         host. `hermes kanban dispatch` skips it as a "terminal
@@ -20,6 +20,10 @@ distinct ways, and on 2026-12-11 all three were live at once:
                         not claims: a card that a landed commit names by id
                         (the squash merge is the landing), and a card whose
                         summary says `no code change` (it landed nothing).
+    board-done-silent   a card closed with no result at all. The board then
+                        cannot tell finished work from a give-up: both arrive as
+                        a bare "completed" or "gave up" notice, and the next
+                        reader has to re-derive the outcome from git.
 
 Read-only, always. This module starts nothing, dispatches nothing and writes
 nothing but its own output: it is the reading half of the watchdog, not a second
@@ -48,6 +52,7 @@ PROFILES = Path.home() / ".hermes" / "profiles"
 REPO = Path(os.environ.get("NOTTHOTT_HOME") or Path(__file__).resolve().parent.parent)
 STRAND_SECONDS = 1800
 UNLANDED_WINDOW_SECONDS = 3 * 24 * 3600
+SILENT_WINDOW_SECONDS = 24 * 3600
 TERMINAL = {"done", "archived"}
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "board-health" / "cases.json"
 CONTENT_CHECKED = "2026-12-11"
@@ -56,8 +61,8 @@ BUILD = "board-health/1"
 BINDINGS = {
     "reads": {
         "cards": ("the board database's tasks and task_runs rows — varies with the "
-                  "board: a card's status, assignee, age and cited commits are the "
-                  "findings' only material"),
+                  "board: a card's status, assignee, age, result and cited commits "
+                  "are the findings' only material"),
         "profiles": ("the profile directories under ~/.hermes/profiles — varies "
                      "with the host: an assignee is spawnable or it is a name the "
                      "board invented"),
@@ -236,13 +241,15 @@ def gather(db: Path, now: float) -> dict:
                       (select r.status from task_runs r where r.task_id = t.id
                         order by r.id desc limit 1) as run_status,
                       (select r.summary from task_runs r where r.task_id = t.id
-                        order by r.id desc limit 1) as summary
+                        order by r.id desc limit 1) as summary,
+                      t.result
                  from tasks t""").fetchall()
     finally:
         conn.close()
     cards = [{"id": r[0], "title": r[1], "status": r[2], "assignee": r[3],
               "created_at": r[4], "completed_at": r[5], "run_id": r[6],
-              "run_status": r[7], "summary": r[8] or ""} for r in rows]
+              "run_status": r[7], "summary": r[8] or "", "result": r[9] or ""}
+             for r in rows]
     return {"db_present": True, "cards": cards, "profiles": profiles_on_disk(),
             "now": now, "commits": commit_claims(cards),
             "open_parents": open_parents(sqlite3.connect(f"file:{db}?mode=ro", uri=True)),
@@ -399,6 +406,14 @@ def find(evidence: dict) -> list[dict]:
 
         if status == "done" and card.get("completed_at"):
             summary = card.get("summary") or ""
+            result = card.get("result") or ""
+            if not (summary.strip() or result.strip()) and \
+                    now - float(card["completed_at"]) <= SILENT_WINDOW_SECONDS:
+                found.append({
+                    "name": "board-done-silent", "key": f"board-done-silent|{card['id']}",
+                    "detail": f"{card['id']} closed {int((now - float(card['completed_at'])) / 60)} min "
+                              f"ago with no result; a silent close reads exactly like a give-up in the "
+                              f"notification stream"})
             if card["id"] in landed_ids:
                 continue  # a commit on main names this card: the squash merge is the landing
             if re.search(r"\bno code change\b", summary, re.IGNORECASE):
@@ -480,13 +495,26 @@ def self_test() -> int:
           run([{"id": "t_c", "status": "done", "assignee": "default",
                 "completed_at": -300_000.0, "summary": "abc12345"}],
               commits={"abc12345": "local-only"}) == [])
+    check("a done card that closed with no result is named",
+          run([{"id": "t_c", "status": "done", "assignee": "default",
+                "completed_at": 99_000.0, "summary": "", "result": ""}]) == ["board-done-silent"])
+    check("a done card whose result is on the task but not the run is silent",
+          run([{"id": "t_c", "status": "done", "assignee": "default",
+                "completed_at": 99_000.0, "summary": "", "result": "landed as abc12345"}]) == [])
+    check("a silent close is named even when main names the card",
+          run([{"id": "t_c", "status": "done", "assignee": "default",
+                "completed_at": 99_000.0, "summary": "", "result": ""}],
+              landed_ids={"t_c"}) == ["board-done-silent"])
+    check("a silent close older than a day is not re-litigated",
+          run([{"id": "t_c", "status": "done", "assignee": "default",
+                "completed_at": -200_000.0, "summary": "", "result": ""}]) == [])
     check("an absent database is named, not assumed empty",
           find({"db_present": False})[0]["name"] == "board-unreadable")
 
     if failures:
         print(f"FAIL - {failures} of {checks} self-test checks failed")
         return 1
-    print(f"PASS - {checks}/{checks} checks: clean board silent, all three lies named, "
+    print(f"PASS - {checks}/{checks} checks: clean board silent, all four lies named, "
           f"and the near-misses stay quiet: real profile, live run, young card, "
           f"dependency-gated card, full queue, landed commit, card named on main, "
           f"declared no code change, out-of-window card, absent database")
@@ -524,7 +552,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{f['name']}: {f['detail']}")
         if not findings:
             print("PASS - no card names a phantom assignee, strands in a queue, "
-                  "or claims unlanded work")
+                  "claims unlanded work, or closes without a word")
     return 1 if findings else 0
 
 
