@@ -7,7 +7,7 @@ headless browser reports the *unvisited* colour on purpose (the browser masks
 `:visited` so a page cannot read a visitor's history). A colour that only the
 cascade can see needs a check that only reads the cascade.
 
-Three rules, each one a class of "looks wrong" that a render audit cannot see:
+Cascade rules, plus source contracts for the era/modern seam:
 
   colour-literals  every colour literal is a token value from `tokens.css`.
                    `tokens.css` may carry a hex only as a custom-property value;
@@ -30,6 +30,11 @@ Three rules, each one a class of "looks wrong" that a render audit cannot see:
                    `a:visited` rule may only live in the two sheets that
                    document it (`tokens.css`, `theme-2006.css`). A component
                    root like `.suggest` is not a visited link.
+  seam-layer       the modern token layer is shipped, linked last and maps dark
+                   values into the era sheet's parallel palette.
+  interaction-seam controls consume radius/target tokens, chrome remains square,
+                   focus uses its scheme token, and no local radius shadows root.
+                   This is a source contract; Chromium proves computed results.
 
 The component set is derived, not listed: `<a>` markup in `wow-site/render/html.py`
 and `wow-site/static/suggest.js` yields the class sets the renderer emits, and a
@@ -107,9 +112,12 @@ JS_ANCHOR = re.compile(r'createElement\("a"\)(.{0,240}?)className = "([^"]+)"', 
 STATEFUL = re.compile(r":(?!not\b)[a-z-]+")
 VISITED = re.compile(r":visited\b")
 
-CASES = ("colour-literals", "visited-optout", "visited-scope", "seam-layer")
+CASES = ("colour-literals", "visited-optout", "visited-scope", "seam-layer",
+         "interaction-seam")
 CANARY_LABELS = ("clean-tree", "leak-canary", "optin-canary", "literal-canary",
-                 "base-canary", "seam-canary", "seam-alias-canary", "gap-canary")
+                 "base-canary", "seam-canary", "seam-alias-canary",
+                 "control-radius-canary", "control-local-token-canary",
+                 "chrome-radius-canary", "focus-token-canary", "gap-canary")
 
 
 class Gap(Exception):
@@ -652,6 +660,41 @@ def check_seam(root):
     return findings, {"seam": 1 if not findings else 0}
 
 
+# This is a source contract, not a browser substitute: hold the era sheet's
+# control/chrome split and reject local knobs that shadow the last-loaded root.
+# Runtime acceptance still uses Chromium for both schemes and keyboard focus.
+CONTROL_SELECTORS = ("button", ".btn", "input", "select", "textarea", "dialog",
+                     '[role="button"]', "button.btn-close")
+CHROME_SELECTORS = ("table", "th", "td", ".card", ".comments", ".comment",
+                    ".banner", ".notice", ".alert")
+
+
+def check_interaction_seam(rules):
+    findings = []
+    for selectors, prop, expected in (
+            (CONTROL_SELECTORS, "border-radius", "var(--nt-radius)"),
+            (CONTROL_SELECTORS, "min-block-size", "var(--nt-hit)"),
+            (CHROME_SELECTORS, "border-radius", "0"),
+            (("a:focus-visible", "input:focus-visible", "button:focus-visible",
+              "[tabindex]:focus-visible", '[role="button"]:focus-visible'),
+             "outline", "var(--nt-focus-width) solid var(--nt-focus)")):
+        for selector in selectors:
+            candidates = [r for r in rules if r["selector"] == selector
+                          and prop in r["decls"]]
+            if not candidates or _winner(candidates)["decls"][prop] != expected:
+                findings.append({
+                    "case": "interaction-seam", "file": "theme-2006.css",
+                    "line": 0, "selector": selector,
+                    "message": f"{prop} must read {expected}; interaction goes "
+                               "modern, chrome stays square",
+                })
+    for rule in rules:
+        if "--nt-radius" in rule["decls"] and rule["selector"] != ":root":
+            findings.append(_finding("interaction-seam", rule,
+                                     "a local --nt-radius shadows the modern root knob"))
+    return findings, {"interaction_contracts": len(CONTROL_SELECTORS) + len(CHROME_SELECTORS)}
+
+
 def run_checks(root):
     sheets, rules = load_rules(root)
     components = anchor_sets(root)
@@ -660,7 +703,8 @@ def run_checks(root):
     for check in (lambda: check_literals(sheets, rules),
                   lambda: check_components(rules, components),
                   lambda: check_scope(rules),
-                  lambda: check_seam(root)):
+                  lambda: check_seam(root),
+                  lambda: check_interaction_seam(rules)):
         found, extra = check()
         findings.extend(found)
         counts.update({k: v for k, v in extra.items() if k != "rows"})
@@ -721,6 +765,9 @@ def report(findings, counts, as_json, root):
             print(f"PASS {case} ({counts.get('components', 0)} anchor components "
                   f"paint their own text and keep it; "
                   f"{counts.get('ordinary', 0)} other anchors are ordinary links)")
+        elif case == "interaction-seam":
+            print(f"PASS {case} ({counts.get('interaction_contracts', 0)} control/chrome "
+                  "selectors, root radius knob and focus tokens)")
         elif case == "seam-layer":
             print(f"PASS {case} (wired last after the sheets, no important "
                   f"flag, radius scale and dark map present)")
@@ -865,6 +912,19 @@ def self_test():
                                     "--paper")
         else:
             failures += 1
+
+        # The source split must bite: dead control radius, shadowed root knob,
+        # rounded era chrome and the old link-coloured dark focus regression.
+        for label, css in (
+                ("control-radius-canary", "input { border-radius: 0; }"),
+                ("control-local-token-canary", "input { --nt-radius: 0; }"),
+                ("chrome-radius-canary", ".comment { border-radius: var(--nt-radius); }"),
+                ("focus-token-canary", "a:focus-visible { outline: 2px solid var(--link); }")):
+            mutated = _copy_tree(tmp / label)
+            with open(mutated / STATIC / "theme-2006.css", "a", encoding="utf-8") as handle:
+                handle.write("\n" + css + "\n")
+            canaries.append(label)
+            failures += _expect_red(label, mutated, "interaction-seam")
 
         # 5. A tree with no sheets: the gate must name the gap, not pass.
         empty = tmp / "empty"
