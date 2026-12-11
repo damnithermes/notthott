@@ -11,6 +11,12 @@
 # message with a `Determinism-Ratchet: retire <file>` line.
 
 [[file]]
+path = "addon_harness.py"
+missing = []
+kind = "true-capability"
+reason = "complete on arrival (t_a56db190): --replay over a named fixture, --check-bindings over the declared BINDINGS, --header naming the addon source and check date; three stub cases plus a refusal for a mutating probe"
+
+[[file]]
 path = "absence_gate.py"
 missing = ["replay", "bindings", "header"]
 kind = "true-capability"
