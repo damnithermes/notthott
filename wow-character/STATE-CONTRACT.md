@@ -29,6 +29,7 @@ The roster of every imported character is `wow-sync/router/characters.json`.
 |---|---|---|
 | `<given>-completed-quests.json` | dump-backed only | quest document, below. Prefix is the slug's first token |
 | `<given>-reputations.json` | no | reputation document, below. Same prefix. Written when the dump carried a reputation table |
+| `<given>-observed.json` | no | observed document, below. Same prefix. Written when the dump carried an `observed` section |
 | `<given>-completed-quests.json.prev` | no | previous quest document, written when the quest set changed |
 | `.unresolved-quests` | yes | one quest id per line, empty file when none |
 | `.quests-source` | no | `hermesaddon` or `armory`. Written by the import that wrote the quest file, so **absence means "unknown", not "armory"** |
@@ -181,6 +182,67 @@ wrong:
 - **earned** is always derived (`balance + spent`) and is always labelled derived.
 - Absent is unknown. A capture with no `legacy` section is not a character with zero points, and
   a character's `level` says nothing about another character's class plate.
+
+## Observed document
+
+The dump's `observed` section (`DUMP-FORMAT.md`), persisted so a consumer never
+has to parse the state report. The file is keyed and written with sorted keys so
+re-importing the same capture is byte-identical. Build stamp: addon `0.28.0`,
+client build **71139**, against the **1.60.1 (build 70862)** API index.
+
+```json
+{"xp": [{"time": 1796271377, "amount": 340, "level": 58, "zone": "Blackrock Depths",
+         "subzone": "", "groupSize": 1, "targetLevel": 58, "kind": "kill"}],
+ "units": [{"entryGUID": "Creature-0-1-0-230-1234-0000ABCD", "npcId": 1234,
+            "level": 58, "classification": "elite", "elite": true,
+            "mapID": 230, "zone": "Blackrock Depths"}],
+ "drops": [{"npcId": 1234, "itemId": 287025, "count": 1, "time": 1796271400}],
+ "totals": {"xp": 1, "units": 1, "drops": 1},
+ "caps": {"xp": 4000, "units": 500, "drops": 500},
+ "dropped": {"xp": 0, "units": 0, "drops": 0},
+ "api": {}, "messages": {}, "mapsSeen": {}, "queries": {"requested": 0, "results": {}}}
+```
+
+An empty Lua table normalizes to `{}`, not `[]`: a session with no queries has
+`queries.results == {}`.
+
+Required keys: `xp`, `units`, `drops`, `totals`. Optional: `caps`, `dropped`,
+`api`, `messages`, `mapsSeen`, `queries` (copied as the capture carried them).
+
+Invariants:
+
+- `totals[name] == len(name)` for each of the three lists.
+- Every `xp` row carries `time`, `amount`, `level`, `zone`, `subzone`,
+  `groupSize`, `targetLevel`, `kind`; every `units` row carries `entryGUID`,
+  `npcId`, `level`, `classification`, `elite`, `mapID`, `zone`; every `drops`
+  row carries `npcId`, `itemId`, `count`, `time`. Optional fields such as
+  `groupSizeSource` are copied when the client named them. New XP captures also
+  carry `partyMembers`, `groupCountRaw`, `npcId`, `entryGUID`, `mobLevel`,
+  `classification`, `elite`, `expected`, `expectedSource`, `multiplier`, and
+  matched turn-ins carry `questId`. These additive keys survive unchanged;
+  legacy carried-forward rows may lack them (never backfill from loot).
+  `partyMembers` excludes self and `groupSize` includes self, so solo is 0/1.
+  `targetLevel` is the compatibility alias of target-time `mobLevel`, not a
+  post-death API read. `multiplier` is amount / the documented unbonused solo
+  baseline, not a rate or a model correction. Missing denominators are explicit
+  `absent (api)`. The schema is unchanged. A row missing a
+  required field is **dropped and counted** in the run manifest's
+  `observed_dropped`, and the import refuses: an XP line with no group size is a
+  broken oracle, not a smaller number. `testing/observed_capture_gate.py` plants
+  that defect and requires the gate to fail on it.
+- `"absent (api)"` in a numeric or boolean field is a client reader that did not
+  answer. It is a **value**, never a 0 and never `false`; a consumer must not
+  coerce, clamp or sum it. `api` names the missing readers.
+- `caps`, `dropped` and `messages` are the bounded-buffer summary: when a list
+  fills, the oldest capture falls off and `dropped` counts it. A truncated
+  session is labelled, never silently shortened.
+- `queries` is the one-query ledger. `requested` is at most 10 per session and
+  every `results[].id` came from the operator's `ObservedIds.lua`; with no file
+  the ledger is empty and the addon made zero requests.
+- Only `--dump` writes this file. It follows the dump that wrote it: a later
+  dump with no `observed` section removes it, because that capture did not
+  reconfirm it. **Absence is unknown**, not "no XP lines": a capture with no
+  instance time writes a document with three explicit empty lists.
 
 ## Armory document
 

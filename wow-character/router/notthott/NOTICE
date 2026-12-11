@@ -65,6 +65,24 @@ into SavedVariables, no automation.
 (player-facing labels), `Export.lua` (lean export added by this fork), plus the
 sections noted above and `Notthott.toc`.
 
+## Quest-XP diagnostic baseline
+
+`ObservedQuestXp.lua` is a reduced numeric derivative of Polestar's
+`forever-db/data/quest.jsonl`, dataset `polestar-data-forever` version
+`2026.11.2`, client build `1.60.1.70888`, in Polestar commit
+`3862c3dd7b5ecc7770c98711499321f2a0b770db`:
+https://github.com/fitzforge/polestar/tree/3862c3dd7b5ecc7770c98711499321f2a0b770db/forever-db
+Only quest ids, levels and positive XP facts are retained; all names, text and
+other fields are removed. Source SHA256 is recorded in the generated file.
+Polestar's data credits EG Link / Efficient Games (CC BY 4.0,
+https://github.com/JIVESCORP/eg-link-output-wowf and
+https://creativecommons.org/licenses/by/4.0/), CMaNGOS classic-db (GPL-3.0),
+VMaNGOS through pfQuest and Factoruide (GPL-2.0-or-later), ForeverTDB
+(GPL-2.0), QuestieDB (credited by agreement), Blizzard's client tables, and
+pfQuest (MIT, Copyright (c) 2017-2021 Eric Mauser (Shagu)). The source dataset
+and its NOTICE identify the originating sources; the baseline is not a new
+measurement or a claim that those historical rewards are the current payout.
+
 ## Upstream tracking
 
 This fork is **frozen at upstream 0.20.0** and carries its own patches. It is
