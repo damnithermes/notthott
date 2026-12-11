@@ -98,6 +98,7 @@ they do not assert that the host's whole gate suite is green.
 | limbo-enforcers-stale-card-reaper-stale-card-detection | property | Limbo enforcers: stale-card reaper (stale card detection). | - | - | - |
 | limbo-enforcers-hand-step-ledger-duplicate-step-detection | property | Limbo enforcers: hand-step ledger (duplicate step detection). | - | - | - |
 | commit-identity-no-trailer-credits-an-address-we-do-not-own | property | A `Co-authored-by` trailer must name an address we control, because GitHub credits co-authors by email; the lane scans the pull request's own commits and a bad address fails it. | - | - | - |
+| exploration-capture-names-rects-or-refuses-completeness | property | Every explored fog rectangle is named by the `WorldMapOverlay` join or counted as unresolved, and a zone with unresolved rectangles never claims completeness. | - | - | - |
 | signed_set_check | identity | No change to what passing means without the owner. | Owner reseed of the Stage-1 signed set: regenerate and owner-sign patches and signed-manifest.json; then re-pin the trust root. | Workflow, verifier, ruleset and adaptation targets are pinned; numbers_gate data-only re-anchor currently pays the same cost as weakening. | Workflow comment: REFUSED sha256 mismatch, same red as weakening; --canary observed. |
 
 ## Worked example: numbers_gate re-anchor

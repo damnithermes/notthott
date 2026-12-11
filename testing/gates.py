@@ -662,6 +662,20 @@ LANES = [
         'seal': False,
         'slow': False,
     },
+    {
+        'id': 'exploration-capture-names-rects-or-refuses-completeness',
+        'name': 'Exploration: names explored rects, or refuses completeness',
+        'cmd': 'python testing/exploration_capture_gate.py --self-test\npython testing/exploration_capture_gate.py',
+        'env': {},
+        'cwd': '.',
+        'inputs': ['testing/exploration_capture_gate.py',
+                   'testing/fixtures/exploration/overlay.csv',
+                   'testing/fixtures/exploration/dump.lua',
+                   'testing/fixtures/exploration/expected.json',
+                   'wow-sync/router/scripts/wow_character_sync.py'],
+        'seal': False,
+        'slow': False,
+    },
 ]
 
 def lane_ids():

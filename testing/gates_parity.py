@@ -74,6 +74,10 @@ ADDITIONS = {
         "2026-12-10: CI hardening PR #365 — the item-sweep lane was wired to "
         "the addon and given its own pipeline step; it is a permitted addition "
         "to the frozen 57-step fixture, not a dropped legacy lane"),
+    "exploration-capture-names-rects-or-refuses-completeness": (
+        "2026-12-11: card t_6a863080 — the exploration capture lane was added "
+        "to the registry with no ci.yml step (the pinned highway --full witness "
+        "runs the registry), so it is a permitted addition to the frozen fixture"),
 }
 
 # The grouped / witness commands, pinned command for command. The shared receipt
@@ -95,7 +99,8 @@ GROUPED_STEPS = (
 # really runs in CI. `hardened_problems` refuses a hardened workflow that drops
 # the witness, so this exemption is fail-closed and visible rather than silent.
 COMMIT_IDENTITY_LANE = "commit-identity-no-trailer-credits-an-address-we-do-not-own"
-WITNESS_LANES = frozenset({COMMIT_IDENTITY_LANE})
+EXPLORATION_LANE = "exploration-capture-names-rects-or-refuses-completeness"
+WITNESS_LANES = frozenset({COMMIT_IDENTITY_LANE, EXPLORATION_LANE})
 
 LANE_STATUSES = {"pass", "cached", "skip", "fail", "timeout", "crash"}
 NOOP_RUN_RE = re.compile(r"^(?:echo\b|true\b|:)(?:\s|$)")
@@ -915,8 +920,9 @@ def self_test():
     if landed and f"run: {WITNESS_RUN}\n" in landed:
         no_witness = landed.replace(f"run: {WITNESS_RUN}\n", "run: echo no-witness\n")
         p = hardened_problems(parse_workflow_jobs(no_witness), no_witness)
-        checks.append(("hardened shape without the highway witness refuses witness-only lanes",
-                       any("witness" in x and COMMIT_IDENTITY_LANE in x for x in p)))
+        for witness_lane in sorted(WITNESS_LANES):
+            checks.append((f"hardened shape without the highway witness refuses {witness_lane}",
+                           any("witness" in x and witness_lane in x for x in p)))
 
     return [f"parity self-test: {name}" for name, passed in checks if not passed]
 
