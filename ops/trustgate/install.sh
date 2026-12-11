@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# install.sh — one root act, once. Installs the notthott trust gatekeeper.
+# install.sh — one root act, once. Installs the notthott trust gatekeeper and
+# the root-owned launcher that re-pins it.
 #
 #   bash ops/trustgate/install.sh --dry-run       # unprivileged preview, writes nothing
+#   bash ops/trustgate/install.sh --self-test     # pair-check canaries, no root
 #   sudo bash ops/trustgate/install.sh            # install + first pin
 #   sudo bash ops/trustgate/install.sh --source /path/trustgate.py   # deliberate pre-merge build
 #
@@ -12,13 +14,22 @@
 # land refused every tick while the tree verified. origin/main is the reviewed
 # artifact; --source is the deliberate way to install anything else.
 #
-# Idempotent: re-running replaces the binary and the units, and re-pins only
-# when the tree is clean. It is the only command in this mechanism that needs
-# root, and it is never needed for a routine merge, a gate change or a
-# determinism retirement again.
+# The launcher (/usr/local/sbin/notthott-repin) is installed here too, from
+# origin/main, and its EXPECTED_GATEKEEPER_SHA256 must equal the gatekeeper
+# being installed. The pair is one policy: a launcher pinned to other bytes
+# would run the old pin path against a new gatekeeper, or refuse the new one
+# forever. Installing them apart is how the host ended up with a Dec-8 launcher
+# that hashed and execed repo code as root next to a Dec-10 gatekeeper.
+#
+# Idempotent: re-running replaces the binary, the launcher and the units, and
+# re-pins only when the tree is clean. It is the only command in this mechanism
+# that needs root, and it is never needed for a routine merge, a gate change or
+# a determinism retirement again.
 #
 # What lands on the host:
 #   /usr/local/lib/notthott/trustgate.py   root:root 0555   the gatekeeper
+#   /usr/local/sbin/notthott-repin         root:root 0755   the launcher
+#   /etc/sudoers.d/notthott-repin          root:root 0440   the grant, when absent
 #   /etc/notthott/trust-root.sha256        root:root 0444   the manifest
 #   /etc/notthott/trustgate.env            root:root 0444   repo path + slug
 #   /var/lib/notthott/                     root:root 0755   state dir
@@ -48,17 +59,35 @@ CONF=/etc/notthott
 STATE=/var/lib/notthott
 UNIT=/etc/systemd/system
 SRC_REF="origin/main:ops/trustgate/trustgate.py"
+WRAP_REF="origin/main:testing/notthott-repin.wrapper.sh"
 SRC_OVERRIDE=""
+WRAPPER_DEST="/usr/local/sbin/notthott-repin"
+SUDOERS_DROPIN="/etc/sudoers.d/notthott-repin"
 
 say() { printf 'install: %s\n' "$*"; }
 die() { printf 'install: %s\n' "$*" >&2; exit 1; }
 
+# The launcher names the gatekeeper bytes it was written against; the pair is
+# one policy. Reads the constant out of a launcher file so both the real install
+# and --self-test use the same parse.
+pair_check() {  # $1 launcher path, $2 gatekeeper sha256
+  local want
+  want=$(sed -n 's/^EXPECTED_GATEKEEPER_SHA256="\([0-9a-f][0-9a-f]*\)"$/\1/p' "$1" | head -1)
+  [ -n "$want" ] || { printf 'launcher names no EXPECTED_GATEKEEPER_SHA256\n'; return 1; }
+  [ "$want" = "$2" ] || {
+    printf 'launcher pins gatekeeper sha256=%s, the source is %s; the pair must be installed together\n' "$want" "$2"
+    return 1
+  }
+}
+
 DRY=0
 UNINSTALL=0
+SELF_TEST=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --dry-run) DRY=1 ;;
     --uninstall) UNINSTALL=1 ;;
+    --self-test) SELF_TEST=1 ;;
     --source) [ "$#" -ge 2 ] || die "--source needs a path"; SRC_OVERRIDE="$2"; shift ;;
     --source=*) SRC_OVERRIDE="${1#--source=}" ;;
     --repo) [ "$#" -ge 2 ] || die "--repo needs a path"; REPO_DIR="$2"; shift ;;
@@ -67,6 +96,38 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
+
+# --self-test plants the pair-check failure modes. No root, no writes outside a
+# temp dir: the parse and the refusal are the whole rule, and a pair that cannot
+# refuse is a pair that installs a launcher pointing at somebody else's bytes.
+if [ "$SELF_TEST" -eq 1 ]; then
+  T=$(mktemp -d "${TMPDIR:-/tmp}/notthott-pair.XXXXXX")
+  trap 'rm -rf "$T"' EXIT
+  A=$(printf 'gatekeeper-a\n' | sha256sum | cut -d' ' -f1)
+  B=$(printf 'gatekeeper-b\n' | sha256sum | cut -d' ' -f1)
+  printf 'EXPECTED_GATEKEEPER_SHA256="%s"\n' "$A" > "$T/pinned-a"
+  printf 'no constant here\n' > "$T/no-constant"
+  fails=0
+  checks=0
+  # a launcher pinned to the gatekeeper about to be installed passes
+  checks=$((checks + 1)); pair_check "$T/pinned-a" "$A" >/dev/null || { echo "FAIL pair: matching launcher refused"; fails=$((fails + 1)); }
+  # a launcher pinned to other bytes refuses and names both digests
+  checks=$((checks + 1))
+  if msg=$(pair_check "$T/pinned-a" "$B"); then
+    echo "FAIL pair: mismatched launcher accepted"; fails=$((fails + 1))
+  else
+    case "$msg" in *"$A"*) ;; *) echo "FAIL pair: refusal does not name the pinned digest"; fails=$((fails + 1));; esac
+    case "$msg" in *"$B"*) ;; *) echo "FAIL pair: refusal does not name the source digest"; fails=$((fails + 1));; esac
+  fi
+  # a launcher with no constant refuses rather than passing by accident
+  checks=$((checks + 1)); pair_check "$T/no-constant" "$A" >/dev/null && { echo "FAIL pair: launcher without a constant accepted"; fails=$((fails + 1)); }
+  if [ "$fails" -ne 0 ]; then
+    echo "FAIL — $fails of $checks pair-check canaries failed"
+    exit 1
+  fi
+  echo "PASS — $checks pair-check canaries: matching launcher accepted, mismatch refused naming both digests, missing constant refused"
+  exit 0
+fi
 
 # --dry-run is unprivileged on purpose: an operator should be able to see the
 # exact blob root would install, and its sha256, before granting root.
@@ -81,8 +142,9 @@ if [ "$UNINSTALL" -eq 1 ]; then
   systemctl disable --now notthott-trustgate.timer 2>/dev/null || true
   rm -f "$UNIT/notthott-trustgate.timer" "$UNIT/notthott-trustgate.service"
   systemctl daemon-reload
-  say "removing the gatekeeper binary (manifest and audit are kept)"
-  rm -f "$LIB/trustgate.py"
+  say "removing the gatekeeper binary and its launcher (manifest, grant and audit are kept)"
+  rm -f "$LIB/trustgate.py" "$WRAPPER_DEST"
+  say "the sudoers grant at $SUDOERS_DROPIN is left in place: it names a path that now does not exist, which sudo refuses"
   say "done; /etc/notthott and $STATE were left in place deliberately"
   exit 0
 fi
@@ -116,6 +178,25 @@ fi
 SRC_SHA=$(sha256sum "$SRC" | cut -d' ' -f1)
 say "source: $SOURCE_DESC sha256=$SRC_SHA"
 
+# --- resolve the launcher and prove the pair ------------------------------------
+# A tree with no launcher has none to install; a tree with one must have a
+# launcher that pins the gatekeeper being installed. What is never allowed is
+# leaving an *installed* launcher paired with other bytes — the real install
+# refuses that below, which is why the dry-run can still describe such a tree.
+WRAP="$WORK/notthott-repin"
+WRAP_PRESENT=0
+WRAP_SHA="absent"
+if git --no-replace-objects -C "$REPO_DIR" show "$WRAP_REF" > "$WRAP" 2>/dev/null; then
+  WRAP_SHA=$(sha256sum "$WRAP" | cut -d' ' -f1)
+  if ! PAIR_MSG=$(pair_check "$WRAP" "$SRC_SHA"); then
+    die "REFUSED — $PAIR_MSG"
+  fi
+  say "pair: launcher $WRAP_REF sha256=$WRAP_SHA pins this gatekeeper"
+  WRAP_PRESENT=1
+else
+  say "launcher: $WRAP_REF is not in this tree; nothing to install from it"
+fi
+
 # The checkout's own copy is what this script used to install. Name the
 # difference, so a stale checkout is visible in the transcript instead of
 # silently deciding what the gate runs.
@@ -141,6 +222,16 @@ fi
 
 if [ "$DRY" -eq 1 ]; then
   say "would install $LIB/trustgate.py (0555 root:root) from sha256=$SRC_SHA"
+  if [ "$WRAP_PRESENT" -eq 1 ]; then
+    say "would install $WRAPPER_DEST (0755 root:root) from sha256=$WRAP_SHA"
+  else
+    say "would install no launcher; $WRAPPER_DEST is left untouched"
+  fi
+  if [ -f "$SUDOERS_DROPIN" ]; then
+    say "sudoers: $SUDOERS_DROPIN exists; leaving it (the install only seeds a missing grant)"
+  else
+    say "would install $SUDOERS_DROPIN (0440 root:root): $OWNER_USER ALL=(root) NOPASSWD: $WRAPPER_DEST"
+  fi
   say "would create or refresh the root-owned read mirror at $MIRROR"
   say "would write $CONF/trustgate.env and create $STATE"
   say "would install notthott-trustgate.timer (every 15 min, root)"
@@ -161,6 +252,39 @@ GOT_SHA=$(sha256sum "$LIB/trustgate.py" | cut -d' ' -f1)
 [ "$GOT_SHA" = "$SRC_SHA" ] \
   || die "installed bytes do not match the resolved source ($GOT_SHA != $SRC_SHA); the gate was not installed"
 say "installed $LIB/trustgate.py sha256=$GOT_SHA (0555 root:root)"
+
+# --- the launcher and the grant -------------------------------------------------
+# Installed in the same act as the gatekeeper it pins. A launcher left behind by
+# an earlier install hashed and execed repo code as root, so "install the
+# gatekeeper" alone used to leave the risky half running.
+if [ "$WRAP_PRESENT" -eq 1 ]; then
+  install -o root -g root -m 0755 "$WRAP" "$WRAPPER_DEST"
+  GOT_WRAP_SHA=$(sha256sum "$WRAPPER_DEST" | cut -d' ' -f1)
+  [ "$GOT_WRAP_SHA" = "$WRAP_SHA" ] \
+    || die "installed launcher bytes do not match the resolved launcher ($GOT_WRAP_SHA != $WRAP_SHA)"
+  say "installed $WRAPPER_DEST sha256=$GOT_WRAP_SHA (0755 root:root)"
+else
+  if [ -e "$WRAPPER_DEST" ]; then
+    die "REFUSED — $WRAPPER_DEST is installed but $WRAP_REF carries no launcher to replace it with; this install would leave a launcher pinned to other bytes"
+  fi
+  say "launcher: none to install and none installed"
+fi
+
+SUDOERS_LINE="$OWNER_USER ALL=(root) NOPASSWD: $WRAPPER_DEST"
+if [ -f "$SUDOERS_DROPIN" ]; then
+  if grep -qxF "$SUDOERS_LINE" "$SUDOERS_DROPIN" 2>/dev/null; then
+    say "sudoers: grant already present in $SUDOERS_DROPIN"
+  else
+    say "sudoers: $SUDOERS_DROPIN exists and does not carry the expected grant — leaving it for owner review:"
+    say "  expected: $SUDOERS_LINE"
+  fi
+else
+  printf '%s\n' "$SUDOERS_LINE" > "$WORK/sudoers.dropin"
+  visudo -cf "$WORK/sudoers.dropin" >/dev/null 2>&1 \
+    || die "refusing to install a sudoers file visudo rejects ($SUDOERS_LINE)"
+  install -o root -g root -m 0440 "$WORK/sudoers.dropin" "$SUDOERS_DROPIN"
+  say "sudoers: installed $SUDOERS_DROPIN ($SUDOERS_LINE)"
+fi
 
 # --- the root-owned read mirror -------------------------------------------------
 # The gatekeeper reads main's bytes from git. If that repository is the
