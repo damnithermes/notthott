@@ -53,6 +53,8 @@ Usage:
     loot_vendor_diff.py --dump <world.sql> --kb <wow_forever.db> --report out.md
     loot_vendor_diff.py --dump <world.sql> --kb <wow_forever.db> --export
     loot_vendor_diff.py --dump <world.sql> --kb <wow_forever.db> --export --check
+    loot_vendor_diff.py --dump <world.sql> --kb <wow_forever.db> --stock-export wow-site/data/vendor-stock.json
+    loot_vendor_diff.py --dump <world.sql> --kb <wow_forever.db> --stock-check wow-site/data/vendor-stock.json
     loot_vendor_diff.py --self-test
     loot_vendor_diff.py --replay testing/fixtures/loot-vendor/expected.json
     loot_vendor_diff.py --check-bindings
@@ -976,6 +978,94 @@ def absence_document(dump_path, kb_path, items=None):
                        "build": "1.60.1.71139", "content_checked_at": dump_pin}}
 
 
+# --- vendor stock, one row per KB vendor pair --------------------------------
+
+def stock_document(dump_path, kb_path):
+    """Per-(vendor, item) stock for the KB's own vendor sources, plus the pin.
+
+    The pair diff counts stock columns; this answers the per-row question a
+    page needs: for this vendor and this item, what does the server say it
+    holds and how long until it restocks. Only pairs the KB calls a vendor
+    source are carried — the capability reads nothing else, and the artifact
+    stays small enough to commit. The dump itself stays out of git; the row set
+    is keyed by the dump's own sha256 so a re-read of the same dump rewrites
+    identical bytes and a different dump cannot pass as this one.
+    """
+    dump_path, kb_path = Path(dump_path), Path(kb_path)
+    if not dump_path.is_file() or not kb_path.is_file():
+        raise Refused("stock_input_missing", f"{dump_path} / {kb_path}")
+    columns = read_columns(dump_path)
+    index = {name: columns["npc_vendor"].index(name)
+             for name in ("entry", "item", "maxcount", "incrtime")}
+    width = len(columns["npc_vendor"])
+    server = {}
+    for table, text in statements(
+            dump_path, {"INSERT INTO `npc_vendor` VALUES": "npc_vendor"}):
+        for row in tuples(text, 0):
+            if len(row) != width:
+                raise Refused("dump_unparseable",
+                              f"npc_vendor row has {len(row)} fields, want {width}")
+            entry = _int(row[index["entry"]])
+            item = _int(row[index["item"]])
+            server[(entry, item)] = (_int(row[index["maxcount"]]),
+                                     _int(row[index["incrtime"]]))
+    with tempfile.TemporaryDirectory(prefix="stock-kb-") as temporary:
+        database = (_sqlite_from_sql(kb_path, temporary)
+                    if kb_path.suffix == ".sql" else kb_path)
+        with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as conn:
+            kb_pairs = {(int(source), int(item))
+                        for item, source in conn.execute(
+                            "SELECT item_id, source_id FROM item_sources "
+                            "WHERE kind='vendor' AND source_id IS NOT NULL "
+                            "AND source_id <> 0")}
+    pairs = []
+    unlocated = 0
+    for entry, item in sorted(kb_pairs):
+        stock = server.get((entry, item))
+        if stock is None:
+            unlocated += 1
+            continue
+        pairs.append({"vendor": entry, "item": item,
+                      "maxcount": stock[0], "incrtime": stock[1]})
+    dump_pin, kb_pin = sha256(dump_path), sha256(kb_path)
+    return {
+        "schema": "notthott-vendor-stock/1",
+        "source": {
+            "dump": {"file": dump_path.name, "sha256": dump_pin},
+            "kb": {"file": kb_path.name, "sha256": kb_pin},
+            "build": "1.60.1.71139",
+            "content_checked_at": dump_pin,
+        },
+        "tables": {"npc_vendor": len(server), "kb_vendor_pairs": len(kb_pairs)},
+        "pairs": pairs,
+        "unlocated": {"pairs": unlocated},
+    }
+
+
+def _stock_body(document):
+    return json.dumps(document, indent=2, sort_keys=True,
+                      ensure_ascii=False) + "\n"
+
+
+def write_stock(document, path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(_stock_body(document), encoding="utf-8", newline="")
+    return path
+
+
+def check_stock(document, path):
+    """Rebuild and byte-compare, so the committed artifact is provably current."""
+    path = Path(path)
+    if not path.is_file():
+        raise Refused("stock_missing", f"{path} is not in the tree")
+    actual = path.read_text(encoding="utf-8")
+    if actual != _stock_body(document):
+        raise Refused("stock_stale",
+                      f"{path} differs from a rebuild over the same dump")
+    return len(actual)
+
+
 # --- export ------------------------------------------------------------------
 
 def export_dir(dump_path):
@@ -1340,6 +1430,10 @@ def main(argv=None):
                         help="write the keyed export under wow-sync/databases/")
     parser.add_argument("--check", action="store_true",
                         help="with --export: rebuild and byte-compare")
+    parser.add_argument("--stock-export", metavar="PATH",
+                        help="write the per-(vendor,item) stock artifact here")
+    parser.add_argument("--stock-check", metavar="PATH",
+                        help="rebuild the stock artifact and byte-compare it")
     parser.add_argument("--limit", type=int, default=8,
                         help="example rows printed per family (default 8)")
     parser.add_argument("--self-test", action="store_true")
@@ -1368,6 +1462,26 @@ def main(argv=None):
         except Refused as exc:
             print(f"BINDINGS FAIL {exc.code}: {exc.detail}", file=sys.stderr)
             return 2
+
+    if args.stock_export or args.stock_check:
+        if not args.dump:
+            parser.error("--dump is required with --stock-export/--stock-check")
+        try:
+            document = stock_document(args.dump, args.kb)
+            if args.stock_check:
+                size = check_stock(document, args.stock_check)
+                print(f"STOCK OK {args.stock_check} ({size} bytes, "
+                      f"rebuild identical; {len(document['pairs'])} pairs, "
+                      f"{document['unlocated']['pairs']} unlocated)")
+            else:
+                path = write_stock(document, args.stock_export)
+                print(f"STOCK OK {path} ({len(document['pairs'])} pairs, "
+                      f"{document['unlocated']['pairs']} unlocated, dump "
+                      f"{document['source']['dump']['sha256'][:12]})")
+        except Refused as exc:
+            print(f"STOCK FAIL {exc.code}: {exc.detail}", file=sys.stderr)
+            return 2
+        return 0
 
     if not args.dump:
         parser.error("--dump is required")

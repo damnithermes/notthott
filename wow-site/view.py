@@ -3558,18 +3558,28 @@ FLIP_SCAN_UNRECORDED = (
 )
 
 VENDOR_HOW = (
-    "A vendor flip needs at least {net} net per flip after the auction cut and a "
-    "listing at least {ratio}x the vendor price. The watch refuses a book older "
-    "than {age} minutes rather than reporting a stale flip, and vendor stock is "
-    "finite: confirm the vendor still sells it before buying."
+    "A vendor flip is ranked at the book's depth price, not its cheapest ask: "
+    "the qty-weighted price of the cheapest 15% of units, less the auction cut "
+    "and the vendor price. A row needs at least {net} of that, a depth price at "
+    "least {ratio}x the vendor price, and at least {floor} units on the book. A "
+    "row under the depth floor, or one whose vendor this market's faction cannot "
+    "reach, is demoted to the leads below with its reason rather than deleted or "
+    "counted as a flip. The watch refuses a book older than {age} minutes. "
+    "Vendor stock is finite: confirm the vendor still sells it before buying."
 )
 
 VENDOR_UNRECORDED = (
     "This document does not record the whole floor the watch applied, so a row "
-    "below is unqualified: {missing}. The floor is a net amount per flip after "
-    "the auction cut, a listing at least a multiple of the vendor price, and a "
-    "book-age bound in minutes. Vendor stock is finite: confirm the vendor "
-    "still sells it before buying."
+    "below is unqualified: {missing}. The floor is a net amount per flip at the "
+    "depth price, a depth price at least a multiple of the vendor price, a "
+    "minimum number of units on the book, and a book-age bound in minutes. "
+    "Vendor stock is finite: confirm the vendor still sells it before buying."
+)
+
+VENDOR_UNRECORDED_LINE = (
+    "Not recorded anywhere in this page's sources, and not guessed: who is "
+    "selling each listing, which listings actually sold, and how old a listing "
+    "is. The book shows asks, not sales."
 )
 
 
@@ -3791,15 +3801,39 @@ def _vendor_how(limits):
     net = limits.get("min_net")
     ratio = limits.get("min_ratio")
     age = limits.get("max_age_minutes")
+    floor = limits.get("depth_floor")
     if (isinstance(net, int) and isinstance(ratio, (int, float))
-            and isinstance(age, (int, float))):
+            and isinstance(age, (int, float)) and isinstance(floor, int)):
         return VENDOR_HOW.format(net=_auction_money(net),
                                  ratio=f"{float(ratio):g}",
-                                 age=f"{float(age):g}")
+                                 age=f"{float(age):g}",
+                                 floor=floor)
     return VENDOR_UNRECORDED.format(missing=_named_absent(limits, (
         ("min_net", "net floor"),
         ("min_ratio", "vendor-price multiple"),
-        ("max_age_minutes", "book-age bound"))))
+        ("max_age_minutes", "book-age bound"),
+        ("depth_floor", "depth floor in units"))))
+
+
+def _vendor_where(row):
+    """The vendor cell: name and zone, or the literal marker, never a blank."""
+    if row.get("vendor_unlocated") or not row.get("vendor_name"):
+        return "vendor unlocated"
+    name = str(row.get("vendor_name"))
+    zone = str(row.get("vendor_zone") or "")
+    return f"{name}, {zone}" if zone else name
+
+
+def _vendor_stock(row):
+    """The stock cell: recorded pair, or where the vendor could not be located."""
+    if row.get("stock_state") == "unlocated" or row.get("stock") is None:
+        return "vendor unlocated"
+    stock = row.get("stock") or {}
+    maxcount = stock.get("maxcount") or 0
+    incrtime = stock.get("incrtime") or 0
+    if maxcount <= 0 and incrtime <= 0:
+        return "stock not recorded"
+    return f"{maxcount or 'no cap'} · restock {incrtime}s"
 
 
 def auction_vendor_watch_page(document):
@@ -3809,11 +3843,19 @@ def auction_vendor_watch_page(document):
     scope = document.get("scope") or {}
     vendor = document.get("vendor") or {}
     limits = document.get("limits") or {}
+    stock = document.get("stock") or {}
+    sections = document.get("sections") or [{}]
+    section = sections[0]
+    rows_in = section.get("rows") or []
+    demoted_in = section.get("demoted") or []
     vendor_line = "Vendor prices: " + str(vendor.get("source") or "unrecorded")
     if vendor.get("observed_at"):
         vendor_line += f", observed {vendor['observed_at']}"
     if vendor.get("age"):
         vendor_line += f" ({vendor['age']} old)"
+    stock_line = "Vendor stock: " + str(stock.get("source") or "unrecorded")
+    if stock.get("pairs") is not None:
+        stock_line += f" · {stock['pairs']:,} (vendor, item) pairs recorded"
     blocks = [
         {
             "kind": "page",
@@ -3824,31 +3866,45 @@ def auction_vendor_watch_page(document):
         _search_block(""),
         {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
         {"kind": "notice", "text": vendor_line},
+        {"kind": "notice", "text": stock_line},
         {"kind": "prose", "title": "What the watch calls a flip",
          "text": _vendor_how(limits)},
+        {"kind": "prose", "title": "Not recorded here",
+         "text": VENDOR_UNRECORDED_LINE},
         {"kind": "prose", "title": "One market, one book", "text": BOOK_CAVEAT},
     ]
     rows = []
-    for row in document.get("rows") or []:
-        where = ", ".join(part for part in (row.get("vendor_name"), row.get("zone"))
-                          if part)
+    for row in rows_in:
         rows.append([
+            _cell(row.get("rank")),
             _cell(row.get("itemID")),
             _cell(row.get("name")),
             _cell(_auction_money(row.get("vendor"))),
-            _cell(_auction_money(row.get("ah_min"))),
+            _cell(_vendor_where(row)),
+            _cell(row.get("book_source")),
+            _cell(_auction_money(row.get("cheapest_ask"))),
+            _cell(row.get("units_at_cheapest")),
             _cell(_auction_money(row.get("ah_median"))),
-            _cell(_auction_money(row.get("net"))),
-            _cell(f"{float(row.get('ratio') or 0):g}x"),
-            _cell(row.get("listings")),
-            _cell(where),
+            _cell(row.get("total_listings")),
+            _cell(row.get("total_units")),
+            _cell(_auction_money(row.get("net_at_market"))),
+            _cell(f"{float(row.get('ratio_at_market') or 0):g}x"),
+            _cell(_vendor_stock(row)),
         ])
     if rows:
         blocks.append({
+            "kind": "prose", "title": "How the ranking recomputes",
+            "text": ("Ranked on Net at market: the depth price less the cut and "
+                     "the vendor price. Recompute any row from the printed "
+                     "columns. No total is summed here, on purpose: a margin per "
+                     "unit does not add up across books of different depth."),
+        })
+        blocks.append({
             "kind": "section",
             "title": f"Vendor flips ({len(rows)})",
-            "columns": ["Item", "Name", "Vendor", "AH min", "AH median",
-                        "Net after cut", "Over vendor", "Listings", "Sold by"],
+            "columns": ["#", "Item", "Name", "Vendor price", "Sold by", "Book",
+                        "Cheapest ask", "Units at ask", "Median", "Listings",
+                        "Units", "Net at market", "Over vendor", "Stock"],
             "rows": rows,
         })
     else:
@@ -3856,6 +3912,34 @@ def auction_vendor_watch_page(document):
                        "text": "No vendor item clears that floor in this snapshot. "
                                "Vendor stock is finite: a flip on file yesterday is "
                                "not a flip now."})
+    leads = []
+    for row in demoted_in:
+        leads.append([
+            _cell(row.get("itemID")),
+            _cell(row.get("name")),
+            _cell(_auction_money(row.get("vendor"))),
+            _cell(_vendor_where(row)),
+            _cell(_auction_money(row.get("net_at_market"))),
+            _cell(row.get("reason_text") or ", ".join(row.get("reasons") or [])),
+        ])
+    counts = section.get("demote_counts") or {}
+    if leads:
+        floor = section.get("depth_floor")
+        tally = " · ".join(f"{name} {count}" for name, count in
+                           sorted(counts.items()) if count)
+        blocks.append({
+            "kind": "prose", "title": "Leads are demoted, never deleted",
+            "text": (f"Depth floor: {floor} units. These clear the money floor "
+                     f"but not a ranked row's bar such as depth or reachability "
+                     f"({tally}). Verify the vendor and the book before buying."),
+        })
+        blocks.append({
+            "kind": "section",
+            "title": f"Leads - verify before buying ({len(leads)})",
+            "columns": ["Item", "Name", "Vendor price", "Sold by",
+                        "Net at market", "Why it is a lead"],
+            "rows": leads,
+        })
     blocks.append(_auction_footer(document, verb="Read by",
                                   book="vendor prices against one book"))
     return blocks
