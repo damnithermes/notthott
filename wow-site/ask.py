@@ -23,11 +23,11 @@ keys. A line whose route needs a field the visitor did not say still matches —
 the missing key is visible in `Result.missing`, and the route refuses it by
 name. That is the design's "slot missing" clarification, not a guess.
 
-A name is not an id. The intent layer cannot turn "thunderfury" into 19019, so a
-name lands on `search` (the capability that maps a name to an id) or, with no
-cue at all, on `ambiguous` between the item page and the quest page. It never
-picks one. A line that asks a question is never that candidate: a scaffolding
-word (`professions`, `respec`, `layer`, `install`, `addon`, `quest`, `level`) or
+A name is not an id. Entity cues bind a name to a read-model kind; SQL in
+`slots.resolve_entity` proves a unique best row before filling the id. Unknown
+or tied names land on search with the term preserved. With no cue at all a
+name stays ambiguous between the item and quest pages. It never picks one. A
+line that asks a question is never that candidate: a scaffolding word (`professions`, `respec`, `layer`, `install`, `addon`, `quest`, `level`) or
 a question opener (`do`, `how`, `can i`, `the`) is the menu, because a false
 ambiguity offers two pages, one of them invented, and dispatches on the answer.
 
@@ -47,7 +47,7 @@ from dataclasses import dataclass, replace
 
 from slots import (PROFESSIONS, RANGE_WORDS, fill as fill_slot_values,
                    gold_follows, range_follows, resolve_professions, slugify,
-                   vocabulary_problems)
+                   vocabulary_problems, entity_request, resolve_entity)
 
 __all__ = ("INTENTS", "RULES", "Result", "parse", "menu", "audit_manifest",
            "route_slots", "example_problems", "rule_problems", "slot_problems",
@@ -136,45 +136,48 @@ INTENTS = (
                      "where to farm arcanite")),
     Intent(name="item", capability="item detail — stats, drops, vendors, quests, crafted",
            route="/item/{id}", slots=("id",), kind="query",
-           examples=("item 19019", "who drops 19019", "where does 19019 drop")),
+           examples=("item Ardent Custodian", "who drops item Ardent Custodian",
+                     "where does item Ardent Custodian drop")),
     Intent(name="item_tooltip", capability="item hover card",
            route="/item/{id}/tooltip", slots=("id",), kind="query",
-           examples=("tooltip for 19019", "hover card 19019")),
+           examples=("tooltip for Ardent Custodian", "hover card Ardent Custodian")),
     Intent(name="item_set",
            capability="an item set — its pieces and what wearing 2/4/6 unlocks",
            route="/set/{id}", slots=("id",), kind="query",
-           examples=("set 1", "item set 1", "what does set 1 unlock")),
+           examples=("set The Gladiator", "item set The Gladiator",
+                     "what does set The Gladiator unlock")),
     Intent(name="spell",
            capability="a spell — what it does, its ranks, what grants it",
            route="/spell/{id}", slots=("id",), kind="query",
-           examples=("spell 1022", "spell #1022", "what does spell 1022 do")),
+           examples=("spell Fireball", "spell Blessing of Protection",
+                     "what does spell Fireball do")),
     Intent(name="repair_cost",
            capability="repair cost on an item (what a vendor charges to repair it)",
            route="/item/{id}", slots=("id",), kind="query",
-           examples=("repair cost for item 868",
-                     "what does it cost to repair item 868",
-                     "repair 868")),
+           examples=("repair cost for item Ardent Custodian",
+                     "what does it cost to repair item Ardent Custodian",
+                     "repair Ardent Custodian")),
     Intent(name="quest", capability="quest detail — objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
            route="/quest/{id}", slots=("id",), kind="query",
-           examples=("quest 3371", "show quest 3371")),
+           examples=("quest Thunderbrew", "show quest Thunderbrew")),
     Intent(name="npc", capability="NPC detail — level, faction, drops, vendor stock, quests",
            route="/npc/{id}", slots=("id",), kind="query",
-           examples=("npc 14322", "npc #14322", "who is npc 14322",
-                     "creature 5827")),
+           examples=("npc Brontus", "npc Morgaine the Sly", "who is npc Brontus",
+                     "creature Brontus")),
     Intent(name="npc_map", capability="where this NPC stands, on the map",
            route="/npc/{id}/map", slots=("id",), kind="query",
-           examples=("map for 5827", "where does npc 5827 stand",
-                     "where is 5827 on the map")),
+           examples=("map for Brontus", "where does npc Brontus stand",
+                     "where is Brontus on the map")),
     Intent(name="item_model",
            capability="the item's own client model, drawn on its page",
            route="/item/{id}", slots=("id",), kind="query",
-           examples=("show the model for item 19019",
-                     "what does item 19019 look like")),
+           examples=("show the model for item Ardent Custodian",
+                     "what does item Ardent Custodian look like")),
     Intent(name="npc_model",
            capability="the NPC's own client model, drawn on its page",
            route="/npc/{id}", slots=("id",), kind="query",
-           examples=("show the model for npc 6",
-                     "what does creature 6 look like")),
+           examples=("show the model for npc Brontus",
+                     "what does creature Brontus look like")),
     Intent(name="leveling", capability='leveling chain, "what next at 43"',
            route="/plan/leveling?level={level}", slots=("level",), kind="query",
            examples=("what should i quest next at 43", "where do i quest at 43",
@@ -183,8 +186,8 @@ INTENTS = (
                      "just hit 60", "50 to 60 help")),
     Intent(name="turnins", capability="turn-in locations",
            route="/plan/turnins?ids={ids}", slots=("ids",), kind="query",
-           examples=("turn in 3371", "where do i turn in 3371, 3372",
-                     "turn-ins for 3371 and 3372")),
+           examples=("Where do I turn in Bitter Rivals", "turn in Thunderbrew",
+                     "turn-ins for Thunderbrew")),
     Intent(name="open_quests", capability="route and open quests by level",
            route="/plan/leveling?level={level}&character={slug}",
            slots=("level", "character"), kind="query",
@@ -858,8 +861,18 @@ def _bare_candidates(text, quoted=False):
     return ("item", "quest")
 
 
-def _resolve(text, rules, quoted=False):
+def _resolve(text, rules, quoted=False, read_conn=None):
     found = _ranked(text, rules)
+    entity = entity_request(text)
+    if entity is not None:
+        name = entity[0]
+        # Entity-specific cues beat generic search, but not a more specific
+        # unrelated question (e.g. a model question is not bare item detail).
+        rule = Rule(name, re.compile(""), 90)
+        found.append((90, 0, rule, {}))
+        # Same ordering as _ranked; the distinct binding keeps the canary in
+        # testing/ask_eval.py able to name the one sort it mutates.
+        found.sort(key=lambda entry: (entry[0], entry[1]), reverse=True)
     if found:
         best = found[0][0]
         top = [item for item in found if item[0] == best]
@@ -868,6 +881,12 @@ def _resolve(text, rules, quoted=False):
             return Result("ambiguous", None, {}, tuple(chosen), text)
         _, _, rule, slots = top[0]
         intent = BY_NAME.get(rule.intent)
+        if entity is not None and rule.intent == entity[0] and read_conn is not None:
+            _, kind, slot, term = entity
+            ident = resolve_entity(read_conn, kind, term)
+            if ident is None:
+                return Result("matched", "search", {"q": term}, (), text)
+            slots[slot] = str(ident) if slot == "ids" else ident
         declared = (intent.slots + intent.optional) if intent is not None else ()
         return Result("matched", rule.intent,
                       fill_slot_values(declared, text, slots), (), text)
@@ -877,7 +896,7 @@ def _resolve(text, rules, quoted=False):
     return Result("menu", MENU, {}, (), text)
 
 
-def parse(line):
+def parse(line, read_conn=None):
     """A line of text -> a Result. Unmatched input is the menu, never a guess.
 
     Quoting is read from the raw line, because `_normalise` strips the quotes
@@ -885,7 +904,8 @@ def parse(line):
     sentence" by wrapping it, and the wrap has to survive normalisation as a
     fact about the line.
     """
-    return _resolve(_normalise(line), RULES, quoted=_is_quoted(line))
+    return _resolve(_normalise(line), RULES, quoted=_is_quoted(line),
+                    read_conn=read_conn)
 
 
 
@@ -1030,6 +1050,9 @@ def example_problems(intents=None, rules=None):
     problems = []
     for intent in intents:
         for line in intent.examples:
+            if (any(slot in intent.slots for slot in ("id", "ids"))
+                    and re.search(r"(?<![\w])#?\d+\b", line)):
+                problems.append(f"{intent.name}: bare entity integer in example {line!r}")
             result = _resolve(_normalise(line), rules)
             if result.status != "matched" or result.intent != intent.name:
                 problems.append(f"{intent.name}: {line!r} resolved to "
@@ -1338,6 +1361,13 @@ def self_test(manifest_text=None):
     check("manifest", audit_manifest(manifest_text))
     check("rules", rule_problems())
     check("examples", example_problems())
+    planted_examples = tuple(replace(intent, examples=("item 19019",))
+                             if intent.name == "item" else intent
+                             for intent in INTENTS)
+    check("canary: bare entity integer in example", [] if any(
+        "item: bare entity integer" in problem
+        for problem in example_problems(intents=planted_examples))
+          else ["the item example's bare integer was not refused by name"])
     check("acceptance", _acceptance_problems(RULES))
     check("candidates", candidate_problems())
     check("reply", _reply_problems())
@@ -1628,7 +1658,7 @@ def _completion(pending, text):
     return None
 
 
-def resume(document, line):
+def resume(document, line, read_conn=None):
     """A second line answering a reply page: the carried intent, completed.
 
     Design's follow-up is a slot override on the last turn, not a fresh parse:
@@ -1638,7 +1668,7 @@ def resume(document, line):
     turn — that is the one case where the carried intent loses.
     """
     pending = _carried(document)
-    result = parse(line)
+    result = parse(line, read_conn=read_conn)
     if pending is None or result.intent == pending.intent:
         return result
     return _completion(pending, result.text) or result

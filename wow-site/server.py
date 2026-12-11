@@ -2010,6 +2010,14 @@ def ask_response(query, read_db, kb_db, character_dir=None, auction=None):
         _QUESTION.reset(token)
 
 
+def _resume_ask(document, line, read_db):
+    conn = search.connect(read_db)
+    try:
+        return ask.resume(document, line, read_conn=conn)
+    finally:
+        conn.close()
+
+
 def _ask_response(query, read_db, kb_db, character_dir=None, auction=None):
     """`/ask`: a line of text, answered by the route that already answers it.
 
@@ -2026,7 +2034,7 @@ def _ask_response(query, read_db, kb_db, character_dir=None, auction=None):
     Both answers are drawn inside the page's status region: the line a visitor
     typed is the question, and the page that comes back is the answer to it.
     """
-    result = ask.resume(_carried_turn(query), _first(query, "q"))
+    result = _resume_ask(_carried_turn(query), _first(query, "q"), read_db)
     target = ask_target(result)
     reason, slot = view.answer_reason(result)
     with _answering(reason, slot):
@@ -2085,7 +2093,7 @@ def chat_turn(line, previous, read_db, kb_db, character_dir=None, auction=None):
     a turn that did not say it: the only thing that crosses is the intent the
     last line named and the values the visitor typed for it.
     """
-    result = ask.resume(_turn_carry(previous), line)
+    result = _resume_ask(_turn_carry(previous), line, read_db)
     blocks = None
     target = ask_target(result)
     if target is not None:
@@ -2215,7 +2223,7 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
         line = _first(query, "q")[:240].strip()
         if not line:
             return _redirect("/")
-        result = ask.resume(_carried_turn(query), line)
+        result = _resume_ask(_carried_turn(query), line, read_db)
         target = ask_target(result) if result.matched else None
         if target is not None:
             dest, pairs = target

@@ -1,0 +1,4 @@
+{
+  "source": "hand-written table for the gate-intent replay, authored here; not generated from docs/gates/INTENT.md",
+  "table": "| gate | class | property | escape | digest | canary |\n|---|---|---|---|---|---|\n| alpha | coverage | Every input has a row. | - | - | - |\n"
+}
