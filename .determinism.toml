@@ -495,3 +495,15 @@ path = "signed_set_check.py"
 missing = []
 kind = "true-capability"
 reason = "complete on arrival in 6ba5dfe: --self-test 33/33 planted defects, --replay 6/6 recorded scenarios, --check-bindings flips workflow_sha256 and requires red naming the workflow, --header provenance; frozen so a rename cannot pass silently"
+
+[[file]]
+path = "observed_capture_gate.py"
+missing = ["replay", "bindings", "header"]
+kind = "consumer-gate"
+reason = "frozen on arrival 2026-12-11 (t_e6005470): the addon capture lane shipped with --self-test catching 12 planted defects, but no --replay expectation, no BINDINGS declaration and no provenance header yet; the card pays those three down"
+
+[[file]]
+path = "build_observed_xp.py"
+missing = ["selftest", "replay", "bindings", "header"]
+kind = "true-capability"
+reason = "frozen on arrival 2026-12-11 (t_e6005470): a builder that runs once against a dump; no --self-test, --replay, BINDINGS or header yet, and the card adds all four"

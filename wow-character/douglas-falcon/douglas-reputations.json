@@ -2,14 +2,14 @@
  "Argent Dawn": {
   "name": "Argent Dawn",
   "standing": "Friendly",
-  "value": 3365,
+  "value": 3140,
   "ceiling": 9000,
   "floor": 3000
  },
  "Azeroth Commerce Authority": {
   "name": "Azeroth Commerce Authority",
   "standing": "Neutral",
-  "value": 1075,
+  "value": 775,
   "ceiling": 3000,
   "floor": 0
  },
@@ -30,7 +30,7 @@
  "Booty Bay": {
   "name": "Booty Bay",
   "standing": "Friendly",
-  "value": 4570,
+  "value": 4232,
   "ceiling": 9000,
   "floor": 3000
  },
@@ -58,35 +58,35 @@
  "Darnassus": {
   "name": "Darnassus",
   "standing": "Friendly",
-  "value": 8646,
+  "value": 8627,
   "ceiling": 9000,
   "floor": 3000
  },
  "Everlook": {
   "name": "Everlook",
   "standing": "Friendly",
-  "value": 4772,
+  "value": 4147,
   "ceiling": 9000,
   "floor": 3000
  },
  "Gadgetzan": {
   "name": "Gadgetzan",
   "standing": "Friendly",
-  "value": 6245,
+  "value": 5907,
   "ceiling": 9000,
   "floor": 3000
  },
  "Gnomeregan Exiles": {
   "name": "Gnomeregan Exiles",
   "standing": "Friendly",
-  "value": 8566,
+  "value": 8547,
   "ceiling": 9000,
   "floor": 3000
  },
  "Ironforge": {
   "name": "Ironforge",
   "standing": "Honored",
-  "value": 10298,
+  "value": 10280,
   "ceiling": 21000,
   "floor": 9000
  },
@@ -100,28 +100,21 @@
  "Powderfuse": {
   "name": "Powderfuse",
   "standing": "Friendly",
-  "value": 5787,
+  "value": 5450,
   "ceiling": 9000,
   "floor": 3000
  },
  "Ratchet": {
   "name": "Ratchet",
   "standing": "Friendly",
-  "value": 4685,
+  "value": 4347,
   "ceiling": 9000,
   "floor": 3000
- },
- "Shen'dralar": {
-  "name": "Shen'dralar",
-  "standing": "Neutral",
-  "value": 0,
-  "ceiling": 3000,
-  "floor": 0
  },
  "Stormwind": {
   "name": "Stormwind",
   "standing": "Honored",
-  "value": 20123,
+  "value": 20048,
   "ceiling": 21000,
   "floor": 9000
  },
@@ -135,7 +128,7 @@
  "Timbermaw Hold": {
   "name": "Timbermaw Hold",
   "standing": "Unfriendly",
-  "value": -2500,
+  "value": -2670,
   "ceiling": 0,
   "floor": -3000
  }
