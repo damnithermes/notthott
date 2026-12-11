@@ -150,6 +150,12 @@ OPERATIONAL_CODES = frozenset({
 
 REFUSED_TEXT = re.compile(r"Refused:\s*(?P<code>[a-z_]+)\.\s*(?P<detail>[^<]*)")
 REFUSED_ATTR = re.compile(r'data-refusal="(?P<code>[a-z_]+)"')
+# A composed page draws one refusal per section; the route a section answers is
+# on its tag, so `/vendor-watch`'s record reads the vendor sentence and not the
+# flip scan's on the same page.
+REFUSAL_DIV = re.compile(r'<div class="refusal"(?P<attrs>[^>]*)>(?P<body>.*?)</div>',
+                         re.S)
+SECTION_ATTR = re.compile(r'data-section="(?P<route>[^"]+)"')
 STALE_DETAIL = re.compile(
     r"(?P<source>houses|commodities|professions) snapshot "
     r"(?P<stamp>\d{8}T\d{6}Z) is (?P<age>\d+) min old, past the "
@@ -264,15 +270,30 @@ def rot_state(stamp, now, bound_min):
     return ("stale" if age > bound_min else "fresh"), age
 
 
-def refusal_text(page):
+def refusal_text(page, path=""):
     """(code, detail, attribute code) from a rendered refusal page.
 
     The visible sentence is the authority (`Refused: <code>. <detail>`); the
     `data-refusal` attribute is returned beside it, because a page whose
     attribute and prose disagree is lying to one of its two audiences.
+
+    `path` is the route being read. A composed page answers two routes from one
+    book and carries a section per refusal, so the sentence read is the one a
+    section tagged with this route drew; a page with one refusal, or none
+    tagged, reads as it always did.
     """
-    text = REFUSED_TEXT.search(page)
-    attr = REFUSED_ATTR.search(page)
+    scope = page
+    sections = list(REFUSAL_DIV.finditer(page))
+    tagged = [(SECTION_ATTR.search(s.group("attrs") or ""), s) for s in sections]
+    mine = [s for tag, s in tagged if tag and path and tag.group("route") == path]
+    if mine:
+        scope = mine[0].group(0)
+    elif any(tag for tag, _ in tagged):
+        # Sections are tagged but none answers this route: the page is not
+        # talking to this route, so read its first refusal rather than nothing.
+        scope = sections[0].group(0)
+    text = REFUSED_TEXT.search(scope)
+    attr = REFUSED_ATTR.search(scope)
     attribute = attr.group("code") if attr else ""
     if text is None:
         # A page that only tags the refusal still carries one; a page with
@@ -284,7 +305,7 @@ def refusal_text(page):
 def read_page(route, status, page, now, tolerance):
     """One route's record: what it answered, and whether that holds up."""
     record = Record(route=route.path, status=int(status))
-    code, detail, attribute = refusal_text(page)
+    code, detail, attribute = refusal_text(page, route.path)
     if code is None:
         record.klass = "answer" if record.status in (200, 204) else "status"
         return record
@@ -723,10 +744,11 @@ def emit(report, source, now, checked_at, as_json=False):
 
 # ---------------------------------------------------------------- self-test
 
-def _refusal(code, detail="", status=409, attr=None):
+def _refusal(code, detail="", status=409, attr=None, section=""):
     tag = attr or code
     text = f"Refused: {code}." + (f" {detail}" if detail else "")
-    return status, (f'<div class="refusal" data-refusal="{tag}">'
+    scope = f' data-section="{section}"' if section else ""
+    return status, (f'<div class="refusal" data-refusal="{tag}"{scope}>'
                     f'<p class="notice">{text}</p></div>')
 
 
@@ -858,6 +880,44 @@ def self_test():
     check("expected-refusal: a bare /plan that starts guessing is red",
           found(guess_report, "expected-refusal"),
           str(guess_report.findings[:1]))
+
+    # --- 1b. a composed page: each route reads its own section --------------
+    # One page answers /flip-scan and /vendor-watch over one book, and each
+    # section refuses on its own bound (180 min for the book, 70 for the dated
+    # vendor file). A census that read the first sentence would report the
+    # vendor route with the flip scan's bound - a false statement in a monitor.
+    composed = "".join(page for _status, page in (
+        _refusal("stale_snapshot", _stale_detail(age=181, bound=180),
+                 section="/flip-scan"),
+        _refusal("stale_snapshot", _stale_detail(age=181, bound=70),
+                 section="/vendor-watch"),
+    ))
+    at_181 = parse_instant("2026-12-04T21:25:52Z")
+    flip_record = read_page(ROUTE_BY_PATH["/flip-scan"], 409, composed, at_181, 1)
+    vendor_record = read_page(ROUTE_BY_PATH["/vendor-watch"], 409, composed,
+                              at_181, 1)
+    check("composed-page: each route reads its own section's bound",
+          (flip_record.bound_reported, vendor_record.bound_reported) == (180, 70),
+          f"flip {flip_record.bound_reported}, vendor {vendor_record.bound_reported}")
+    check("composed-page: neither route inherits the other's sentence",
+          not check_record(ROUTE_BY_PATH["/vendor-watch"], vendor_record, 1)
+          and not check_record(ROUTE_BY_PATH["/flip-scan"], flip_record, 1),
+          str(check_record(ROUTE_BY_PATH["/vendor-watch"], vendor_record, 1)[:1]))
+    # And the tag is not an excuse: a vendor section that refuses on the book's
+    # bound is still the wrong bound, read from its own sentence.
+    lying = _refusal("stale_snapshot", _stale_detail(age=181, bound=180),
+                     section="/vendor-watch")[1]
+    check("composed-page: a section refusing on the wrong bound is still red",
+          any(name == "age-arithmetic"
+              for name, _detail in check_record(
+                  ROUTE_BY_PATH["/vendor-watch"],
+                  read_page(ROUTE_BY_PATH["/vendor-watch"], 409, lying, at_181, 1),
+                  1)))
+    # A page with no section tags is the one-refusal page the gate always read.
+    untagged = _refusal("stale_snapshot", _stale_detail(age=181, bound=70))[1]
+    check("composed-page: an untagged refusal page reads as it always did",
+          read_page(ROUTE_BY_PATH["/vendor-watch"], 409, untagged, at_181, 1)
+          .bound_reported == 70)
 
     # --- 2. the age arithmetic, either side of the bound --------------------
     state_181, age_181 = rot_state("20261204T182452Z",
