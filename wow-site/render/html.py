@@ -497,7 +497,11 @@ def _upload_form(block, out):
 
 
 def _refusal(block, out):
-    out.append('<div class="refusal" data-refusal="' + _esc(block.get("code")) + '">')
+    # `data-section` names the route a composed page's refusal answers, so a
+    # monitor reading one route is not handed the other section's sentence.
+    section = block.get("section")
+    scope = (' data-section="' + _esc(section) + '"') if section else ""
+    out.append('<div class="refusal" data-refusal="' + _esc(block.get("code")) + '"' + scope + '>')
     out.append('<p class="notice">' + _esc(block.get("text")) + '</p>')
     if block.get("detail"):
         out.append('<p class="dim">Reader detail: ' + _esc(block.get("detail")) + '</p>')

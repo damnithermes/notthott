@@ -5928,8 +5928,10 @@ def case_vendor_watch_page(ctx):
         _fail("vendor-watch-page", "200 with vendor_undated named in place",
               f"{status} {refused[:600]}")
     for needle, wanted, why in (
-            ("Vendor watch refused: vendor_undated", True,
+            ("Refused: vendor_undated.", True,
              "the refusal names its code in the vendor section"),
+            ('data-section="/vendor-watch"', True,
+             "the vendor refusal carries the route it answers"),
             ("Underpriced listings (1)", True,
              "the flip section still draws its match"),
             ("Vendor flips (", False,
@@ -5961,10 +5963,14 @@ def case_vendor_watch_page(ctx):
     if status != 409:
         _fail("vendor-watch-page", "409 when both sections refuse",
               f"{status} {both[:600]}")
-    for needle in ("Flip scan refused:", "Vendor watch refused:"):
+    for needle in ('data-section="/flip-scan"', 'data-section="/vendor-watch"'):
         if needle not in both:
             _fail("vendor-watch-page", f"{needle!r} on a page both refused",
                   both[:1200])
+    if both.count("Refused:") != 2:
+        _fail("vendor-watch-page",
+              "both refusals are sentences a reader can read",
+              both[:1200])
 
 
 def _document_blocks_text(blocks):

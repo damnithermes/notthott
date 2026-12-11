@@ -3299,12 +3299,14 @@ def _auction_refusal(document, heading="Plan refused",
     ]
 
 
-def _auction_section_refusal(document, label):
+def _auction_section_refusal(document, route):
     """A refusal that belongs to one section of a composed page.
 
-    The engine's own code, named in this section's words. It never replaces the
-    page: the other section still draws from the same snapshot, so one refused
-    half cannot blank the other.
+    The engine's own code, in the census's sentence (`Refused: <code>. <detail>`):
+    the section heading above already says which engine refused, and an inlined
+    label made `testing/refusal_census.py` read the page as a tagged refusal
+    with no detail. `section` is the route this refusal answers, so a monitor
+    reading `/vendor-watch` is not handed the flip section's sentence.
     """
     code = document.get("refused") or "refused"
     detail = document.get("detail") or ""
@@ -3312,7 +3314,8 @@ def _auction_section_refusal(document, label):
         {
             "kind": "refusal",
             "code": code,
-            "text": f"{label} refused: {code}." + (f" {detail}" if detail else ""),
+            "section": route,
+            "text": f"Refused: {code}." + (f" {detail}" if detail else ""),
             "detail": "",
         },
     ]
@@ -3772,7 +3775,7 @@ def _flip_scan_body(document):
     than as a whole-page one.
     """
     if document.get("ok") is False:
-        return _auction_section_refusal(document, "Flip scan")
+        return _auction_section_refusal(document, "/flip-scan")
     floor = document.get("floor") or {}
     blocks = [{"kind": "prose", "title": "What the scan calls a flip",
                "text": _flip_scan_how(floor)}]
@@ -3873,7 +3876,7 @@ def _vendor_watch_body(document):
     those once. A refusal is drawn here, in this section's words.
     """
     if document.get("ok") is False:
-        return _auction_section_refusal(document, "Vendor watch")
+        return _auction_section_refusal(document, "/vendor-watch")
     vendor = document.get("vendor") or {}
     limits = document.get("limits") or {}
     stock = document.get("stock") or {}
