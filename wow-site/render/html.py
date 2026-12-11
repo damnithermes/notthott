@@ -170,7 +170,8 @@ def _search(block, out):
         parts.append(f'maxlength="{int(block["maxlength"])}"')
     parts.append('autocomplete="off"')
     out.append("<input " + " ".join(parts) + ">")
-    out.append(f'<button type="submit">{_esc(block.get("submit") or "Search")}</button>')
+    if not block.get("field_only"):
+        out.append(f'<button type="submit">{_esc(block.get("submit") or "Search")}</button>')
     out.append("</form>")
 
 
@@ -1277,6 +1278,7 @@ def render(blocks, fragment=False, announce: bool | dict | None = False):
     if not blocks or blocks[0].get("kind") != "page":
         raise ValueError("a full page starts with a page block")
     page = blocks[0]
+    front_door = page.get("front_door", False)
     rest = blocks[1:]
     forms = [block for block in rest if block.get("kind") == "search"]
     rest = [dict(block, landmark=False) if block.get("action") == "/chat" else block
@@ -1287,14 +1289,19 @@ def render(blocks, fragment=False, announce: bool | dict | None = False):
                    minlength=1 if omnibar.get("hidden") else 0,
                    maxlength=240, label="Search or ask a question",
                    label_class="omnibar-label w-100",
-                   placeholder="Find an item, quest or NPC, or ask a question",
+                   placeholder="Where do I turn in 5538?",
                    submit="Go")
     # The conversation composer is not a second site-search landmark.
     composers = [form for form in forms if form.get("action") == "/chat"]
     if composers:
         omnibar["value"] = ""
         omnibar.pop("hidden", None)
-    shell_form = '<div class="container">\n' + _render_block(omnibar) + "\n</div>"
+    if front_door:
+        omnibar["label_class"] = "visually-hidden"
+        omnibar["field_only"] = True
+    shell_form = _render_block(omnibar)
+    if not front_door:
+        shell_form = '<div class="container">\n' + shell_form + "\n</div>"
     footer = ""
     if rest and rest[-1].get("kind") == "footer":
         footer = _render_block(rest[-1])
@@ -1348,17 +1355,18 @@ def render(blocks, fragment=False, announce: bool | dict | None = False):
         '<link rel="stylesheet" href="/static/tokens-modern.css">\n',
         '<script src="/static/tooltip.js" defer></script>\n',
         scripts,
-        "</head>\n<body>\n",
+        "</head>\n",
+        '<body class="front-door">\n' if front_door else "<body>\n",
         '<header class="site">\n<a class="brand" href="/">'
         '<span class="wordmark">NOTTHOTT</span>'
-        '<span class="tagline">World of Warcraft: Forever Database</span></a>\n'
-        '<nav class="site__nav" aria-label="site">\n'
+        '<span class="tagline">Fast answers. No menus. No guesswork.</span></a>\n',
+        "" if front_door else ('<nav class="site__nav" aria-label="site">\n'
         '<a class="visually-hidden-focusable" href="#main">Skip to content</a>\n'
         '<a class="nav-link" href="/ask">Ask</a>\n'
         '<a class="nav-link" href="/search">Search</a>\n'
         '<a class="nav-link" href="/roadmap">Roadmap</a>\n'
         '<a class="nav-link" data-prove-link href="/prove?page=&amp;claim=how-made">Prove It</a>\n'
-        "</nav>\n",
+        "</nav>\n"),
         shell_form,
         "\n</header>\n",
         '<main class="page" id="main" tabindex="-1">\n',
