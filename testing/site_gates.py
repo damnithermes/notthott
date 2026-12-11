@@ -5803,6 +5803,22 @@ def case_flips_refusals(ctx):
                   "a refused request rendered margins")
 
 
+def _market_without(ctx, script_name):
+    """The canary market with one engine left out of the dispatch directory.
+
+    The server runs each screen as a script in one directory, so a directory
+    that lacks one script is that engine failing while the other still answers.
+    The links are symlinks, so the fixture tree is not copied per case.
+    """
+    auction = _screen_auction(ctx)
+    root = tempfile.mkdtemp(prefix="market-scripts-")
+    for entry in sorted(Path(auction.scripts).iterdir()):
+        if entry.name == script_name:
+            continue
+        os.symlink(entry, Path(root) / entry.name)
+    return auction._replace(scripts=Path(root)), root
+
+
 def case_flip_scan_page(ctx):
     """/flip-scan draws the ranked matches and the floor that produced them."""
     status, text = _screen_response(ctx, "/flip-scan")
@@ -5815,6 +5831,19 @@ def case_flip_scan_page(ctx):
                    "One market, one book"):
         if needle not in text:
             _fail("flip-scan-page", f"{needle!r} on the scan page", text[:1800])
+    # One URL answers both sections from one snapshot: the vendor half is drawn
+    # under the flip half, and the page says which snapshot both read.
+    for needle in ("Vendor watch", "Canary Widget", "600x",
+                   "One snapshot for this page: auction snapshot "
+                   "20261203T000000Z"):
+        if needle not in text:
+            _fail("flip-scan-page", f"the composed page draws {needle!r}",
+                  text[:1800])
+    # `/vendor-watch` is an alias, not a second page: same request, same bytes.
+    alias_status, alias = _screen_response(ctx, "/vendor-watch")
+    if alias_status != 200 or alias != text:
+        _fail("flip-scan-page", "the alias answers the same page",
+              f"{alias_status}, {_first_difference(alias, text)}")
     # The data chip in the footer is the page's own freshness claim, and it
     # reads the same block the notice above the table reads: "when read" is
     # `_auction_detail`'s wording and appears nowhere else, so a footer that
@@ -5871,16 +5900,55 @@ def case_vendor_watch_page(ctx):
               f"{status} {empty[:400]}")
     if "No vendor item clears that floor" not in empty:
         _fail("vendor-watch-page", "an empty watch says so", empty[:1200])
-    # The page never ages vendor prices with the clock: a file that dates
-    # nothing is a named refusal, not a number aged at request time.
+    # One section refusing by name leaves the other drawn. The vendor file
+    # dates nothing, so the vendor watch refuses `vendor_undated`; the flip
+    # scan never reads that file, so its table is still on the page.
     undated = {"schema": "wow-auction-vendor-prices/1", "items": {"8": 1000}}
     status, refused = _screen_response(
         ctx, "/vendor-watch",
         auction=plan_fixture.build(ctx.server, listings=SCREEN_LISTINGS,
                                    vendor=undated))
-    if status != 409 or 'data-refusal="vendor_undated"' not in refused:
-        _fail("vendor-watch-page", "409 vendor_undated for an undated file",
+    if status != 200 or 'data-refusal="vendor_undated"' not in refused:
+        _fail("vendor-watch-page", "200 with vendor_undated named in place",
               f"{status} {refused[:600]}")
+    for needle, wanted, why in (
+            ("Vendor watch refused: vendor_undated", True,
+             "the refusal names its code in the vendor section"),
+            ("Underpriced listings (1)", True,
+             "the flip section still draws its match"),
+            ("Vendor flips (", False,
+             "no vendor table under a refusal")):
+        if (needle in refused) != wanted:
+            _fail("vendor-watch-page", why, refused[:1200])
+    # The other direction: the flip engine missing from the dispatch directory
+    # is that section's failure, and the vendor half still answers.
+    auction, root = _market_without(ctx, ctx.server.FLIP_SCAN_SCRIPT)
+    try:
+        status, absent = _screen_response(ctx, "/flip-scan", auction=auction)
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+    if status != 200:
+        _fail("vendor-watch-page", "200 with the flip engine unavailable",
+              f"{status} {absent[:600]}")
+    for needle in ("The flip scanner could not read this book.",
+                   "Vendor flips (", "Canary Widget"):
+        if needle not in absent:
+            _fail("vendor-watch-page",
+                  f"the other section answers while the flip engine is gone: "
+                  f"{needle!r}", absent[:1600])
+    if "Underpriced listings (" in absent:
+        _fail("vendor-watch-page", "no flip table from an engine that failed",
+              absent[:1200])
+    # Both refuse: the page is the 409 the ruling keeps, with both codes named.
+    status, both = _screen_response(
+        ctx, "/flip-scan", auction=plan_fixture.build(ctx.server, cache=False))
+    if status != 409:
+        _fail("vendor-watch-page", "409 when both sections refuse",
+              f"{status} {both[:600]}")
+    for needle in ("Flip scan refused:", "Vendor watch refused:"):
+        if needle not in both:
+            _fail("vendor-watch-page", f"{needle!r} on a page both refused",
+                  both[:1200])
 
 
 def _document_blocks_text(blocks):
@@ -10577,13 +10645,18 @@ ASK_ROWS = (
      "needles": ("Which professions pay", "not a tier list",
                  "Professions that clear this book"),
      "same": ("/professions", {})},
+    # Both auction screens are one page now, so each intent draws both schemas
+    # from one dispatch: the flip section is canonical and the vendor section
+    # sits under it, whichever line the visitor typed.
     {"intent": "flip_scan", "line": "flip scan",
-     "schema": "wow-auction-flip-scan/1",
-     "needles": ("Flip scan", "No item clears that floor"),
+     "schemas": ("wow-auction-flip-scan/1", "wow-auction-vendor-watch/1"),
+     "needles": ("Flip scan", "No item clears that floor", "Vendor watch",
+                 "One snapshot for this page"),
      "same": ("/flip-scan", {})},
     {"intent": "vendor_watch", "line": "vendor watch",
-     "schema": "wow-auction-vendor-watch/1",
-     "needles": ("Vendor watch", "Vendor stock is finite"),
+     "schemas": ("wow-auction-flip-scan/1", "wow-auction-vendor-watch/1"),
+     "needles": ("Vendor watch", "Vendor stock is finite", "Flip scan",
+                 "One snapshot for this page"),
      "same": ("/vendor-watch", {})},
     {"intent": "addon_install", "line": "how do i install the addon",
      "schema": "addon-install",
@@ -10663,21 +10736,31 @@ def _ask_intent_case(row):
         env = row.get("env") or {}
         status, body, drawn = _captured(ctx, "/ask", {"q": [row["line"]]}, env)
         text = body.decode("utf-8")
-        if len(drawn) != 1:
-            _fail(case, f"one document for {row['line']!r}",
+        expected = tuple(row.get("schemas") or (row.get("schema"),))
+        if len(drawn) != len(expected):
+            _fail(case, f"{len(expected)} document(s) for {row['line']!r}",
                   f"{len(drawn)} schema(s) drawn: {[e['schema'] for e in drawn]}",
                   _artifact(body))
-        if drawn[0]["schema"] != row["schema"]:
-            _fail(case, f"{row['line']!r} draws {row['schema']}",
-                  f"{drawn[0]['schema']} drawn (status {status})", _artifact(body))
+        got = tuple(entry["schema"] for entry in drawn)
+        if got != expected:
+            _fail(case, f"{row['line']!r} draws {', '.join(expected)}",
+                  f"{', '.join(got)} drawn (status {status})", _artifact(body))
+        # The intent, not only the document: two intents can now draw one
+        # composed page, so a phrasing pointed at the wrong intent must still
+        # go red even when both routes render the same sections.
+        resolved = ctx.server._resume_ask(None, row["line"], ctx.read_db)
+        if getattr(resolved, "intent", None) != row["intent"]:
+            _fail(case, f"the line resolves to the {row['intent']!r} intent",
+                  f"it resolved to {getattr(resolved, 'intent', None)!r}",
+                  _artifact(body))
         if status != 200:
             _fail(case, "200 for a question the site answers",
                   f"{status}", _artifact(body))
         for needle in row["needles"]:
             if needle not in text:
-                _fail(case, f"{needle!r} on the {row['schema']} page",
+                _fail(case, f"{needle!r} on the {', '.join(expected)} page",
                       text[:600], _artifact(body))
-        if row["schema"] == "ask-menu":
+        if row.get("schema") == "ask-menu":
             entry = drawn[0]["document"].get("intent") or {}
             if entry.get("name") != row["intent"]:
                 _fail(case, f"the page names {row['intent']!r}",
@@ -11303,6 +11386,7 @@ CANARY_LABELS = (
     "wow-site-capability-registered-missing canary",
     "item-model canary",
     "npc-model canary",
+    "market-compose canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -14684,6 +14768,20 @@ def self_test(module_dir, fixture, character_fixture=None):
                '    document["render"] = None\n')
         code, output = _run_child(module_copy, fixture, "npc-model")
         failures += expect_red("npc-model canary", code, output, "npc-model")
+
+        # 25. Blank the market view on one refused engine: the composed page's
+        #     whole point is that a vendor-price refusal leaves the flip section
+        #     drawn at 200. One refused section turning the page into a 409 is
+        #     the old single-engine behaviour creeping back.
+        module_copy = tmp / "module-market-blank"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py",
+               '    status = HTTPStatus.CONFLICT if refused == len(sections) '
+               'else HTTPStatus.OK',
+               '    status = HTTPStatus.CONFLICT if refused else HTTPStatus.OK')
+        code, output = _run_child(module_copy, fixture, "vendor-watch-page")
+        failures += expect_red("market-compose canary", code, output,
+                               "vendor-watch-page")
 
     # The declared list is the doc contract's count, so compare after every
     # plant has run. It sat before the plants above once, which silently made

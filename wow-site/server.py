@@ -688,7 +688,18 @@ def _render_page(schema_id, document, comment_block=None, fragment=False):
     answer and the footer. Tooltips are fragments and never pass a comment
     block; no plan or ask document has one.
     """
-    blocks = view.blocks(schema_id, document)
+    return _render_blocks(schema_id, view.blocks(schema_id, document),
+                          comment_block, fragment)
+
+
+def _render_blocks(schema_id, blocks, comment_block=None, fragment=False):
+    """Render a block list, with the page-level dressing every page shares.
+
+    Split out of `_render_page` so a composed page — two engine documents, one
+    block list — goes through the same capture, comment marker, question box
+    and announcement as a page drawn from one schema. A chat turn then records
+    the composed list once, instead of whichever section was built last.
+    """
     captured = _CAPTURED.get()
     if captured is not None:
         # A chat turn takes the answer document and nothing a page adds to it:
@@ -888,6 +899,30 @@ def _engine_failed(script, detail, what="plan engine", notice=None):
                   "priced here rather than showing a stale or guessed plan.")
 
 
+def engine_outcome(script, schema, argv, auction, out=True):
+    """Dispatch one engine call and classify what came back.
+
+    Three states, the ones `engine_response` branches on: `answered` is a
+    document that names the schema, `refused` is the runner's exit 3 with its
+    named code, and `failed` is everything else, with the detail an operator
+    reads in the host's log. Split out so a page composed from two engines can
+    draw each section from its own outcome instead of one script's.
+    """
+    try:
+        completed = auction_call(script, argv, auction, out=out)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return "failed", None, f"{type(exc).__name__}: {exc}"
+    document = _json_object(completed.stdout)
+    if completed.returncode == 3 and document and document.get("refused"):
+        return "refused", document, ""
+    if completed.returncode != 0:
+        return "failed", None, (f"exit {completed.returncode}: "
+                                + completed.stderr.strip()[-400:])
+    if document is None or document.get("schema") != schema:
+        return "failed", None, "answered something that is not " + schema
+    return "answered", document, ""
+
+
 def engine_response(script, schema, argv, auction, out=True, what="plan engine",
                     notice=None):
     """Dispatch one engine call and draw its own document.
@@ -895,21 +930,13 @@ def engine_response(script, schema, argv, auction, out=True, what="plan engine",
     The engine's exit 3 with a named `refused` is a 409 page in its vocabulary;
     any other failure is a 503 page and its stderr stays in the host's log.
     """
-    try:
-        completed = auction_call(script, argv, auction, out=out)
-    except (OSError, subprocess.SubprocessError) as exc:
-        return _engine_failed(script, f"{type(exc).__name__}: {exc}", what, notice)
-    document = _json_object(completed.stdout)
-    if completed.returncode == 3 and document and document.get("refused"):
+    state, document, detail = engine_outcome(script, schema, argv, auction,
+                                             out=out)
+    if state == "refused":
         # The runner's named refusal, rendered as a page in its own vocabulary.
         return _html(HTTPStatus.CONFLICT, _render(schema, document))
-    if completed.returncode != 0:
-        return _engine_failed(
-            script, f"exit {completed.returncode}: "
-                    + completed.stderr.strip()[-400:], what, notice)
-    if document is None or document.get("schema") != schema:
-        return _engine_failed(
-            script, "answered something that is not " + schema, what, notice)
+    if state == "failed":
+        return _engine_failed(script, detail, what, notice)
     return _html(HTTPStatus.OK, _render(schema, document))
 
 
@@ -955,19 +982,52 @@ def market_argv(auction):
 
 
 def flip_scan_response(auction):
-    return engine_response(
-        FLIP_SCAN_SCRIPT, FLIP_SCAN_SCHEMA, market_argv(auction), auction,
-        out=False, what="flip scanner",
-        notice="The flip scanner could not read this book. No dislocation is "
-               "reported here rather than a stale or guessed one.")
+    """`/flip-scan`: the market page, whose flip section is the canonical one."""
+    return market_response(auction)
+
+
+def market_response(auction):
+    """`/flip-scan` and its alias `/vendor-watch`: one book, two sections.
+
+    Both engines are dispatched over the same market tokens and the same
+    snapshot, and each section is drawn from its own document — its own floor,
+    its own columns, its own named refusal. The page is a 200 while either
+    section answers and a 409 only when both refuse, so one engine's failure
+    cannot blank the other's screen.
+    """
+    argv = market_argv(auction)
+    flip_state, flip_document, flip_detail = engine_outcome(
+        FLIP_SCAN_SCRIPT, FLIP_SCAN_SCHEMA, argv, auction, out=False)
+    vendor_state, vendor_document, vendor_detail = engine_outcome(
+        VENDOR_SCRIPT, VENDOR_SCHEMA, argv, auction, out=False)
+    sections = (
+        (flip_state, flip_document, flip_detail, FLIP_SCAN_SCRIPT,
+         "The flip scanner could not read this book. No dislocation is "
+         "reported here rather than a stale or guessed one."),
+        (vendor_state, vendor_document, vendor_detail, VENDOR_SCRIPT,
+         "The vendor watch could not read its prices. No vendor flip is "
+         "reported here rather than an undated or guessed one."),
+    )
+    for state, _document, detail, script, _notice in sections:
+        if state == "failed":
+            sys.stderr.write(f"notthott: {script} failed: {detail}\n")
+    if all(state == "failed" for state, *_rest in sections):
+        return unavailable_response(
+            "auction market",
+            "Neither market engine could read this book. No flip and no vendor "
+            "flip are reported here rather than a stale or guessed one.")
+    refused = sum(1 for state, *_rest in sections if state == "refused")
+    status = HTTPStatus.CONFLICT if refused == len(sections) else HTTPStatus.OK
+    blocks = view.auction_market_page(
+        flip_document, vendor_document,
+        flip_unavailable=None if flip_state != "failed" else sections[0][4],
+        vendor_unavailable=None if vendor_state != "failed" else sections[1][4])
+    return _html(status, _render_blocks("market-page", blocks))
 
 
 def vendor_response(auction):
-    return engine_response(
-        VENDOR_SCRIPT, VENDOR_SCHEMA, market_argv(auction), auction,
-        out=False, what="vendor watch",
-        notice="The vendor watch could not read its prices. No vendor flip is "
-               "reported here rather than an undated or guessed one.")
+    """`/vendor-watch`: the same market page, kept for its old name."""
+    return market_response(auction)
 
 
 def professions_argv(auction, query):
@@ -2215,8 +2275,21 @@ def _parse_id(raw):
     return value if value > 0 else None
 
 
+# `/vendor-watch` is the flip scan's old name for the same market page: one
+# page answers both, and every old link and every ask.py route keeps working.
+# The alias is resolved once, so the page's own proof link names the canonical
+# URL instead of handing a reader a second receipt for one document.
+ALIASES = {"/vendor-watch": "/flip-scan"}
+
+
+def canonical_path(path):
+    """The URL a request is answered as: an alias's canonical page."""
+    return ALIASES.get(path, path)
+
+
 def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
            body=b"", content_type="", auction=None, claim=None):
+    path = canonical_path(path)
     if path in ("", "/"):
         return search_response("", read_db, kb_db)
     if path == "/go":
@@ -2264,14 +2337,12 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
     if path == "/flips":
         # Margins for the visitor's own recipes: same visitor fields as /plan.
         return flips_response(query, auction or default_auction())
-    if path == "/flip-scan":
-        # One house's book, screened: the visitor supplies no market and no
-        # character, so there is nothing here to read from a default.
-        return flip_scan_response(auction or default_auction())
-    if path == "/vendor-watch":
-        # The book against vendor prices. Vendor stock is finite and the price
-        # file carries its own age; the page refuses rather than guesses.
-        return vendor_response(auction or default_auction())
+    if path in ("/flip-scan", "/vendor-watch"):
+        # One market page, two labelled sections from one snapshot: mispricing
+        # inside the book and its prices against vendors. `/flip-scan` is the
+        # canonical URL and `/vendor-watch` its alias, so ask.py and every old
+        # link land on the same book; each section refuses by name on its own.
+        return market_response(auction or default_auction())
     if path == "/professions":
         # Which professions the book pays, market-wide. The visitor may name
         # the pair they are weighing; no character is read. The page states the
@@ -2519,7 +2590,8 @@ def respond(path, query, read_db, kb_db, character_dir=None, *, method="GET",
     # including a door's query and a failed request's exact key.
     if response.content_type == HTML:
         from html import escape
-        page = path + ("?" + urlencode(query, doseq=True) if query else "")
+        page = canonical_path(path) + ("?" + urlencode(query, doseq=True)
+                                       if query else "")
         href = ('href="' + escape(view.receipts.prove_url(page), quote=True)
                 + '"').encode("utf-8")
         response = response._replace(body=response.body.replace(
