@@ -119,6 +119,12 @@ kind = "true-capability"
 reason = "complete — header completed 2026-12-08 (t_749fe77e): source, build, generated_at and content_checked_at in the --header/--json document"
 
 [[file]]
+path = "commit_identity.py"
+missing = []
+kind = "true-capability"
+reason = "complete (t_914a5245): --self-test plants an allowed, a foreign and an absent trailer, --replay agrees with the six hand-written cases in testing/fixtures/commit-identity/expected.json, --check-bindings moves both declared reads (the message and ALLOWED), and --header carries source/build/generated_at/content_checked_at; frozen so a rename cannot pass silently. The first landing (t_2e6805ff) shipped this file with no entry at all, which is why the ratchet went red unnoticed"
+
+[[file]]
 path = "coverage_gate.py"
 missing = ["replay", "bindings", "header"]
 kind = "true-capability"
