@@ -207,6 +207,22 @@ gates do not run there, so a change that breaks them is not caught.
 A new gate arrives with a canary that fails when the gate is blinded. A gate
 without a canary is decoration.
 
+### Where a gate's purpose is recorded
+
+Six homes, each with one job, none restating another:
+
+| question | file | kept true by |
+|---|---|---|
+| what runs, and in what order | `testing/gates.py` — the lane registry (63 lanes today) | `python3 testing/gates_parity.py` refuses a pipeline that drifts from the registry |
+| why a lane exists, what it proves, its escape and its digest boundary | `docs/gates/INTENT.md` — one row per lane, plus the workflow-only supplement | `python3 testing/gate_intent.py` refuses a lane with no row or a row with no lane |
+| the full explanation: the defect that created the gate, what it refuses, what a green run looks like | the gate's own module docstring | the gate's `--self-test`, which plants the defect the docstring names |
+| how the mechanism runs: highway, cache, receipt, parity, `--prove` | `testing/README.md` | `python3 testing/highway.py --prove` |
+| the job shape and which lanes run in which job | `.github/workflows/ci.yml` | `python3 testing/gates_parity.py`, registry against workflow |
+| the reader's index: gate, command, what it refuses | the table above | `python3 testing/gate_intent.py` for the lane names; the prose is a subset, and the registry is what runs |
+
+A new gate is a registry lane plus its INTENT row, its docstring and its
+`--self-test`. A gate with no canary is deleted, not renamed.
+
 ### Where the pipeline runs
 
 `.github/workflows/ci.yml` runs on the self-hosted runner `notthott-host`, the
