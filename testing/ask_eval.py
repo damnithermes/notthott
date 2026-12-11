@@ -668,7 +668,8 @@ PLANTS = (
        "        return ()"),)),
 )
 
-_DOUBLE_PARSE_ANCHOR = "    return _resolve(_normalise(line), RULES, quoted=_is_quoted(line))"
+_DOUBLE_PARSE_ANCHOR = ("    return _resolve(_normalise(line), RULES, quoted=_is_quoted(line),\n"
+                       "                    read_conn=read_conn)")
 _DOUBLE_PARSE_REPLACEMENT = (
     "    globals()[\"_ask_eval_parse_calls\"] = "
     "globals().get(\"_ask_eval_parse_calls\", 0) + 1\n"

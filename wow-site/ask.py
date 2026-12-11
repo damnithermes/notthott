@@ -870,7 +870,9 @@ def _resolve(text, rules, quoted=False, read_conn=None):
         # unrelated question (e.g. a model question is not bare item detail).
         rule = Rule(name, re.compile(""), 90)
         found.append((90, 0, rule, {}))
-        found.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        # Same ordering as _ranked; the distinct binding keeps the canary in
+        # testing/ask_eval.py able to name the one sort it mutates.
+        found.sort(key=lambda entry: (entry[0], entry[1]), reverse=True)
     if found:
         best = found[0][0]
         top = [item for item in found if item[0] == best]
