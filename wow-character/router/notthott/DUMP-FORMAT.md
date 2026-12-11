@@ -116,7 +116,7 @@ A map of section name → value. Sections come from files in TOC order:
   `trainer`/`trainers`, `vendor`/`vendors`, `buyback`, `stable`, `questOffer`,
   `questTurnIn`, `bank`, `flightPaths`, `recipes`, `mail`, `auctions`,
   `inspect`, `friends`, `guild`, `probe`, `who`, `deaths`, `loot`, `xpGains`,
-  `eventLog`, `note`, `questLookups`.
+  `observed`, `eventLog`, `note`, `questLookups`.
 - **envelope fields**: `dumpedAt`, `dumpedAtText`, `reason`, `addonVersion`,
   `timings`, `errors`, and sometimes `disabledSections`, `lastSkippedLogoutAt`,
   `clientUnloaded`.
@@ -210,6 +210,104 @@ Rules:
   (they sit in the Classes, Tradeskills, Player vs. Player, Raids and Adventure categories).
   Treat it as a partial list, never as the earn list.
 
+## The `observed` section
+
+Build stamp: written for client build **71139**, verified against the client's own
+API index **1.60.1 (build 70862), Interface 16001** (`reference/api.json`), which
+is two builds behind. `Sections/Observed.lua` registers the events that the
+index documents as `ChatMsgCombatXpGain`, `ChatMsgLoot`, `QuestTurnedIn`,
+`PlayerTargetChanged`, `LootOpened` and `LootReady`; the literal event names are
+`CHAT_MSG_COMBAT_XP_GAIN`, `CHAT_MSG_LOOT`, `QUEST_TURNED_IN`,
+`PLAYER_TARGET_CHANGED`, `LOOT_OPENED` and `LOOT_READY`. `GetNumGroupMembers` is
+**not** in the index, so the section names whichever group reader the client does
+have in `groupSizeSource`; with none it writes `absent (api)` rather than 0.
+
+What the client is told all session long and throws away, held on to. Three
+passive captures, all event listeners, **zero requests to the server**. No id
+scanning, no function replacement, no automation of play, no loot automation.
+
+```
+observed = {
+  xp = { {time, amount, level, zone, subzone, partyMembers, groupSize, npcId, mobLevel, elite, multiplier, targetLevel, kind}, ... },
+  units = { {entryGUID, npcId, level, classification, elite, mapID, zone}, ... },
+  drops = { {npcId, itemId, count, time}, ... },
+  caps = {xp, units, drops}, dropped = {xp, units, drops},
+  messages = {xpSeen, xpParsed, xpSecret, lootSeen, lootParsed, lootSecret},
+  api = { ... "absent (api)" ... }, mapsSeen = { ... }, queries = {requested, results},
+}
+```
+
+| list | one row | meaning |
+|---|---|---|
+| `xp` | `time` (epoch), `amount`, `level` (player), `zone`, `subzone`, `partyMembers`, `groupSize`, `groupSizeSource`, `groupCountRaw`, `npcId`, `entryGUID`, `mobLevel`, `classification`, `elite`, `targetLevel` (compatibility alias), `kind`, `expected`, `expectedSource`, `multiplier`; `questId` on matched turn-ins | One row per parsed XP line. Hostile identity is buffered at `PLAYER_TARGET_CHANGED`, before instance/dedup filters, not read after death. It never comes from loot. No readable hostile means `absent (api)`. Quest events match a nameless payout in either event order within three seconds. |
+| `units` | `entryGUID`, `npcId`, `level`, `classification`, `elite`, `mapID`, `zone` | one row per hostile guid targeted inside one of the five instance maps, **once per session per guid**. `elite` is true for `elite`, `rareelite`, `worldboss`. `mapID` is the eighth return of `GetInstanceInfo`. |
+| `drops` | `npcId`, `itemId`, `count`, `time` | one row per own `CHAT_MSG_LOOT` item. `npcId` is the last hostile creature guid the client named. |
+
+The five instance maps are `{229, 230, 289, 329, 429}` by `GetInstanceInfo`'s
+map id, declared in `Observed.INSTANCE_MAPS`: the same five behind the 3,490
+spawn rows in `wow-leveling/router/dungeon-plan/README.md`. The gate pins this
+set against that source. A unit row carries its `mapID` and `mapsSeen` counts
+every instance in which a target was considered, so a build that names a
+different map is visible, not silent. The client's `UiMap` table on 71139 has
+**no instance maps** (61 rows, all world zones), which is why the gate uses
+`GetInstanceInfo` and not `C_Map.GetBestMapForUnit`.
+
+XP diagnostic additions (regression reported on client **71346**, offline replay
+verified; live recapture still required):
+
+- `partyMembers` excludes self; `groupSize = partyMembers + 1`, including solo
+  `0 + 1 = 1`. Party/subgroup APIs already exclude self; group/raid totals are
+  normalised before writing `partyMembers`. `groupCountRaw` and
+  `groupSizeSource` preserve the unmodified reader answer and its name. No
+  group reader means explicit `absent (api)`, never zero or an invented solo.
+- `npcId`, `mobLevel`, `classification`, `elite` come only from the session's
+  one-slot hostile target buffer. Empty target events after death retain it;
+  the next hostile replaces it. This is target-time attribution, **not a combat
+  log kill match**: target switches and untargeted/AoE kills remain ambiguous.
+  `units[]` stays restricted to the five instance maps; XP buffering is not.
+- `expected` is an unbonused solo diagnostic denominator. Kills use the shipped
+  Forever level-gap rule, JS rounding and elite x2; group/rested/bonus effects
+  remain in the ratio, not silently corrected. Quests use a bundled numeric
+  `{questId -> {level, xp}}` baseline (`ObservedQuestXp.lua`), reduced by the
+  shipped level-gap share. Its source SHA256 travels in `expectedSource`.
+  It is generated offline by `testing/build_observed_xp.py --source <quest.jsonl>`
+  from the pinned polestar Forever quest table; no runtime queries or model
+  changes. Missing/zero denominators produce `absent (api)`, never a divide by
+  zero. In particular quest 8464 at level 58: `amount=6386`, `expected=6200`,
+  `multiplier=1.03`; the cause of the bonus remains unexplained.
+- `multiplier = amount / expected` is a diagnostic ratio, **not a drop or XP
+  rate**, and not a claim that the model is correct. Old carried-forward rows
+  lack these additive fields; do not backfill them from loot or mark them fixed.
+  Dump schema remains 2 / lean export 3. The importer already preserves extra
+  row keys unchanged; the capture gate verifies exact row round-trip.
+
+Rules:
+
+- **Absent is never zero.** A field the client did not answer is the string
+  `"absent (api)"`, never 0 or `false`; `api` names each missing reader and that
+  capture path stops rather than guessing. An addon build with no `observed`
+  section leaves it absent, which reads as "not captured", not "nothing happened".
+  A character with no instance time writes explicit empty `xp`, `units`, `drops`
+  tables, not a missing section.
+- **`drops` is an observed sample, not a rate.** It carries what one character
+  saw the client print; nothing derives a percentage from it, and `npcId` is the
+  last hostile guid the client named rather than a proven loot-source link. A
+  rate needs a denominator from a larger population, which this section does not
+  pretend to be.
+- **Buffers bounded.** `caps` gives the limits (4000 / 500 / 500). When a buffer
+  fills the oldest row falls off and `dropped[name]` counts it; `messages` says
+  how many chat lines arrived, parsed, or were hidden by the client. A truncated
+  session is labelled, never silently shortened.
+- **Loot slot readers are absent.** `GetNumLootItems` / `GetLootSlotLink` are not
+  in the 70862 index, so `api.lootSlots = "absent (api)"`, the loot window is
+  never enumerated, and `drops` come only from the chat message the client shows.
+  `LOOT_READY` / `LOOT_OPENED` only refresh which creature was last named.
+- **The one query.** `queries = {requested, results}` is the ledger for
+  `GetItemInfo` on **known ids only**, from `NOTTHOTT_OBSERVED_IDS` in
+  `ObservedIds.lua`, a file the operator supplies (the three Forever-custom ids
+  are 287025, 274641, 275042). The shipped file is empty. With no file, zero
+  requests; with ids, at most ten per session, at least two seconds apart, never
+  in a loop over a range. A bigger sweep needs its own card, risk note and opt-in.
 ## The `exploration` section
 
 The fog rectangles the client has revealed, per world-map zone, and the build they
@@ -290,6 +388,11 @@ Never invent a value, and never read absence as zero:
 - **absent `disabledSections`** → nothing was disabled.
 - **absent `legacy`** → the capture did not read the Legacy config (`/notthott off legacy`, or an
   addon build without the section). It is not a character with zero Legacy points.
+- **absent `observed`** → the addon build that wrote the block had no `observed`
+  section, or the player disabled it. It is not a session with zero XP lines:
+  `xp`, `units` and `drops` are explicit empty tables on a capture with none.
+  A row whose field is the string `"absent (api)"` names a client reader that did
+  not answer; it is never a 0 and never a `false`.
 - **absent `exploration`** → the capture did not read exploration (`/notthott off exploration`, or
   an addon build before `0.29.0`). It is not a character who has explored nothing.
 - **absent `settings`** → not a character fact; ignore.

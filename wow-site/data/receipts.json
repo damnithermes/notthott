@@ -1,7 +1,7 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "7c20bb0989c600e2b58bfd5df391bdea0a4ec84e44b18ffc5cb6a6d69e4204b5",
+    "wow-site/CAPABILITIES.md": "7daa0efeff455ca687c9a437c2bd6fc45bcd9c1f635b862e5f9eea4ac3be948b",
     "docs/design-system.md": "3df3c8999a5803239ee36ee7ab0154bfe50955bd76639caa2ae1ba36c42d3af4"
   },
   "pages": {
@@ -556,7 +556,9 @@
       "routes": [
         "/flip-scan"
       ],
-      "entry_points": [],
+      "entry_points": [
+        "wow-site/server.py"
+      ],
       "module": "wow-auction",
       "gates": [
         "testing/money_contract.py",
@@ -652,7 +654,8 @@
         "/vendor-watch"
       ],
       "entry_points": [
-        "wow-auction/router/scripts/tsm_vendor.py"
+        "wow-auction/router/scripts/tsm_vendor.py",
+        "wow-site/server.py"
       ],
       "module": "wow-auction",
       "gates": [

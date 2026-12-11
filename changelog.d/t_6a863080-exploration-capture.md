@@ -13,3 +13,8 @@
 - `testing/exploration_capture_gate.py` proves the wiring, the join, the fixture
   expectation and every honesty rule, and plants each defect in `--self-test` so
   the gate cannot pass by finding nothing.
+- The gate is a registry lane (`testing/gates.py`), so the highway witness that
+  already runs every lane runs it: the exploration gate was written and gated
+  locally but no CI job executed it, which is a gate that rots. `gates_parity.py`
+  records it as a permitted witness-only addition beside the commit-identity
+  lane, and the two signed adaptation patches carry the same bytes.

@@ -32,6 +32,9 @@ AutoSave.lua
 Export.lua
 Periods.lua
 LegacyDiscovery.lua
+ObservedIds.lua
+ObservedQuestXp.lua
+ObservedXp.lua
 
 # Sections collected on every dump. File order = section order in the dump.
 Sections\Character.lua
@@ -76,6 +79,7 @@ Sections\Deaths.lua
 Sections\Loot.lua
 Sections\ItemSweep.lua
 Sections\XpGains.lua
+Sections\Observed.lua
 Sections\EventLog.lua
 Sections\Note.lua
 

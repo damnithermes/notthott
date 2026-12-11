@@ -3299,6 +3299,28 @@ def _auction_refusal(document, heading="Plan refused",
     ]
 
 
+def _auction_section_refusal(document, route):
+    """A refusal that belongs to one section of a composed page.
+
+    The engine's own code, in the census's sentence (`Refused: <code>. <detail>`):
+    the section heading above already says which engine refused, and an inlined
+    label made `testing/refusal_census.py` read the page as a tagged refusal
+    with no detail. `section` is the route this refusal answers, so a monitor
+    reading `/vendor-watch` is not handed the flip section's sentence.
+    """
+    code = document.get("refused") or "refused"
+    detail = document.get("detail") or ""
+    return [
+        {
+            "kind": "refusal",
+            "code": code,
+            "section": route,
+            "text": f"Refused: {code}." + (f" {detail}" if detail else ""),
+            "detail": "",
+        },
+    ]
+
+
 def _auction_footer(document, verb="Priced by", book="one character's known recipes"):
     lines = []
     if document.get("schema"):
@@ -3558,18 +3580,28 @@ FLIP_SCAN_UNRECORDED = (
 )
 
 VENDOR_HOW = (
-    "A vendor flip needs at least {net} net per flip after the auction cut and a "
-    "listing at least {ratio}x the vendor price. The watch refuses a book older "
-    "than {age} minutes rather than reporting a stale flip, and vendor stock is "
-    "finite: confirm the vendor still sells it before buying."
+    "A vendor flip is ranked at the book's depth price, not its cheapest ask: "
+    "the qty-weighted price of the cheapest 15% of units, less the auction cut "
+    "and the vendor price. A row needs at least {net} of that, a depth price at "
+    "least {ratio}x the vendor price, and at least {floor} units on the book. A "
+    "row under the depth floor, or one whose vendor this market's faction cannot "
+    "reach, is demoted to the leads below with its reason rather than deleted or "
+    "counted as a flip. The watch refuses a book older than {age} minutes. "
+    "Vendor stock is finite: confirm the vendor still sells it before buying."
 )
 
 VENDOR_UNRECORDED = (
     "This document does not record the whole floor the watch applied, so a row "
-    "below is unqualified: {missing}. The floor is a net amount per flip after "
-    "the auction cut, a listing at least a multiple of the vendor price, and a "
-    "book-age bound in minutes. Vendor stock is finite: confirm the vendor "
-    "still sells it before buying."
+    "below is unqualified: {missing}. The floor is a net amount per flip at the "
+    "depth price, a depth price at least a multiple of the vendor price, a "
+    "minimum number of units on the book, and a book-age bound in minutes. "
+    "Vendor stock is finite: confirm the vendor still sells it before buying."
+)
+
+VENDOR_UNRECORDED_LINE = (
+    "Not recorded anywhere in this page's sources, and not guessed: who is "
+    "selling each listing, which listings actually sold, and how old a listing "
+    "is. The book shows asks, not sales."
 )
 
 
@@ -3735,25 +3767,18 @@ def _flip_scan_how(floor):
         ("min_net_copper", "net floor"))))
 
 
-def auction_flip_scan_page(document):
+def _flip_scan_body(document):
+    """The flip scan's own blocks: the floor it applied and the rows it found.
+
+    No page block, no search box and no footer — a composed market page owns
+    those once — and a refusal is drawn here, in this section's words, rather
+    than as a whole-page one.
+    """
     if document.get("ok") is False:
-        return _auction_refusal(document, "Flip scan refused",
-                                "The flip scanner would not read this book")
-    scope = document.get("scope") or {}
+        return _auction_section_refusal(document, "/flip-scan")
     floor = document.get("floor") or {}
-    blocks = [
-        {
-            "kind": "page",
-            "title": "Flip scan — Notthott",
-            "heading": "Flip scan",
-            "subhead": _auction_market_line(scope) or "Market unrecorded",
-        },
-        _search_block(""),
-        {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
-        {"kind": "prose", "title": "What the scan calls a flip",
-         "text": _flip_scan_how(floor)},
-        {"kind": "prose", "title": "One market, one book", "text": BOOK_CAVEAT},
-    ]
+    blocks = [{"kind": "prose", "title": "What the scan calls a flip",
+               "text": _flip_scan_how(floor)}]
     matches = document.get("matches") or []
     names = document.get("names") or {}
     if matches:
@@ -3782,6 +3807,24 @@ def auction_flip_scan_page(document):
                        "text": "No item clears that floor in this snapshot. That is "
                                "the filter's answer, not a claim that the book holds "
                                "no mispricing."})
+    return blocks
+
+
+def auction_flip_scan_page(document):
+    """The flip scan drawn on its own: the section under one page and footer."""
+    scope = document.get("scope") or {}
+    blocks = [
+        {
+            "kind": "page",
+            "title": "Flip scan — Notthott",
+            "heading": "Flip scan",
+            "subhead": _auction_market_line(scope) or "Market unrecorded",
+        },
+        _search_block(""),
+        {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
+        {"kind": "prose", "title": "One market, one book", "text": BOOK_CAVEAT},
+    ]
+    blocks.extend(_flip_scan_body(document))
     blocks.append(_auction_footer(document, verb="Screened by",
                                   book="screened listings"))
     return blocks
@@ -3791,29 +3834,149 @@ def _vendor_how(limits):
     net = limits.get("min_net")
     ratio = limits.get("min_ratio")
     age = limits.get("max_age_minutes")
+    floor = limits.get("depth_floor")
     if (isinstance(net, int) and isinstance(ratio, (int, float))
-            and isinstance(age, (int, float))):
+            and isinstance(age, (int, float)) and isinstance(floor, int)):
         return VENDOR_HOW.format(net=_auction_money(net),
                                  ratio=f"{float(ratio):g}",
-                                 age=f"{float(age):g}")
+                                 age=f"{float(age):g}",
+                                 floor=floor)
     return VENDOR_UNRECORDED.format(missing=_named_absent(limits, (
         ("min_net", "net floor"),
         ("min_ratio", "vendor-price multiple"),
-        ("max_age_minutes", "book-age bound"))))
+        ("max_age_minutes", "book-age bound"),
+        ("depth_floor", "depth floor in units"))))
 
 
-def auction_vendor_watch_page(document):
+def _vendor_where(row):
+    """The vendor cell: name and zone, or the literal marker, never a blank."""
+    if row.get("vendor_unlocated") or not row.get("vendor_name"):
+        return "vendor unlocated"
+    name = str(row.get("vendor_name"))
+    zone = str(row.get("vendor_zone") or "")
+    return f"{name}, {zone}" if zone else name
+
+
+def _vendor_stock(row):
+    """The stock cell: recorded pair, or where the vendor could not be located."""
+    if row.get("stock_state") == "unlocated" or row.get("stock") is None:
+        return "vendor unlocated"
+    stock = row.get("stock") or {}
+    maxcount = stock.get("maxcount") or 0
+    incrtime = stock.get("incrtime") or 0
+    if maxcount <= 0 and incrtime <= 0:
+        return "stock not recorded"
+    return f"{maxcount or 'no cap'} · restock {incrtime}s"
+
+
+def _vendor_watch_body(document):
+    """The vendor watch's own blocks: its sources, its floor and its rows.
+
+    No page block, no search box and no footer: the composed market page owns
+    those once. A refusal is drawn here, in this section's words.
+    """
     if document.get("ok") is False:
-        return _auction_refusal(document, "Vendor watch refused",
-                                "The vendor watch would not read its prices")
-    scope = document.get("scope") or {}
+        return _auction_section_refusal(document, "/vendor-watch")
     vendor = document.get("vendor") or {}
     limits = document.get("limits") or {}
+    stock = document.get("stock") or {}
+    sections = document.get("sections") or [{}]
+    section = sections[0]
+    rows_in = section.get("rows") or []
+    demoted_in = section.get("demoted") or []
     vendor_line = "Vendor prices: " + str(vendor.get("source") or "unrecorded")
     if vendor.get("observed_at"):
         vendor_line += f", observed {vendor['observed_at']}"
     if vendor.get("age"):
         vendor_line += f" ({vendor['age']} old)"
+    stock_line = "Vendor stock: " + str(stock.get("source") or "unrecorded")
+    if stock.get("pairs") is not None:
+        stock_line += f" · {stock['pairs']:,} (vendor, item) pairs recorded"
+    blocks = [
+        {"kind": "notice", "text": vendor_line},
+        {"kind": "notice", "text": stock_line},
+        {"kind": "prose", "title": "What the watch calls a flip",
+         "text": _vendor_how(limits)},
+        {"kind": "prose", "title": "Not recorded here",
+         "text": VENDOR_UNRECORDED_LINE},
+    ]
+    rows = []
+    for row in rows_in:
+        rows.append([
+            _cell(row.get("rank")),
+            _cell(row.get("itemID")),
+            _cell(row.get("name")),
+            _cell(_auction_money(row.get("vendor"))),
+            _cell(_vendor_where(row)),
+            _cell(row.get("book_source")),
+            _cell(_auction_money(row.get("cheapest_ask"))),
+            _cell(row.get("units_at_cheapest")),
+            _cell(_auction_money(row.get("ah_median"))),
+            _cell(row.get("total_listings")),
+            _cell(row.get("total_units")),
+            _cell(_auction_money(row.get("market_unit"))),
+            _cell(_auction_money(row.get("net_at_market"))),
+            _cell(f"{float(row.get('ratio_at_market') or 0):g}x"),
+            _cell(_vendor_stock(row)),
+        ])
+    if rows:
+        blocks.append({
+            "kind": "prose", "title": "How the ranking recomputes",
+            "text": ("Ranked on Net at market: the depth price (the qty-weighted "
+                     "price of the cheapest 15% of units) less the cut and the "
+                     "vendor price, so int(Depth price x (1 - cut)) - Vendor "
+                     "price = Net at market for every row. No total is summed "
+                     "here, on purpose: a margin per unit does not add up across "
+                     "books of different depth."),
+        })
+        blocks.append({
+            "kind": "section",
+            "title": f"Vendor flips ({len(rows)})",
+            "columns": ["#", "Item", "Name", "Vendor price", "Sold by", "Book",
+                        "Cheapest ask", "Units at ask", "Median", "Listings",
+                        "Units", "Depth price", "Net at market", "Over vendor",
+                        "Stock"],
+            "rows": rows,
+        })
+    else:
+        blocks.append({"kind": "notice",
+                       "text": "No vendor item clears that floor in this snapshot. "
+                               "Vendor stock is finite: a flip on file yesterday is "
+                               "not a flip now."})
+    leads = []
+    for row in demoted_in:
+        leads.append([
+            _cell(row.get("itemID")),
+            _cell(row.get("name")),
+            _cell(_auction_money(row.get("vendor"))),
+            _cell(_vendor_where(row)),
+            _cell(_auction_money(row.get("net_at_market"))),
+            _cell(row.get("reason_text") or ", ".join(row.get("reasons") or [])),
+        ])
+    counts = section.get("demote_counts") or {}
+    if leads:
+        floor = section.get("depth_floor")
+        tally = " · ".join(f"{name} {count}" for name, count in
+                           sorted(counts.items()) if count)
+        blocks.append({
+            "kind": "prose", "title": "Leads are demoted, never deleted",
+            "text": (f"Depth floor: {floor} units. These clear the money floor "
+                     f"but not a ranked row's bar such as depth or reachability "
+                     f"({tally}). Verify the vendor and the book before buying."),
+        })
+        blocks.append({
+            "kind": "section",
+            "title": f"Leads - verify before buying ({len(leads)})",
+            "columns": ["Item", "Name", "Vendor price", "Sold by",
+                        "Net at market", "Why it is a lead"],
+            "rows": leads,
+        })
+    return blocks
+
+
+def auction_vendor_watch_page(document):
+    """The vendor watch drawn on its own: the section under one page and footer."""
+    scope = document.get("scope") or {}
     blocks = [
         {
             "kind": "page",
@@ -3823,42 +3986,161 @@ def auction_vendor_watch_page(document):
         },
         _search_block(""),
         {"kind": "notice", "text": _auction_age_notice(_auction_freshness(document))},
-        {"kind": "notice", "text": vendor_line},
-        {"kind": "prose", "title": "What the watch calls a flip",
-         "text": _vendor_how(limits)},
         {"kind": "prose", "title": "One market, one book", "text": BOOK_CAVEAT},
     ]
-    rows = []
-    for row in document.get("rows") or []:
-        where = ", ".join(part for part in (row.get("vendor_name"), row.get("zone"))
-                          if part)
-        rows.append([
-            _cell(row.get("itemID")),
-            _cell(row.get("name")),
-            _cell(_auction_money(row.get("vendor"))),
-            _cell(_auction_money(row.get("ah_min"))),
-            _cell(_auction_money(row.get("ah_median"))),
-            _cell(_auction_money(row.get("net"))),
-            _cell(f"{float(row.get('ratio') or 0):g}x"),
-            _cell(row.get("listings")),
-            _cell(where),
-        ])
-    if rows:
-        blocks.append({
-            "kind": "section",
-            "title": f"Vendor flips ({len(rows)})",
-            "columns": ["Item", "Name", "Vendor", "AH min", "AH median",
-                        "Net after cut", "Over vendor", "Listings", "Sold by"],
-            "rows": rows,
-        })
-    else:
-        blocks.append({"kind": "notice",
-                       "text": "No vendor item clears that floor in this snapshot. "
-                               "Vendor stock is finite: a flip on file yesterday is "
-                               "not a flip now."})
+    blocks.extend(_vendor_watch_body(document))
     blocks.append(_auction_footer(document, verb="Read by",
                                   book="vendor prices against one book"))
     return blocks
+
+
+# ------------------------------------------------------- one market page
+#
+# `/flip-scan` answers the book twice: mispricing inside it and its prices
+# against vendors. The two documents keep their own floors, columns and
+# refusals; only the page around them is shared, so one refused engine leaves
+# the other section drawn.
+
+MARKET_SCHEMAS = ("wow-auction-flip-scan/1", "wow-auction-vendor-watch/1")
+
+MARKET_SECTION_INTROS = (
+    ("Flip scan",
+     "Mispricing inside this book: listings priced well under this house's own "
+     "median, screened by the floor stated below."),
+    ("Vendor watch",
+     "The book against vendor prices: what this house's listings are worth at "
+     "the depth price, less the cut and what a vendor charges for the same item."),
+)
+
+# The kinds the composed page draws once, above both sections. A section's own
+# `blocks` list carries them because it is also a page when drawn alone.
+_PAGE_LEVEL_KINDS = frozenset({"page", "search", "footer"})
+_MARKET_CAVEAT_TITLE = "One market, one book"
+
+
+def _section_body(drawn):
+    """A drawn page minus the page-level pieces the composed page owns."""
+    return [block for block in drawn
+            if block.get("kind") not in _PAGE_LEVEL_KINDS
+            and block.get("title") != _MARKET_CAVEAT_TITLE]
+
+
+def _market_snapshot_line(flip_document, vendor_document):
+    """The one line that says which snapshot this page is drawn from.
+
+    Both engines read the same database, so one stamp is the page's own claim.
+    Two stamps mean a sync landed between the two dispatches; the page says so
+    instead of presenting two books as one.
+    """
+    flip = _auction_freshness(flip_document) if isinstance(flip_document, dict) else {}
+    vendor = (_auction_freshness(vendor_document)
+              if isinstance(vendor_document, dict) else {})
+    flip_stamp = flip.get("retrieved_at") or ""
+    vendor_stamp = vendor.get("retrieved_at") or ""
+    if flip_stamp and vendor_stamp and flip_stamp != vendor_stamp:
+        return (f"Two snapshots on this page: the flip scan read {flip_stamp} "
+                f"and the vendor watch read {vendor_stamp}. Nothing here claims "
+                "one book across the two sections.")
+    base = flip or vendor
+    if not base:
+        return ("Auction snapshot: no section recorded the snapshot it read. "
+                "Nothing here claims a book.")
+    retrieved = base.get("retrieved_at") or "an unrecorded time"
+    text = f"One snapshot for this page: auction snapshot {retrieved}"
+    age = _age_text(base.get("age_seconds"))
+    if age:
+        text += f" — {age} old"
+    if base.get("now"):
+        text += f", read at {base['now']}"
+    if base.get("oldest_source"):
+        text += f". Oldest source: {base['oldest_source']}"
+    return text + "."
+
+
+def _market_receipt(documents):
+    """The proof a composed page owes: both engines' scripts and gates.
+
+    One footer carries what the two page footers would have carried, so the
+    page's receipt names both producers instead of whichever section happened
+    to be built last.
+    """
+    pages = _receipts_projection()["pages"]
+    scripts, gates = [], []
+    truncated = 0
+    for document in documents:
+        schema_id = (document or {}).get("schema")
+        page = pages.get(schema_id) if schema_id else None
+        if not page:
+            continue
+        for path in page["entry_points"]:
+            if path not in scripts:
+                scripts.append(path)
+        for path in page["gates"]:
+            if path not in gates:
+                gates.append(path)
+        truncated += page.get("entry_points_truncated") or 0
+    if not scripts and not gates:
+        return None
+    data = _source_context(MARKET_SCHEMAS[0], documents[0] or {}).get("default")
+    return {
+        "scripts": [{"path": path, "href": _github(path)} for path in scripts],
+        "gates": [{"path": path, "href": _github(path)} for path in gates],
+        "data": ({"text": data["detail"], "href": PRECEDENCE_URL}
+                 if data else None),
+        "truncated": truncated,
+    }
+
+
+def auction_market_page(flip_document, vendor_document,
+                        flip_unavailable=None, vendor_unavailable=None):
+    """One market page: the flip scan above, the vendor watch below.
+
+    Each section is drawn from its own document through `blocks`, so the schema
+    a section renders stays exactly the one the capability matrix binds to a
+    route. A document of None means that engine could not answer; the section
+    then draws the sentence it was handed and the other section still stands.
+    """
+    drawn = {}
+    for schema_id, document in zip(MARKET_SCHEMAS,
+                                   (flip_document, vendor_document)):
+        drawn[schema_id] = (blocks(schema_id, document)
+                            if document is not None else None)
+    scope = {}
+    for document in (flip_document, vendor_document):
+        candidate = (document or {}).get("scope") or {}
+        if candidate:
+            scope = candidate
+            break
+    composed = [
+        {
+            "kind": "page",
+            "title": "Market — Notthott",
+            "heading": "Market",
+            "subhead": _auction_market_line(scope) or "Market unrecorded",
+        },
+        _search_block(""),
+        {"kind": "notice",
+         "text": _market_snapshot_line(flip_document, vendor_document)},
+        {"kind": "prose", "title": _MARKET_CAVEAT_TITLE, "text": BOOK_CAVEAT},
+    ]
+    for schema_id, (label, intro), unavailable in zip(
+            MARKET_SCHEMAS, MARKET_SECTION_INTROS,
+            (flip_unavailable, vendor_unavailable)):
+        composed.append({"kind": "prose", "title": label, "text": intro})
+        section = drawn[schema_id]
+        if section is None:
+            composed.append({"kind": "notice", "text": str(unavailable)})
+            continue
+        composed.extend(_section_body(section))
+    footer = _auction_footer(
+        flip_document or vendor_document or {},
+        verb="Screened and read by",
+        book="screened listings and vendor prices against one book")
+    receipt = _market_receipt((flip_document, vendor_document))
+    if receipt is not None:
+        footer["receipt"] = receipt
+    composed.append(footer)
+    return composed
 
 
 # ------------------------------------------------------- profession economics

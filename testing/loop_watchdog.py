@@ -157,6 +157,9 @@ HEALTH_FLOOR = 0.10            # ... at least 10 percentage points above it
 # variable means no ping and is never a failure. The timeout is a bound, not a
 # target: the run must not wait on the far end for longer than this.
 DEADMAN_ENV = "WATCHDOG_DEADMAN_URL"
+# --self-test plants a clean board here; production leaves it None and reads the
+# real board. Without this the self-test inherits whatever the board says today.
+BOARD_FINDINGS_HOOK = None
 DEADMAN_TIMEOUT_SECONDS = 2.0
 
 
@@ -1819,7 +1822,8 @@ def self_test(quiet: bool = False) -> int:
         opener = _PingOpener()
         saved = {name: globals()[name] for name in (
             "DEADMAN_OPENER", "utc_now", "gather_scheduler", "read_jobs",
-            "newest_receipt", "read_channel_tests")}
+            "newest_receipt", "read_channel_tests", "BOARD_FINDINGS_HOOK")}
+        globals()["BOARD_FINDINGS_HOOK"] = lambda now: []
         globals()["DEADMAN_OPENER"] = opener
         globals()["utc_now"] = lambda: datetime.fromtimestamp(T0, timezone.utc)
         globals()["gather_scheduler"] = lambda now: _scheduler()
@@ -2018,12 +2022,36 @@ def main(argv: list[str] | None = None) -> int:
                       ticker_max_s=args.ticker_max_seconds,
                       channel_max_s=args.channel_max_seconds,
                       jobs_state=jobs_state)
+    loop_findings = list(findings)
+
+    # The board's own three lies: an assignee that is not a profile, a card
+    # stranded in a queue, a closed card citing work that never reached main.
+    # Read-only; a failure to read the board must never take the watchdog down,
+    # because the watchdog is what reports a dead board. `BOARD_FINDINGS_HOOK`
+    # exists so `--self-test` can plant a clean board instead of inheriting the
+    # real one, the same way it plants receipts and jobs.
+    if BOARD_FINDINGS_HOOK is not None:
+        board_findings = BOARD_FINDINGS_HOOK(now)
+    else:
+        try:
+            try:
+                import board_health
+            except ImportError:
+                sys.path.insert(0, str(Path(__file__).resolve().parent))
+                import board_health
+            board_findings = board_health.find(board_health.gather(board_health.BOARD_DB, now))
+        except Exception as exc:  # noqa: BLE001 - any failure is a finding, not a crash
+            board_findings = [{"name": "board-unreadable", "key": "board-unreadable|exception",
+                               "detail": f"the board could not be read ({type(exc).__name__}: {exc})"}]
+    findings = findings + board_findings
 
     # The off-host dead-man switch: a clean run pings once; a run with a
     # finding, an unset variable or --dry-run does not. It can never fail the
     # run or the watchdog, and it never blocks for more than two seconds.
+    # The ping is about the loop's own health, so board findings do not suppress
+    # it: a stranded card must not look like a dead worker.
     if not args.dry_run:
-        ping = deadman_ping_if_healthy(findings)
+        ping = deadman_ping_if_healthy(loop_findings)
         if ping["attempted"] and not ping["ok"]:
             print(f"watchdog: dead-man ping did not land ({ping['detail']})",
                   file=sys.stderr)

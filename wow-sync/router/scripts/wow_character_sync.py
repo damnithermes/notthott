@@ -848,6 +848,89 @@ def build_reputation_doc(block):
     return ordered, dropped
 
 
+# The observed section is captured by Sections/Observed.lua. "absent (api)" is a
+# value, never a zero: the client did not answer and the addon refused to guess.
+OBSERVED_ABSENT = "absent (api)"
+OBSERVED_SPECS = {
+    "xp": {
+        "strings": ("zone", "subzone", "kind"),
+        "numbers": ("time", "amount"),
+        "numbers_or_absent": ("level", "groupSize", "targetLevel"),
+    },
+    "units": {
+        "strings": ("entryGUID", "classification", "zone"),
+        "numbers": ("mapID",),
+        "numbers_or_absent": ("npcId", "level"),
+        "bool_or_absent": ("elite",),
+    },
+    "drops": {
+        "strings": (),
+        "numbers": ("itemId", "count", "time"),
+        "numbers_or_absent": ("npcId",),
+    },
+}
+
+
+def _observed_row(row, spec):
+    """Check one captured row against its shape; None means malformed, never coerced."""
+    if not isinstance(row, dict):
+        return None
+    out = dict(row)
+    for field in spec["strings"]:
+        if not isinstance(row.get(field), str):
+            return None
+    for field in spec["numbers"]:
+        value = row.get(field)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        out[field] = int(value) if float(value).is_integer() else value
+    for field in spec["numbers_or_absent"]:
+        value = row.get(field)
+        if value == OBSERVED_ABSENT:
+            continue
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return None
+        out[field] = int(value) if float(value).is_integer() else value
+    for field in spec.get("bool_or_absent", ()):
+        value = row.get(field)
+        if isinstance(value, bool) or value == OBSERVED_ABSENT:
+            continue
+        return None
+    return out
+
+
+def build_observed_doc(block):
+    """The dump's observed section, or (None, 0) when it was not captured.
+
+    `observed` holds three passive captures: xp lines, hostile unit level/class
+    inside instance maps, and observed drops. A row that does not match its
+    declared shape is counted in `dropped` and left out, so every row a consumer
+    reads carries every field the contract promises. Absence of the section is
+    missing data, not "nothing happened": the document is not written at all.
+
+    Returns (doc, dropped). `doc` carries the three lists plus the addon's
+    bounded-buffer summary, its api-absence markers, message diagnostics and the
+    one-query ledger, so a truncated session is visible rather than silent.
+    """
+    raw = block.get("observed")
+    if not isinstance(raw, dict):
+        return None, 0
+    doc, dropped = {}, 0
+    for name, spec in OBSERVED_SPECS.items():
+        rows = []
+        for row in _vals(raw.get(name)):
+            checked = _observed_row(row, spec)
+            if checked is None:
+                dropped += 1
+                continue
+            rows.append(checked)
+        doc[name] = rows
+    doc["totals"] = {name: len(doc[name]) for name in OBSERVED_SPECS}
+    for key in ("caps", "dropped", "api", "messages", "mapsSeen", "queries"):
+        value = raw.get(key)
+        if isinstance(value, dict):
+            doc[key] = value
+    return doc, dropped
 # -------------------------------------------------------- exploration (overlay join)
 
 # Exploration is captured as fog-rectangle geometry, because the client's
@@ -1351,6 +1434,7 @@ def build_state_report(key, block, full_name, slug, quest_doc, now, captured, re
     dump_name = Path(block.get("_source", "Notthott.lua")).name
     realm = key.rsplit("-", 1)[-1]
     rep_file = (f"`{slug.split('-')[0]}-reputations.json`, " if rep_lines else "")
+    obs_file = (f"`{slug.split('-')[0]}-observed.json`, " if isinstance(block.get("observed"), dict) else "")
 
     return f"""# {full_name} — character-state availability report
 
@@ -1384,7 +1468,7 @@ Retrieved {now.strftime('%Y-%m-%d')} from `{dump_name}` (dump block `{key}`), ca
 
 ## Persisted data
 Files in `wow-character/{slug}/`: `{slug.split('-')[0]}-completed-quests.json`,
-{rep_file}`wow-armory-{slug}.json`, `wow-armory-{slug}.log`, this report, `.lastsynced`, `.unresolved-quests`.
+{rep_file}`{obs_file}`wow-armory-{slug}.json`, `wow-armory-{slug}.log`, this report, `.lastsynced`, `.unresolved-quests`.
 
 Gate: {quest_doc['resolved']}/{quest_doc['completed_count']} completed quest ids resolve in
 `wow-sync/databases/polestar/data/forever/quests.json`; unresolved: {', '.join(str(x) for x in unresolved) if unresolved else 'none'}.
@@ -1393,7 +1477,8 @@ Verification: every value above is read from the dump block for `{key}`; no cred
 """
 
 
-def payload_checks(key, block, quest_doc, reputation_doc, armory_doc, unresolved_path_ids, ts):
+def payload_checks(key, block, quest_doc, reputation_doc, armory_doc, unresolved_path_ids, ts,
+                   observed_doc=None, observed_dropped=0):
     checks = []
     ch = block.get("character") or {}
     checks.append(("identity name/class/level/faction",
@@ -1415,6 +1500,16 @@ def payload_checks(key, block, quest_doc, reputation_doc, armory_doc, unresolved
     checks.append(("reputation rows are keyed by their faction",
                    all(row["name"] == name and row["standing"]
                        for name, row in reputation_doc.items())))
+    # An observed row that lost a field (e.g. an XP line with no group size) is
+    # dropped by build_observed_doc. Refuse the run rather than importing a
+    # session whose oracle lines do not match the dump.
+    checks.append(("observed rows are complete and match the dump",
+                   observed_dropped == 0 and (observed_doc is None or all(
+                       all(field in row for row in observed_doc[name]
+                           for field in (spec["strings"] + spec["numbers"]
+                                         + spec["numbers_or_absent"]
+                                         + tuple(spec.get("bool_or_absent", ()))))
+                       for name, spec in OBSERVED_SPECS.items()))))
     checks.append(("lastsynced present", bool(ts)))
     return checks
 
@@ -1466,6 +1561,7 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
     quest_doc = build_quest_doc(key, block, quest_db)
     xp_doc = reconcile_quest_xp(key, block, quest_db)
     reputation_doc, reputation_dropped = build_reputation_doc(block)
+    observed_doc, observed_dropped = build_observed_doc(block)
     exploration_doc = build_exploration_doc(key, block, dump_path.name)
     captured = capture_datetime(block, now)
     armory_doc = build_armory_doc(key, block, full_name, slug, captured, resolver)
@@ -1475,6 +1571,7 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
 
     quest_path = folder / f"{slug.split('-')[0]}-completed-quests.json"
     rep_path = folder / f"{slug.split('-')[0]}-reputations.json"
+    obs_path = folder / f"{slug.split('-')[0]}-observed.json"
     exp_path = folder / f"{slug.split('-')[0]}-exploration.json"
     armory_path = folder / f"wow-armory-{slug}.json"
     log_path = folder / f"wow-armory-{slug}.log"
@@ -1508,7 +1605,7 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
         mode = "unchanged"
 
     checks = payload_checks(key, block, quest_doc, reputation_doc, armory_doc,
-                            quest_doc["unresolved_ids"], ts)
+                            quest_doc["unresolved_ids"], ts, observed_doc, observed_dropped)
     entry = {
         "character": key,
         "slug": slug,
@@ -1521,6 +1618,8 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
         "log_dropped": quest_doc["log_dropped"],
         "reputations": len(reputation_doc),
         "reputation_dropped": reputation_dropped,
+        "observed": observed_doc["totals"] if observed_doc else None,
+        "observed_dropped": observed_dropped,
         "exploration": {
             "status": exploration_doc["exploration"]["status"],
             "zones": len(exploration_doc["exploration"]["zones"]),
@@ -1550,8 +1649,8 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
     if migrated_from:
         # The folder was renamed; anything still named for the old slug is a
         # stale duplicate of a file we are about to rewrite.
-        keep = {p.name for p in (quest_path, rep_path, exp_path, armory_path, log_path,
-                                 report_path, last_path, unres_path, install_path)}
+        keep = {p.name for p in (quest_path, rep_path, obs_path, exp_path, armory_path,
+                                 log_path, report_path, last_path, unres_path, install_path)}
         dropped = []
         for pattern in ("wow-armory-*.json", "wow-armory-*.log", "*-STATE-REPORT.md"):
             for path in folder.glob(pattern):
@@ -1583,6 +1682,18 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
     elif rep_path.exists():
         rep_path.unlink()
         entry.setdefault("removed_files", []).append(rep_path.name)
+
+    # The observed document follows the dump that wrote it: a capture whose
+    # addon build has no `observed` section removes the older document, because
+    # that capture did not reconfirm it. Absence is unknown, never zero XP lines.
+    if observed_doc:
+        obs_text = json.dumps(observed_doc, indent=1, sort_keys=True) + "\n"
+        if not obs_path.exists() or obs_path.read_text(encoding="utf-8") != obs_text:
+            write_atomic(obs_path, obs_text)
+            entry["wrote"].append(obs_path.name)
+    elif obs_path.exists():
+        obs_path.unlink()
+        entry.setdefault("removed_files", []).append(obs_path.name)
 
     # The installation id follows the dump that wrote it, like the reputation
     # table: written when the capture names one, removed when it does not, so a
@@ -1634,6 +1745,14 @@ def write_character(key, block, quest_db, dump_path, dry_run, resolver=None,
     rep_ok = reloaded_rep == reputation_doc
     entry["checks"].append({"label": "post-write reputation reload consistent", "ok": rep_ok})
     checks.append(("post-write reputation reload consistent", rep_ok))
+
+    try:
+        reloaded_obs = json.loads(obs_path.read_text(encoding="utf-8")) if obs_path.exists() else None
+    except (OSError, ValueError):
+        reloaded_obs = "unreadable"
+    obs_ok = reloaded_obs == observed_doc
+    entry["checks"].append({"label": "post-write observed reload consistent", "ok": obs_ok})
+    checks.append(("post-write observed reload consistent", obs_ok))
 
     # The id is checked on disk rather than in memory: the file is what a
     # consumer reads, and the manifest may not carry the value to compare.

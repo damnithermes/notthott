@@ -1,0 +1,132 @@
+{
+  "source": "hand-written case table authored for testing/board_health.py --replay; each case's evidence and its expected finding names were derived by hand from the three rules in the module docstring, not dumped from the reader's output",
+  "cases": [
+    {
+      "name": "a clean board is silent",
+      "evidence": {
+        "now": 100000.0,
+        "profiles": ["default"],
+        "cards": [
+          {"id": "t_a", "status": "running", "assignee": "default", "created_at": 99000.0, "run_status": "running"},
+          {"id": "t_b", "status": "done", "assignee": "default", "completed_at": 99000.0, "summary": "landed as abc12345", "run_status": "completed"}
+        ],
+        "commits": {"abc12345": "on-main"},
+        "open_parents": {},
+        "limits": {},
+        "landed_ids": []
+      },
+      "expected": []
+    },
+    {
+      "name": "an assignee that is not a profile is named",
+      "evidence": {
+        "now": 100000.0,
+        "profiles": ["default"],
+        "cards": [
+          {"id": "t_c", "status": "ready", "assignee": "teammates", "created_at": 99500.0, "run_status": null}
+        ],
+        "commits": {},
+        "open_parents": {},
+        "limits": {},
+        "landed_ids": []
+      },
+      "expected": ["board-unassignable"]
+    },
+    {
+      "name": "a ready card past the strand limit with no live run is named",
+      "evidence": {
+        "now": 100000.0,
+        "profiles": ["default"],
+        "cards": [
+          {"id": "t_d", "status": "ready", "assignee": "default", "created_at": 90000.0, "run_status": null}
+        ],
+        "commits": {},
+        "open_parents": {},
+        "limits": {},
+        "landed_ids": []
+      },
+      "expected": ["board-stranded"]
+    },
+    {
+      "name": "a todo card waiting on an unfinished parent is a dependency queue, not a stranding",
+      "evidence": {
+        "now": 100000.0,
+        "profiles": ["default"],
+        "cards": [
+          {"id": "t_e", "status": "todo", "assignee": "default", "created_at": 90000.0, "run_status": null}
+        ],
+        "commits": {},
+        "open_parents": {"t_e": ["t_parent"]},
+        "limits": {},
+        "landed_ids": []
+      },
+      "expected": []
+    },
+    {
+      "name": "a card behind a full queue is not stranded",
+      "evidence": {
+        "now": 100000.0,
+        "profiles": ["default"],
+        "cards": [
+          {"id": "t_f", "status": "ready", "assignee": "default", "created_at": 90000.0, "run_status": null},
+          {"id": "t_r1", "status": "running", "assignee": "default", "created_at": 99500.0, "run_status": "running"}
+        ],
+        "commits": {},
+        "open_parents": {},
+        "limits": {"total": 1},
+        "landed_ids": []
+      },
+      "expected": []
+    },
+    {
+      "name": "a done card citing a commit that never reached main is named",
+      "evidence": {
+        "now": 100000.0,
+        "profiles": ["default"],
+        "cards": [
+          {"id": "t_g", "status": "done", "assignee": "default", "completed_at": 99000.0, "summary": "landed as abc12345", "run_status": "completed"}
+        ],
+        "commits": {"abc12345": "local-only"},
+        "open_parents": {},
+        "limits": {},
+        "landed_ids": []
+      },
+      "expected": ["board-done-unlanded"]
+    },
+    {
+      "name": "a done card named by a commit on main makes no unlanded claim, even citing its branch head",
+      "evidence": {
+        "now": 100000.0,
+        "profiles": ["default"],
+        "cards": [
+          {"id": "t_h", "status": "done", "assignee": "default", "completed_at": 99000.0, "summary": "head=abc12345 merge=def67890", "run_status": "completed"}
+        ],
+        "commits": {"abc12345": "local-only"},
+        "open_parents": {},
+        "limits": {},
+        "landed_ids": ["t_h"]
+      },
+      "expected": []
+    },
+    {
+      "name": "a done card outside the three-day window is not re-litigated",
+      "evidence": {
+        "now": 100000.0,
+        "profiles": ["default"],
+        "cards": [
+          {"id": "t_i", "status": "done", "assignee": "default", "completed_at": -300000.0, "summary": "abc12345", "run_status": "completed"}
+        ],
+        "commits": {"abc12345": "local-only"},
+        "open_parents": {},
+        "limits": {},
+        "landed_ids": []
+      },
+      "expected": []
+    },
+    {
+      "name": "an absent database is named rather than read as an empty board",
+      "evidence": {"db_present": false},
+      "expected": ["board-unreadable"]
+    }
+  ]
+}

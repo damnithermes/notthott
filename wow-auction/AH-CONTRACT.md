@@ -188,6 +188,53 @@ are not available:
  "observed_at": "2026-12-03T00:00:00Z", "items": {"5": 30}}
 ```
 
+### The vendor watch ranks at the depth price
+
+`wow-auction-vendor-watch/1` prices every row at the book's **depth price**, not
+its cheapest ask: `market_unit` from `ah_contract.depth_block()` — the
+qty-weighted price of the cheapest 15% of units — and
+
+```
+net_at_market  = int(market_unit * (1 - cut)) - vendor
+ratio_at_market = market_unit / vendor
+```
+
+A single 2,000g unit therefore does not headline a 1,900g flip, and a book of ten
+30g units plus one 2,000g ask prices near 30g. The document carries one
+`sections[]` entry per screen (today one, `Vendor flips`) with `rank` (the field
+the rows are ordered by, so a reader can recompute it), `rank_basis`, the
+applied `depth_floor` in **units**, `rows`, `demoted` and `demote_counts`.
+
+Every row carries: `rank`, `itemID`, `name`, the vendor price, `vendor_name` and
+`vendor_zone` (or the literal marker `vendor unlocated`), `vendor_reachable`,
+`book_source` (`c`, `h` or `c+h`), `cheapest_ask`, `units_at_cheapest`,
+`ah_median`, `total_listings`, `total_units`, `market_unit` (the depth price
+itself, so `int(market_unit * (1 - cut)) - vendor` recomputes from the page),
+`net_at_market`, `ratio_at_market`, `stock` and `stock_state`.
+
+Demote, never delete: a row that clears the money floor but has fewer than
+`DEPTH_FLOOR` (3) units is `thin_depth`; one with no faction-reachable seller —
+or an offer riding a source outside the ranking's book — is `foreign_source`.
+Both land in `demoted` with `reasons` and a readable `reason_text`, and a row can
+carry both. A located vendor the market's faction cannot use is a reachability
+failure (`vendor_reachable: false`), not an unlocated one.
+
+The vendor a row names is chosen deterministically — faction-reachable first,
+then name, then NPC id — never by table order.
+
+**Vendor stock** is `maxcount`/`incrtime` from the pinned Forever world dump,
+exported per (vendor, item) pair by
+`python3 wow-sync/router/scripts/loot_vendor_diff.py --stock-export wow-site/data/vendor-stock.json`
+and rebuilt byte-identically by `--stock-check`. The export carries the dump's
+own sha256 and the dump stays out of git. A pair the export does not hold is
+`stock_state: "unlocated"` and the page says `vendor unlocated`; stock is never
+inferred from a price. `0/0` is `unrecorded`: the server row exists but records
+neither count nor restock.
+
+**No aggregate total net exists** anywhere in the document or on the page. It is
+what let one 2,000g ask read as 92% of a screen. Seller identity, realized sales
+and listing age are named as unrecorded, never inferred.
+
 `items` maps item id to integer copper; `observed_at` is required, because the
 page renders the vendor price's age and it may not come from the clock.
 
@@ -344,8 +391,10 @@ returns `None` when the depth cannot fill it; `depth_block(offers)` returns the
 block above. Those two helpers plus `Snapshot.offers` are the planner's inputs.
 
 The bound is a parameter: `--max-age-minutes`, or `$WOW_AUCTION_MAX_AGE_MIN`,
-default 180. `wow_vendor_watch.py` deliberately passes 25. `--now` exists for
-replay and tests, not for pretending a cache is fresh.
+default 180. `wow_vendor_watch.py` deliberately passes 70: the snapshot sync
+is hourly, so a bound shorter than one cycle refuses for part of every hour,
+and 70 is one cycle plus slack. `--now` exists for replay and tests, not for
+pretending a cache is fresh.
 
 The canary is `testing/fixtures/ah-contract/snapshot-canary.json` — Horde, house
 113, `canary-player`, a fixed stamp. `--fixture-db PATH` materialises it as a
