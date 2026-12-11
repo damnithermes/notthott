@@ -1,0 +1,15 @@
+### Added
+
+- The addon's `exploration` section captures the fog rectangles the client has
+  revealed, per Kalimdor and Eastern Kingdoms zone map, with one read-only
+  `C_MapExplorationInfo.GetExploredMapTextures` call per map and the client build
+  stamped beside the geometry.
+- The dump import now writes `<given>-exploration.json`: each explored rectangle is
+  joined to `WorldMapOverlay` on `(UiMapArtID, w, h, x, y)`, so a zone answers
+  with the area ids it has explored and the area ids it is missing. Two overlay
+  rows sharing one geometry key are refused as ambiguous, an unmatched rectangle
+  is counted as unresolved, and a zone with unresolved rectangles never claims
+  completeness.
+- `testing/exploration_capture_gate.py` proves the wiring, the join, the fixture
+  expectation and every honesty rule, and plants each defect in `--self-test` so
+  the gate cannot pass by finding nothing.

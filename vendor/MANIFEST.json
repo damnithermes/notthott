@@ -1,5 +1,5 @@
 {
-  "about": "Every third-party file this project ships: the code under the roots in `scope` \u2014 a copy the site may import from vendor/, and the addon fork that leaves in a release zip \u2014 named with its version, licence and upstream, with every byte hashed. testing/vendor_gate.py fails when a file under a scope root is missing from here, when a sha256 does not match, when an entry names no version, licence or upstream, when the version an entry records cannot be read back from its `version_file`, when a fork records no upstream base, when a recorded clone's HEAD is not the commit recorded under `clones`, or when the licence is not one this project can carry inside an AGPL tree. Bytes the tree holds and never ships \u2014 lab/chat/mockups/framework/pico-2.1.1.min.css, the recorded CSS fallback \u2014 are deliberately outside the scope; vendor/README.md says why. python_module is what makes a vendored package importable from wow-site: the site's imports case allows stdlib, its own modules, and the names listed here.",
+  "about": "Every third-party file this project ships: the code under the roots in `scope` — a copy the site may import from vendor/, and the addon fork that leaves in a release zip — named with its version, licence and upstream, with every byte hashed. testing/vendor_gate.py fails when a file under a scope root is missing from here, when a sha256 does not match, when an entry names no version, licence or upstream, when the version an entry records cannot be read back from its `version_file`, when a fork records no upstream base, when a recorded clone's HEAD is not the commit recorded under `clones`, or when the licence is not one this project can carry inside an AGPL tree. Bytes the tree holds and never ships — lab/chat/mockups/framework/pico-2.1.1.min.css, the recorded CSS fallback — are deliberately outside the scope; vendor/README.md says why. python_module is what makes a vendored package importable from wow-site: the site's imports case allows stdlib, its own modules, and the names listed here.",
   "scope": [
     "vendor",
     "wow-character/router/notthott"
@@ -9,7 +9,7 @@
       "name": "notthott",
       "label": "addon fork",
       "fork": true,
-      "version": "0.28.1",
+      "version": "0.29.0",
       "licence": "GPL-3.0",
       "upstream": "https://github.com/Piekario/wow-mcp",
       "upstream_base": {
@@ -25,7 +25,7 @@
         },
         {
           "path": "wow-character/router/notthott/DUMP-FORMAT.md",
-          "sha256": "dededc610badfcfb524606002ca5834148fbf482194f0b23c55c69a9c9e866eb"
+          "sha256": "0751c441e8ba831904dc97cd2898e2e0d75de7611daca69e67a4e932be55aac3"
         },
         {
           "path": "wow-character/router/notthott/NOTICE",
@@ -62,7 +62,7 @@
         },
         {
           "path": "wow-character/router/notthott/Notthott/Core.lua",
-          "sha256": "53f4dfe0dce77a5278529188b882af609ce9262c1186e99630c212c7f3a9542e",
+          "sha256": "31ab41bfdd8c1cc9a4d8eee1661f36e01f39f35473cdd10ec142a779a08b1743",
           "base_sha256": "b059105e02edb3766ae592d72bfac9536f0c2441f9a74ec148c3531d858405fb"
         },
         {
@@ -106,7 +106,7 @@
         },
         {
           "path": "wow-character/router/notthott/Notthott/Notthott.toc",
-          "sha256": "b2dbc9e5760dbd7688c71e23c8d7d9d20881095e55d6ea845529909d94bd8213",
+          "sha256": "88b267eabbee40080dc9db22533a7698e50d3c2136a6be22334bd17a6cde1067",
           "base_sha256": "61e6b61279dffc6733d846ffce15d7a3f3ccef68e99a0f696f9c671c0124cf43",
           "base_path": "WowMcp.toc"
         },
@@ -205,6 +205,10 @@
           "path": "wow-character/router/notthott/Notthott/Sections/EventLog.lua",
           "sha256": "122ddd0a066aaedaee2fed4cc3e60cf8fd32224cefbd01b48e740abb2f15fcc5",
           "base_sha256": "122ddd0a066aaedaee2fed4cc3e60cf8fd32224cefbd01b48e740abb2f15fcc5"
+        },
+        {
+          "path": "wow-character/router/notthott/Notthott/Sections/Exploration.lua",
+          "sha256": "f64c3c05d7e3fb07bb05c9ed6e5b70b748303f21a2a2066a366bd45615f40c1c"
         },
         {
           "path": "wow-character/router/notthott/Notthott/Sections/FlightPaths.lua",

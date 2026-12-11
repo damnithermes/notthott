@@ -491,6 +491,12 @@ kind = "true-capability"
 reason = "frozen on arrival (t_7043bce): --self-test plants the not-blind defect and requires the wired lane to refuse; --replay/--check-bindings/--header pending"
 
 [[file]]
+path = "exploration_capture_gate.py"
+missing = []
+kind = "true-capability"
+reason = "complete (t_6a863080): --self-test plants every honesty defect (unresolved-as-complete, trusted missing, zero without a reason, absence without a reason, collapsed duplicate geometry, unregistered capture, unlisted TOC entry); --replay agrees with the four hand-computed character cases in testing/fixtures/exploration/expected.json; --check-bindings moves all seven declared reads (dump, overlay, capture, TOC, both contracts, importer); --header carries source/build/generated_at/content_checked_at; frozen so a rename cannot pass silently"
+
+[[file]]
 path = "design_capture.py"
 missing = []
 kind = "true-capability"
