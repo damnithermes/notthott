@@ -715,8 +715,30 @@ def case_search_nameless(ctx):
         _fail("search-nameless", "no nameless result", "a NULL name reached the document")
 
 
+def _read_model_built_at(ctx):
+    """The read model's own built_at, read from the file the page is served from.
+
+    A receipt that prints a date is a claim about this row. Reading it here
+    rather than quoting a frozen sentence means a rebuilt read model that
+    disagrees with the page is a named finding, not a silent agreement.
+    """
+    conn = sqlite3.connect(f"file:{ctx.read_db}?mode=ro", uri=True)
+    try:
+        row = conn.execute(
+            "SELECT value FROM read_model_meta WHERE key = 'built_at'").fetchone()
+    finally:
+        conn.close()
+    return row[0] if row else ""
+
+
 def case_omnibar(ctx):
-    """One shell form and the existing parser's routes, through a real socket."""
+    """One shell form and the existing parser's routes, through a real socket.
+
+    Also the front door's contract: its footer is the count and the disclaimer
+    and nothing else, the receipt stays on the pages that prove the site's
+    construction, and any date a receipt prints is the read model's own
+    `built_at` from the file.
+    """
     import http.client
     from dataclasses import replace
     from urllib.parse import urlencode
@@ -787,12 +809,14 @@ def case_omnibar(ctx):
             if status != 302 or headers.get("Location") != target:
                 _fail("omnibar", f"{line!r} -> 302 {target}",
                       f"{status} {headers}")
+        pages = {}
         for route, value in (("/", ""), ("/search?q=thunder", "thunder"),
                              ("/item/868", ""), ("/ask", ""),
                              ("/prove?page=/item/868", ""),
                              ("/ask?q=item+868", "item 868")):
             status, _, body = _get(port, route)
             text = body.decode("utf-8")
+            pages[route] = text
             header = text.split("</header>", 1)[0]
             if status != 200 or text.count('role="search"') != 1:
                 _fail("omnibar", f"one search form on {route}", str(status))
@@ -811,9 +835,52 @@ def case_omnibar(ctx):
                         _fail("omnibar", "a blank front door", forbidden)
                 if text.count('class="tagline"') != 1 or text.count('type="search"') != 1:
                     _fail("omnibar", "one tagline and one field", text)
+                # The front door ends on the count and the disclaimer. The
+                # build and gate receipt is the proof pages' job, so no file
+                # layout reaches this page in any form.
+                footer = text[text.find("<footer"):]
+                lines = re.findall(r"<p[^>]*>(.*?)</p>", footer, re.S)
+                want = ("Read model: 15 items · 3 quests · 4 NPCs",
+                        "Data from the WoW Forever database. Not affiliated "
+                        "with Blizzard Entertainment.")
+                if tuple(lines) != want:
+                    _fail("omnibar", "the front door's footer is the count and "
+                          "the disclaimer, exactly two lines", str(lines))
+                for forbidden in ("testing/", ".py", "Built by", "checked by",
+                                  'class="receipt"', 'class="release"'):
+                    if forbidden in text:
+                        _fail("omnibar", "no build or gate name on the front door",
+                              forbidden)
             elif route in ("/item/868", "/search?q=thunder"):
                 if text.count('<a class="nav-link"') != 4:
                     _fail("omnibar", "four result-page nav links", route)
+        # The receipt is not deleted: the result page and the proof page keep
+        # exactly what they printed, while the front door carries none.
+        for route in ("/item/868", "/search?q=thunder", "/prove?page=/item/868"):
+            if "testing/" not in pages[route]:
+                _fail("omnibar", f"the receipt still prints on {route}", "absent")
+        prove = pages["/prove?page=/item/868"]
+        if "The page for /item/868 is assembled by" not in prove \
+                or "How it is made" not in prove:
+            _fail("omnibar", "the per-page construction receipt on /prove",
+                  prove[:400])
+        # A date on a receipt is the read model's own built_at, from the file
+        # the page was served from. A rebuilt read model that disagrees with the
+        # printed stamp is a named finding, never a silent agreement.
+        built_at = _read_model_built_at(ctx)
+        if not built_at:
+            _fail("omnibar", "a built_at in the read model's meta", "absent")
+        for route in ("/item/868", "/search?q=thunder"):
+            receipts = RECEIPT_LINE.findall(pages[route])
+            if len(receipts) != 1:
+                _fail("omnibar", f"one receipt on {route}", str(len(receipts)))
+            stamps = re.findall(r"read model built\s+([0-9T:\-]+Z)", receipts[0])
+            if stamps and stamps[0] != built_at:
+                _fail("omnibar", f"{route}'s receipt prints the read model's own "
+                      f"built_at {built_at}", "; ".join(stamps))
+            if "Built " + built_at not in pages[route]:
+                _fail("omnibar", f"{route}'s own stamp matches the file",
+                      built_at)
     finally:
         server.shutdown()
         server.server_close()
@@ -11117,6 +11184,7 @@ def case_shell_landmarks(ctx):
 # which is what turns a doc that still quotes the old number red.
 CANARY_LABELS = (
     "omnibar canary",
+    "receipt-date canary",
     "shape-vs-host canary",
     "shape-build canary",
     "search-join canary",
@@ -12443,7 +12511,7 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder'),
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; t_d613c743: the build receipt lives on the proof pages, so this frozen result-page shell keeps its own receipt and no line moves'),
     Golden("search-golden", SEARCH_GOLDEN, _golden_search,
            allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)
            + (
@@ -12457,7 +12525,7 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
                re.escape('<p class="notice notice--link"><a href="/ask">Ask a question in plain words — “what next at 43”, “item 19019”, “what should i craft with 500g”</a></p>'),
            ),
-           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder'),
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; t_d613c743: the build receipt lives on the proof pages, so this frozen result-page shell keeps its own receipt and no line moves'),
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    MODEL_ABSENCE_LINE, MODEL_FIGURE_LINE, RECEIPT_MAP_GATE_LINE,
@@ -12475,7 +12543,7 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; '
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; t_d613c743: the build receipt lives on the proof pages, so this frozen result-page shell keeps its own receipt and no line moves; '
                "the manners layer loads last after tooltip.css; #187 adds the "
                "suggest script to the shell's search form; #191 names the "
                "model render the fixture has no row for; the figure line "
@@ -12503,7 +12571,7 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; '
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; t_d613c743: the build receipt lives on the proof pages, so this frozen result-page shell keeps its own receipt and no line moves; '
                "#187 adds the suggest script to the shell's search form; "
                "t_131008be names the piece with no recorded name as an "
                "explicit unknown, links bonus spells to their pages (D3/D4) "
@@ -12524,7 +12592,7 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; '
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; t_d613c743: the build receipt lives on the proof pages, so this frozen result-page shell keeps its own receipt and no line moves; '
                "#187 adds the suggest script to the shell's search form; "
                "t_131008be names a base-points absence instead of a bare 0 "
                "(D4), humanises the effect-type code (D4 upgrade), marks "
@@ -12542,7 +12610,7 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; '
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; t_d613c743: the build receipt lives on the proof pages, so this frozen result-page shell keeps its own receipt and no line moves; '
                "#187 adds the suggest script to the shell's search form"),
     Golden("leveling-golden", GOLDEN_LEVELING, _golden_leveling,
            allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)
@@ -12556,7 +12624,7 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder'),
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; t_d613c743: the build receipt lives on the proof pages, so this frozen result-page shell keeps its own receipt and no line moves'),
     Golden("ask-golden", ASK_GOLDEN, _golden_ask,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
@@ -12571,7 +12639,7 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; '
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; t_d613c743: the build receipt lives on the proof pages, so this frozen result-page shell keeps its own receipt and no line moves; '
                "#187 adds the suggest script to the shell's search form; "
                "t_131008be (D8 upgrade) prints Thunderfury's damage line "
                "with its unverified both-values note on the card"),
@@ -12589,7 +12657,7 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; '
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; t_d613c743: the build receipt lives on the proof pages, so this frozen result-page shell keeps its own receipt and no line moves; '
                "t_612b39d3 renames the addon credit row and its NOTICE path "
                "with the package rename"),
     Golden("timeline-page", TIMELINE_GOLDEN, _golden_timeline,
@@ -12604,7 +12672,7 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder'),
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; t_d613c743: the build receipt lives on the proof pages, so this frozen result-page shell keeps its own receipt and no line moves'),
 )}
 
 
@@ -13129,6 +13197,17 @@ def self_test(module_dir, fixture, character_fixture=None):
                'return _redirect("/ask?" + urlencode({"q": line}))')
         code, output = _run_child(module_copy, fixture, "omnibar")
         failures += expect_red("omnibar canary", code, output, "omnibar")
+
+        # 0c. Print a date the read-model file does not carry: the front-door
+        #     case must name the mismatch instead of silently agreeing with a
+        #     hardcoded receipt stamp.
+        module_copy = tmp / "module-receipt-date"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '            f"read model built {built}" if built\n',
+               '            f"read model built 1999-01-01T00:00:00Z" if built\n')
+        code, output = _run_child(module_copy, fixture, "omnibar")
+        failures += expect_red("receipt-date canary", code, output, "omnibar")
 
         # 0a. Answer a malformed document with the host's sentence: the case must
         #     go red on the diagnosis, not merely on the status code — the whole

@@ -32,8 +32,10 @@ import search
 import absence
 import quest as quest_data
 
-# The AGPL source offer lives in every footer, so it cannot drift from the
-# licence: §13 wants a visitor to be able to reach the Corresponding Source.
+# The AGPL source offer lives in every footer but the front door's, so it
+# cannot drift from the licence: §13 wants a visitor to be able to reach the
+# Corresponding Source. The front door's quiet two-line footer is the one
+# exception the card t_d613c743 declares; every other page keeps the offer.
 # One constant, one owner: the repository moved to ianweedlun/notthott on
 # 2026-12-08, and every footer link follows this pair rather than repeating it.
 SOURCE_URL = "https://github.com/ianweedlun/notthott"
@@ -389,10 +391,16 @@ def _provenance_for(block, context):
 
 
 def _attach_receipt(schema_id, document, blocks, context):
-    """Put the page's receipt in its footer, straight from the projection."""
+    """Put the page's receipt in its footer, straight from the projection.
+
+    A quiet front-door footer carries no receipt: its two lines are the count
+    and the disclaimer, and the build and gate names live on `/how` and
+    `/prove`. `_footer(front_door=True)` marks it; every other footer is
+    annotated exactly as before.
+    """
     page = _receipts_projection()["pages"].get(schema_id)
     footer = next((block for block in blocks if block.get("kind") == "footer"), None)
-    if page is None or footer is None:
+    if page is None or footer is None or footer.get("quiet"):
         return
     data = context.get("default")
     footer["receipt"] = {
@@ -414,7 +422,7 @@ def _attach_release(blocks):
     projection owns the words.
     """
     footer = next((block for block in blocks if block.get("kind") == "footer"), None)
-    if footer is None:
+    if footer is None or footer.get("quiet"):
         return
     footer["release"] = {"line": release.footer_line(_release_projection())}
 
@@ -765,7 +773,16 @@ def _kind_links(document):
     return links
 
 
-def _footer(document):
+def _footer(document, front_door=False):
+    """The read-model count and the disclaimer; the front door carries only those.
+
+    The build and gate receipt belongs on the pages that prove how the site is
+    made (`/how` and `/prove`), which already render it. A first-time visitor's
+    last impression is the one line they can check and the disclaimer, not our
+    file layout. `front_door` asks for a quiet footer: two lines, no projected
+    receipt, no release identity and no source offer. Every other page keeps
+    the "Built" stamp, the receipt and the AGPL source link exactly as before.
+    """
     counts = document.get("counts") or {}
     bits = [
         f"{counts[key]:,} {label}" for key, label in
@@ -775,12 +792,16 @@ def _footer(document):
     lines = []
     if bits:
         lines.append("Read model: " + " · ".join(bits))
-    if document.get("built_at"):
+    if not front_door and document.get("built_at"):
         lines.append("Built " + document["built_at"])
     lines.append(
         "Data from the WoW Forever database. Not affiliated with Blizzard "
         "Entertainment."
     )
+    if front_door:
+        # `quiet` is the one decision the footer carries about itself: the
+        # annotator and the renderer both skip their projected fields for it.
+        return {"kind": "footer", "lines": lines, "quiet": True}
     return _footer_block(lines)
 
 
@@ -1564,8 +1585,10 @@ def search_results(document):
         # The blank front door hides the nav and the how-it-works reveal,
         # not the footer: the read-model line is the number numbers_gate
         # pins on this page, and it is the one honest line a first visitor
-        # can check for themselves.
-        blocks.append(_footer(document))
+        # can check for themselves. Its footer is quiet — the count and
+        # the disclaimer, nothing else — while the receipt stays on the
+        # pages that prove how the site is made.
+        blocks.append(_footer(document, front_door=True))
         return blocks
     if document.get("short"):
         blocks.append({
