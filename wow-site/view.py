@@ -1545,12 +1545,6 @@ def search_results(document):
             "scripts": ["/static/suggest.js"],
         },
         _search_block(term, "" if refused else kind),
-        # The menu a line that matches nothing lands on is a page a visitor can
-        # also choose: same form, reached by link instead of by miss. A search
-        # box takes a name; this one takes the question.
-        {"kind": "notice", "href": "/ask",
-         "text": "Ask a question in plain words \u2014 \u201cwhat next at 43\u201d, "
-                 "\u201citem 19019\u201d, \u201cwhat should i craft with 500g\u201d"},
     ]
     if refused:
         blocks.append({
