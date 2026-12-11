@@ -513,3 +513,9 @@ path = "build_observed_xp.py"
 missing = []
 kind = "true-capability"
 reason = "complete (t_e6005470, paid down by t_b0ae54b2): --self-test plants both rules (zero level, zero xp, a numeric string, an absent row) in 11 checks, --replay over the hand-authored table in testing/fixtures/observed-xp/expected.json including the sha256 of its own input bytes, --check-bindings flips the source values, bytes and row set and requires each to move the Lua body, --header names the quest.jsonl provenance and the check date"
+
+[[file]]
+path = "board_health.py"
+missing = []
+kind = "consumer-gate"
+reason = "complete (t_e6005470, paid down by t_b0ae54b2): --replay over the hand-written case table in testing/fixtures/board-health/cases.json, --check-bindings flips all six declared reads and requires each to move the findings by name, --header carries the board/profiles/config/git sources and the check date; --self-test plants the three lies and the near-misses"

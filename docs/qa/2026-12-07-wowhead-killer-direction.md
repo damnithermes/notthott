@@ -84,7 +84,7 @@ rows — the ones only the dump can answer — are the `not-yet` ones.
   pull request merges on the required checks alone. What replaced the fence is
   stronger, not weaker: the determinism ratchet, the required checks (ruleset
   28806156), the trust-root tripwire, and a re-pin that verifies its own drift
-  against green-PR provenance before it writes (`testing/repin_trust_root.py`).
+  against green-PR provenance before it writes (the root gatekeeper, via sudo /usr/local/sbin/notthott-repin).
 - It does not fabricate results, soften a red gate, or turn an unverified claim
   into a shipped row.
 
