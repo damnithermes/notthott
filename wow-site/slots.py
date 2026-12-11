@@ -347,6 +347,29 @@ def resolve_entity(conn, kind, term):
     if kind not in search.KINDS:
         return None
     table = "r_" + kind  # closed vocabulary, never input SQL
+    # A player types the name without its punctuation: "rise thunderfury" for
+    # "Rise, Thunderfury!", "jitters growling gut" for "Jitters' Growling Gut".
+    # Fold both sides to letters and digits before comparing, and narrow by the
+    # first word so the scan stays a LIKE over one kind rather than every row.
+    def fold(value):
+        return re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold()).strip()
+
+    folded = fold(term)
+    if folded:
+        head = folded.split(" ", 1)[0]
+        rows = conn.execute(
+            "SELECT id, name FROM " + table + " WHERE lower(name) LIKE ?"
+            " ORDER BY length(name), name COLLATE NOCASE, id",
+            ("%" + head + "%",),
+        ).fetchall()
+        for matches in ([row for row in rows if fold(row["name"]) == folded],
+                        [row for row in rows if fold(row["name"]).startswith(folded)]):
+            if matches:
+                if len(matches) > 1:
+                    return None  # a tie is ambiguous, never resolved by id
+                return int(matches[0]["id"])
+        # No exact or prefix row: the read model's own ranking decides, exactly
+        # as search does. A contains match is a shortlist, not an answer.
     for predicate in ("lower(name) = lower(?)", "instr(lower(name), lower(?)) = 1"):
         rows = conn.execute(
             "SELECT id, name FROM " + table + " WHERE " + predicate
