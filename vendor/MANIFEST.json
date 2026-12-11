@@ -9,7 +9,7 @@
       "name": "notthott",
       "label": "addon fork",
       "fork": true,
-      "version": "0.28.0",
+      "version": "0.28.1",
       "licence": "GPL-3.0",
       "upstream": "https://github.com/Piekario/wow-mcp",
       "upstream_base": {
@@ -29,7 +29,7 @@
         },
         {
           "path": "wow-character/router/notthott/NOTICE",
-          "sha256": "d8b7b512e40fc886f82b053704a9502b7bbd85bc516f713d0a2609713c18dc6f"
+          "sha256": "51fa3db89872d826d2f074011cc5463f9a51db95edf82827d7598a400ce1d57f"
         },
         {
           "path": "wow-character/router/notthott/Notthott/AuctionItems.lua",
@@ -62,7 +62,7 @@
         },
         {
           "path": "wow-character/router/notthott/Notthott/Core.lua",
-          "sha256": "a8ef03b98c0ed22207f8c2efb9955b0a26c1d6f3a04639d05a35fb3f101569eb",
+          "sha256": "53f4dfe0dce77a5278529188b882af609ce9262c1186e99630c212c7f3a9542e",
           "base_sha256": "b059105e02edb3766ae592d72bfac9536f0c2441f9a74ec148c3531d858405fb"
         },
         {
@@ -106,7 +106,7 @@
         },
         {
           "path": "wow-character/router/notthott/Notthott/Notthott.toc",
-          "sha256": "d3dfc2557eb5062463cf7cab1add78099df76f505790f05b131bf93ad6b0643f",
+          "sha256": "b2dbc9e5760dbd7688c71e23c8d7d9d20881095e55d6ea845529909d94bd8213",
           "base_sha256": "61e6b61279dffc6733d846ffce15d7a3f3ccef68e99a0f696f9c671c0124cf43",
           "base_path": "WowMcp.toc"
         },
