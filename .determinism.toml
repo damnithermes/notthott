@@ -17,6 +17,12 @@ kind = "true-capability"
 reason = "complete on arrival (t_a56db190): --replay over a named fixture, --check-bindings over the declared BINDINGS, --header naming the addon source and check date; three stub cases plus a refusal for a mutating probe"
 
 [[file]]
+path = "gate_intent.py"
+missing = []
+kind = "true-capability"
+reason = "complete on arrival (t_72b5b526): --replay over a hand-written register fixture, --check-bindings over two varying reads, --header naming the registry and register, and --canary exercising three real checkers with a benign edit"
+
+[[file]]
 path = "absence_gate.py"
 missing = ["replay", "bindings", "header"]
 kind = "true-capability"

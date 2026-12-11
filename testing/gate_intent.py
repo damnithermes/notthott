@@ -211,11 +211,21 @@ def canaries():
     return 0
 
 
-def replay():
+REPLAY_FIXTURE = ROOT / "testing/fixtures/gate-intent/register.json"
+
+
+def replay(path=None):
     """Replay a hand-written table and its expected census verdicts."""
-    text = ("| gate | class | property | escape | digest | canary |\n"
-            "|---|---|---|---|---|---|\n"
-            "| alpha | coverage | Every input has a row. | - | - | - |\n")
+    if path:
+        doc = json.loads(Path(path).read_text(encoding="utf-8"))
+        if not doc.get("source"):
+            print(f"FAIL replay: {path} carries no source")
+            return 1
+        text = doc["table"]
+    else:
+        text = ("| gate | class | property | escape | digest | canary |\n"
+                "|---|---|---|---|---|---|\n"
+                "| alpha | coverage | Every input has a row. | - | - | - |\n")
     expected = [{"gate": "alpha", "class": "coverage",
                  "property": "Every input has a row.", "escape": "-",
                  "digest": "-", "canary": "-"}]
@@ -244,8 +254,8 @@ def main():
     args = sys.argv[1:]
     if args == ["--self-test"]:
         return self_test()
-    if args == ["--replay"]:
-        return replay()
+    if args and args[0] == "--replay":
+        return replay(args[1] if len(args) > 1 else None)
     if args == ["--check-bindings"]:
         return check_bindings()
     if args == ["--canary"]:
