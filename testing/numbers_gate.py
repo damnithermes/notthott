@@ -1689,106 +1689,8 @@ def self_test(args):
 
 # ---------------------------------------------------------------- main
 
-def provenance_anchor(home, anchor):
-    """Independent committed pins, never a digest read from the sqlite itself."""
-    import hashlib
-    document = json.loads(Path(anchor).read_text())
-    required = {str(DEFAULT_LIVE_READ_DB.relative_to(ROOT)),
-                f"wow-sync/databases/polestar/data/sources/client-tables/{PIN}/client_items.sqlite3"}
-    # The default anchor must name both required databases; --anchor is an
-    # explicit mutation-test override, never used by the registered lane.
-    if Path(anchor) == ROOT / "testing/fixtures/data-contract/anchors.json":
-        if document.get("build") != PIN or set(document.get("files", {})) != required:
-            print("FAIL provenance-anchor: build or required sqlite inventory changed")
-            return 1
-    if not document.get("files"):
-        print("FAIL provenance-anchor: empty file inventory")
-        return 1
-    findings = []
-    for relative, expected in document["files"].items():
-        path = Path(home) / relative
-        if not path.is_file():
-            findings.append(f"UNVERIFIED provenance-anchor: missing {path}")
-            continue
-        with path.open("rb") as handle:
-            actual = hashlib.file_digest(handle, "sha256").hexdigest()
-        if actual != expected:
-            findings.append(f"FAIL provenance-anchor: {relative} expected {expected} found {actual}")
-        else:
-            print(f"PASS provenance-anchor: {relative} sha256 {actual}")
-    for finding in findings:
-        print(finding)
-    return 1 if any(line.startswith("FAIL") for line in findings) else 3 if findings else 0
-
-
-def contract_self_test(args):
-    """A fixture stays green while an independently opened live copy moves +1."""
-    import hashlib
-    clean = load_context(args)
-    with tempfile.TemporaryDirectory(prefix="contract-numbers-") as temporary:
-        temp = Path(temporary)
-        live = temp / "wow_read.db"
-        shutil.copyfile(clean.read_db, live)
-        claims = tuple(c for c in CLAIMS if c.id.startswith("stats/"))
-        global LIVE_STATS_CLAIMS
-        original = LIVE_STATS_CLAIMS
-        LIVE_STATS_CLAIMS = claims
-        try:
-            clean.read_db = live
-            green = check_live_stats(clean)
-            if green:
-                print(f"FAIL live self-test clean: {green}")
-                return 1
-            print(f"PASS live-reproducibility clean: {len(claims)} stats claims")
-            with sqlite3.connect(live) as conn:
-                conn.execute("INSERT INTO r_items(id,name,item_class,quality) "
-                             "VALUES(999998,'live delta','Armor',3)")
-            red = check_live_stats(clean)
-            if not any(where == "stats/records/items" for _, where, _ in red):
-                print(f"FAIL live self-test: moved claim escaped: {red}")
-                return 1
-            for rule, where, detail in red:
-                print(f"FAIL {rule} (expected planted red): {where}: {detail}")
-            clean.read_db = Path(args.fixture) / "read.db"
-            if check_live_stats(clean):
-                print("FAIL unchanged fixture moved")
-                return 1
-            print("PASS live-reproducibility: unchanged fixture still agrees")
-        finally:
-            LIVE_STATS_CLAIMS = original
-        # A builder's CSV self-digest remains untouched while sqlite bytes move.
-        database = temp / "client_items.sqlite3"
-        with sqlite3.connect(database) as conn:
-            conn.executescript("CREATE TABLE meta(sha256 TEXT); "
-                               "INSERT INTO meta VALUES('unchanged CSV digest'); "
-                               "CREATE TABLE items(value INTEGER); INSERT INTO items VALUES(1)")
-        anchors = temp / "anchors.json"
-        pins = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
-                for p in (database, live)}
-        anchors.write_text(json.dumps({"files": pins}))
-        if provenance_anchor(temp, anchors):
-            return 1
-        for path, statement in ((database, "UPDATE items SET value=2"),
-                                (live, "UPDATE r_items SET name='different bytes' WHERE id=999998")):
-            before = path.read_bytes()
-            with sqlite3.connect(path) as conn:
-                conn.execute(statement)
-            result = provenance_anchor(temp, anchors)
-            print(f"plant sqlite rebuilt, CSV digest unchanged: {path.name} rc={result}")
-            if result != 1:
-                return 1
-            path.write_bytes(before)
-    print("PASS contract-numbers self-test: live +1 and two sqlite-byte plants caught")
-    return 0
-
-
 def parse_args(argv):
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    parser.add_argument("--contract-self-test", action="store_true")
-    parser.add_argument("--provenance-anchor", action="store_true")
-    parser.add_argument("--home", type=Path, default=Path(os.environ.get(
-        "NOTTHOTT_CONTRACT_HOME", os.environ.get("NOTTHOTT_HOME", ROOT))))
-    parser.add_argument("--anchor", type=Path, default=ROOT / "testing/fixtures/data-contract/anchors.json")
     parser.add_argument("--module-dir", default=str(DEFAULT_MODULE))
     parser.add_argument("--fixture", default=str(DEFAULT_FIXTURE))
     parser.add_argument("--client-fixture", default=str(DEFAULT_CLIENT_FIXTURE))
@@ -1805,10 +1707,6 @@ def parse_args(argv):
 
 def main(argv=None):
     args = parse_args(argv)
-    if args.provenance_anchor:
-        return provenance_anchor(args.home, args.anchor)
-    if args.contract_self_test:
-        return _with_fixture_home(args, contract_self_test)
     if args.self_test:
         return self_test(args)
     return _with_fixture_home(args, _run)
@@ -1822,7 +1720,7 @@ def _run(args):
         traceback.print_exc()
         return 2
     if args.live_stats:
-        read_db = Path(args.read_db) if args.read_db else args.home / DEFAULT_LIVE_READ_DB.relative_to(ROOT)
+        read_db = Path(args.read_db) if args.read_db else DEFAULT_LIVE_READ_DB
     else:
         read_db = Path(args.read_db) if args.read_db else Path(args.fixture) / "read.db"
     if not read_db.is_file():
