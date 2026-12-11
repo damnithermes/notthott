@@ -30,6 +30,8 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -73,9 +75,9 @@ ADDITIONS = {
         "the addon and given its own pipeline step; it is a permitted addition "
         "to the frozen 57-step fixture, not a dropped legacy lane"),
     "exploration-capture-names-rects-or-refuses-completeness": (
-        "2026-12-11: card t_6a863080 — the exploration capture lane was added to "
-        "the registry with no ci.yml step (the highway runs the registry), so it "
-        "is a permitted addition to the frozen fixture"),
+        "2026-12-11: card t_6a863080 — the exploration capture lane was added "
+        "to the registry with no ci.yml step (the pinned highway --full witness "
+        "runs the registry), so it is a permitted addition to the frozen fixture"),
 }
 
 # The grouped / witness commands, pinned command for command. The shared receipt
@@ -89,6 +91,16 @@ GROUPED_STEPS = (
     ("Highway: every lane, one parallel run", WITNESS_RUN),
     ("Highway receipt: every registry lane ran, none extra", RECEIPT_CHECK_RUN),
 )
+
+# Registry lanes deliberately executed by the pinned `--full` highway witness
+# instead of by an individual ci.yml step. ci.yml is the signed Stage-1 workflow
+# (signed_set_check.py pins its bytes against signed-manifest.json) and must stay
+# byte-identical; the witness runs the whole registry, so a lane added here still
+# really runs in CI. `hardened_problems` refuses a hardened workflow that drops
+# the witness, so this exemption is fail-closed and visible rather than silent.
+COMMIT_IDENTITY_LANE = "commit-identity-no-trailer-credits-an-address-we-do-not-own"
+EXPLORATION_LANE = "exploration-capture-names-rects-or-refuses-completeness"
+WITNESS_LANES = frozenset({COMMIT_IDENTITY_LANE, EXPLORATION_LANE})
 
 LANE_STATUSES = {"pass", "cached", "skip", "fail", "timeout", "crash"}
 NOOP_RUN_RE = re.compile(r"^(?:echo\b|true\b|:)(?:\s|$)")
@@ -690,6 +702,46 @@ def _minimal_four_job_ci():
     )
 
 
+def _commit_identity_lane_rc(email):
+    """Run the registry's commit-identity lane over a planted PR range.
+
+    A throwaway git repo holds one base commit and one PR commit carrying the
+    given `Co-authored-by` address, with `origin/main` at the base and
+    GITHUB_BASE_REF=main — exactly the shape the lane sees in CI. Returns the
+    lane command's exit code, so a bad trailer must be non-zero and an allowed
+    one zero.
+    """
+    lane = next((l for l in gates.ALL if l["id"] == COMMIT_IDENTITY_LANE), None)
+    if lane is None:
+        return None
+    with tempfile.TemporaryDirectory(prefix="gates-parity-commit-identity-") as tmp:
+        os.makedirs(os.path.join(tmp, "testing"))
+        shutil.copyfile(os.path.join(HERE, "commit_identity.py"),
+                        os.path.join(tmp, "testing", "commit_identity.py"))
+
+        def git(*args):
+            cp = subprocess.run(["git", "-C", tmp, *args], capture_output=True, text=True)
+            if cp.returncode != 0:
+                raise RuntimeError(f"git {' '.join(args)}: {cp.stderr.strip()}")
+
+        git("init", "-q")
+        git("config", "user.email", "hermes@weedlun.me")
+        git("config", "user.name", "Hermes Conrad")
+        with open(os.path.join(tmp, "base.txt"), "w", encoding="utf-8") as fh:
+            fh.write("base\n")
+        git("add", ".")
+        git("commit", "-q", "-m", "base")
+        git("update-ref", "refs/remotes/origin/main", "HEAD")
+        with open(os.path.join(tmp, "pr.txt"), "w", encoding="utf-8") as fh:
+            fh.write("pr\n")
+        git("add", ".")
+        git("commit", "-q", "-m", f"pr\n\nCo-authored-by: Hermes Conrad <{email}>")
+        env = {**os.environ, "GITHUB_BASE_REF": "main", "CI": "true"}
+        cp = subprocess.run(["bash", "-lc", "set -e\n" + lane["cmd"]], cwd=tmp,
+                            env=env, capture_output=True, text=True, timeout=120)
+        return cp.returncode
+
+
 def self_test():
     """Planted receipts and workflow shapes: every defect must be refused by name."""
     want = [l["id"] for l in gates.ALL]
@@ -851,26 +903,26 @@ def self_test():
         checks.append(("legacy mode refuses autonomy permit missing legacy checks",
                        all(any(r in x for x in p) for r in REQUIRED)))
 
-    # A permitted addition is covered by the pinned highway witness, and stops
-    # being covered the moment that witness is not there.
-    hardened = open(ci_steps.CI, encoding="utf-8").read()
-    jobs = parse_workflow_jobs(hardened)
-    p = hardened_problems(jobs, hardened)
-    # Pick an addition that the workflow does NOT run literally: some additions
-    # (the limbo-enforcer lanes) earned their own steps and stay covered without
-    # the witness, so `next(iter(ADDITIONS))` would test the wrong half.
-    literal = [token for job in jobs.values() for s in job["steps"]
-               for token in _cmd_tokens(s.get("run") or "")]
-    lanes = {lane["id"]: lane for lane in gates.ALL}
-    addition = next(add for add in ADDITIONS
-                    if add in lanes
-                    and not _subsequence(_cmd_tokens(lanes[add]["cmd"]), literal))
-    checks.append(("hardened shape: the witness covers a permitted addition",
-                   not any("is not run by any job" in x and addition in x for x in p)))
-    without_witness = hardened.replace(WITNESS_RUN, "python3 testing/highway.py --self-test")
-    p = hardened_problems(parse_workflow_jobs(without_witness), without_witness)
-    checks.append(("hardened shape: no witness means the addition is named",
-                   any("is not run by any job" in x and addition in x for x in p)))
+    # The commit-identity lane: a planted bad trailer must kill it, an allowed
+    # one must not. The lane runs --self-test, then scans the PR's own commits
+    # over the base/head range Actions exports, in a throwaway git clone.
+    checks.append(("the commit-identity lane refuses a planted bad trailer",
+                   _commit_identity_lane_rc("hermes@nousresearch.com") not in (0, None)))
+    checks.append(("the commit-identity lane passes an allowed trailer",
+                   _commit_identity_lane_rc("351139622+damnithermes@users.noreply.github.com") == 0))
+
+    # Witness-only lanes die by name when the pinned --full run is removed.
+    try:
+        with open(ci_steps.CI, encoding="utf-8") as fh:
+            landed = fh.read()
+    except OSError:
+        landed = ""
+    if landed and f"run: {WITNESS_RUN}\n" in landed:
+        no_witness = landed.replace(f"run: {WITNESS_RUN}\n", "run: echo no-witness\n")
+        p = hardened_problems(parse_workflow_jobs(no_witness), no_witness)
+        for witness_lane in sorted(WITNESS_LANES):
+            checks.append((f"hardened shape without the highway witness refuses {witness_lane}",
+                           any("witness" in x and witness_lane in x for x in p)))
 
     return [f"parity self-test: {name}" for name, passed in checks if not passed]
 
@@ -903,18 +955,24 @@ def hardened_problems(jobs, ci_text):
     (the hardened pipeline uses individual steps, not `highway --lane`, and a
     lane's self-test and live runs may be separate steps); the two extra jobs
     must be live; and the permit names must still cover the required jobs.
+    Lanes in `WITNESS_LANES` are exempt from the step-by-step token check only
+    because the pinned `--full` highway witness executes the registry; a
+    workflow that drops that witness is refused by name.
     """
     problems = _four_job_problems({j: jobs[j] for j in FOUR_JOBS}, ci_text)
     haystack = [token for job in jobs.values() for s in job["steps"]
                 for token in _cmd_tokens(s.get("run") or "")]
-    # A permitted addition that the pinned highway witness runs needs no step of
-    # its own: the witness is `highway.py --full`, whose input is the registry
-    # itself, so the lane cannot be silently skipped. Frozen lanes keep their
-    # literal-step requirement — dropping one of those is still a red.
-    witness_present = any(WITNESS_RUN in (s.get("run") or "")
-                          for job in jobs.values() for s in job["steps"])
+    all_runs = [(s.get("run") or "").strip() for job in jobs.values()
+                for s in job["steps"]]
+    has_witness = WITNESS_RUN in all_runs
     for lane in gates.ALL:
-        if witness_present and lane["id"] in ADDITIONS:
+        if lane["id"] in WITNESS_LANES:
+            # No ci.yml step by design: the pinned --full run executes the whole
+            # registry. `_four_job_problems` already refuses a workflow without
+            # that witness; say so here too so the exemption cannot go silent.
+            if not has_witness:
+                problems.append(
+                    f"witness-only lane {lane['id']} has no pinned --full highway witness in the workflow")
             continue
         if not _subsequence(_cmd_tokens(lane["cmd"]), haystack):
             problems.append(f"lane is not run by any job: {lane['id']}")

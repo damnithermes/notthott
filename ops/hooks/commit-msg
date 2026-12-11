@@ -1,0 +1,24 @@
+#!/bin/sh
+# Refuse a commit whose Co-authored-by trailer credits an address we do not own.
+#
+# GitHub credits co-authors by email, not by name: `hermes@nousresearch.com` in a
+# trailer put an unrelated account (Rafa-Ross) on 17 commits here. The allowlist
+# lives in testing/commit_identity.py so there is one copy of the rule.
+#
+# Install per clone:  git config core.hooksPath ops/hooks
+#
+# Exit 1 refuses the commit; the message is still in .git/COMMIT_EDITMSG so the
+# author can edit the trailer and retry without retyping it.
+
+msg_file="$1"
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+checker="$root/testing/commit_identity.py"
+
+[ -f "$checker" ] || exit 0          # a shallow checkout without the checker must not block commits
+command -v python3 >/dev/null 2>&1 || exit 0
+
+python3 "$checker" --message-file "$msg_file" || {
+    printf '\ncommit refused: a Co-authored-by address above is not one we control.\n' >&2
+    printf 'Use 351139622+damnithermes@users.noreply.github.com or drop the trailer.\n' >&2
+    exit 1
+}

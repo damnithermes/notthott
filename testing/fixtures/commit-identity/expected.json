@@ -1,0 +1,35 @@
+{
+  "source": "hand-written from CONTRIBUTING.md's Commits rule on 2026-12-11 (t_914a5245): the two allowed addresses are the agent account and the owner, every other address is refused. The six cases are the shapes the rule must separate — allowed, foreign, mixed, absent, differently-cased and a second foreign address — not a dump of the tool's own output.",
+  "cases": [
+    {
+      "name": "an allowed agent trailer is not refused",
+      "message": "fix: x\n\nCo-authored-by: Farnsworth <351139622+damnithermes@users.noreply.github.com>\n",
+      "expect": []
+    },
+    {
+      "name": "the address that credited Rafa-Ross is refused",
+      "message": "chore: y\n\nCo-authored-by: Hermes Conrad <hermes@nousresearch.com>\n",
+      "expect": [["Hermes Conrad", "hermes@nousresearch.com"]]
+    },
+    {
+      "name": "one allowed and one foreign trailer refuses only the foreign one",
+      "message": "feat: z\n\nCo-authored-by: Owner <hermes@weedlun.me>\nCo-authored-by: Stranger <stranger@example.com>\n",
+      "expect": [["Stranger", "stranger@example.com"]]
+    },
+    {
+      "name": "a message with no trailer is not refused",
+      "message": "docs: a plain commit body with no trailers at all\n",
+      "expect": []
+    },
+    {
+      "name": "the allowlist match is on the address, not its case",
+      "message": "fix: x\n\nCo-authored-by: Owner <HERMES@WEEDLUN.ME>\n",
+      "expect": []
+    },
+    {
+      "name": "two foreign trailers are both refused, in message order",
+      "message": "fix: x\n\nCo-authored-by: One <one@example.com>\nCo-authored-by: Two <hermes@nousresearch.com>\n",
+      "expect": [["One", "one@example.com"], ["Two", "hermes@nousresearch.com"]]
+    }
+  ]
+}
