@@ -342,11 +342,5 @@
   "run": "python testing/trust_root.py --self-test\npython testing/trust_root.py --check",
   "env": {},
   "cwd": null
- },
- {
-  "name": "Commit identity: no trailer credits an address we do not own",
-  "run": "python3 testing/commit_identity.py --self-test\nif [ -z \"$GITHUB_BASE_REF\" ]; then\n  echo \"SKIP commit-identity-range: no GITHUB_BASE_REF (push build, not a pull request); no PR commit range to scan\"\nelif ! git rev-parse --verify -q \"origin/$GITHUB_BASE_REF\" >/dev/null; then\n  echo \"SKIP commit-identity-range: origin/$GITHUB_BASE_REF is not in this checkout; no PR commit range to scan\"\nelif [ \"$(git rev-list --count \"origin/$GITHUB_BASE_REF..HEAD\")\" -eq 0 ]; then\n  echo \"SKIP commit-identity-range: origin/$GITHUB_BASE_REF..HEAD has no PR commits to scan\"\nelse\n  python3 testing/commit_identity.py --range \"origin/$GITHUB_BASE_REF..HEAD\"\nfi",
-  "env": {},
-  "cwd": null
  }
 ]
