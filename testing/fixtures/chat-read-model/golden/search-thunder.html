@@ -25,14 +25,13 @@
 </nav>
 <div class="container">
 <form class="search" action="/go" method="get" role="search">
-<label class="field-label" for="go-q">Search or ask a question</label>
-<input type="search" name="q" value="thunder" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">
+<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>
+<input type="search" name="q" value="thunder" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">
 <button type="submit">Go</button>
 </form>
 </div>
 </header>
 <main class="page" id="main" tabindex="-1">
-<p class="notice notice--link"><a href="/ask">Ask a question in plain words — “what next at 43”, “item 19019”, “what should i craft with 500g”</a></p>
 <p class="kinds">
 <span class="kinds__label">Kinds:</span> 
 <a href="/search?q=thunder" class="kinds__active" aria-current="true">Every kind</a> · <a href="/search?q=thunder&amp;kind=items">Items</a> · <a href="/search?q=thunder&amp;kind=quests">Quests</a> · <a href="/search?q=thunder&amp;kind=npcs">NPCs</a> · <a href="/search?q=thunder&amp;kind=spells">Spells</a> · <a href="/search?q=thunder&amp;kind=sets">Sets</a>

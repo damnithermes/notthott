@@ -12389,17 +12389,39 @@ ADDON_RENAME_WHERE_LINE = (
     r'(hermes-addon|notthott)/NOTICE</span>')
 
 GOLDEN_CASES = {spec.case: spec for spec in (
-    Golden("prove-golden", "prove-item.html", _golden_prove),
+    Golden("prove-golden", "prove-item.html", _golden_prove,
+           allows=(
+               re.escape('<label class="field-label" for="go-q">Search or ask a question</label>'),
+               re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
+               re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+           ),
+           why='t_3846d499: quiet omnibar label and route-free placeholder'),
     Golden("search-golden", SEARCH_GOLDEN, _golden_search,
-           allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)),
+           allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)
+           + (
+               re.escape('<label class="field-label" for="go-q">Search or ask a question</label>'),
+               re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
+               re.escape('<input type="search" name="q" value="thunder" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="thunder" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<p class="notice notice--link"><a href="/ask">Ask a question in plain words — “what next at 43”, “item 19019”, “what should i craft with 500g”</a></p>'),
+           ),
+           why='t_3846d499: quiet omnibar label and route-free placeholder'),
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    MODEL_ABSENCE_LINE, MODEL_FIGURE_LINE, RECEIPT_MAP_GATE_LINE,
                    RECEIPT_PLAIN_LINE, COMMENTS_SECTION_LINE,
                    COMMENTS_MARKER_LINE, DAMAGE_NOTE_LINE,
                    EFFECTS_UNVERIFIED_LINE, REPAIR_LINE)
-           + COMMENT_TEXT_ITEM_ALLOWS,
-           why="the manners layer loads last after tooltip.css; #187 adds the "
+           + COMMENT_TEXT_ITEM_ALLOWS
+           + (
+               re.escape('<label class="field-label" for="go-q">Search or ask a question</label>'),
+               re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
+               re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+           ),
+           why='t_3846d499: quiet omnibar label and route-free placeholder; '
+               "the manners layer loads last after tooltip.css; #187 adds the "
                "suggest script to the shell's search form; #191 names the "
                "model render the fixture has no row for; the figure line "
                "leaves this page in the squash, because #191's view.py also "
@@ -12415,8 +12437,15 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                    RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
                    COMMENTS_SECTION_LINE, COMMENTS_MARKER_LINE,
                    SET_PIECE_UNNAMED_LINE,
-                   SET_UNNAMED_NOTICE_LINE, SET_BONUS_LINK_LINE),
-           why="#187 adds the suggest script to the shell's search form; "
+                   SET_UNNAMED_NOTICE_LINE, SET_BONUS_LINK_LINE)
+           + (
+               re.escape('<label class="field-label" for="go-q">Search or ask a question</label>'),
+               re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
+               re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+           ),
+           why='t_3846d499: quiet omnibar label and route-free placeholder; '
+               "#187 adds the suggest script to the shell's search form; "
                "t_131008be names the piece with no recorded name as an "
                "explicit unknown, links bonus spells to their pages (D3/D4) "
                "and marks the Moonbrook block non-data (D7) with its "
@@ -12425,32 +12454,74 @@ GOLDEN_CASES = {spec.case: spec for spec in (
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
                    COMMENTS_SECTION_LINE, COMMENTS_MARKER_LINE,
-                   SPELL_BASE_POINTS_LINE),
-           why="#187 adds the suggest script to the shell's search form; "
+                   SPELL_BASE_POINTS_LINE)
+           + (
+               re.escape('<label class="field-label" for="go-q">Search or ask a question</label>'),
+               re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
+               re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+           ),
+           why='t_3846d499: quiet omnibar label and route-free placeholder; '
+               "#187 adds the suggest script to the shell's search form; "
                "t_131008be names a base-points absence instead of a bare 0 "
                "(D4), humanises the effect-type code (D4 upgrade), marks "
                "the Moonbrook block non-data (D7) with its plain-text "
                "marker (D7 upgrade)"),
     Golden("plan-golden", PLAN_GOLDEN, _golden_plan,
-           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,),
-           why="#187 adds the suggest script to the shell's search form"),
+           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,)
+           + (
+               re.escape('<label class="field-label" for="go-q">Search or ask a question</label>'),
+               re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
+               re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+           ),
+           why='t_3846d499: quiet omnibar label and route-free placeholder; '
+               "#187 adds the suggest script to the shell's search form"),
     Golden("leveling-golden", GOLDEN_LEVELING, _golden_leveling,
-           allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)),
+           allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)
+           + (
+               re.escape('<label class="field-label" for="go-q">Search or ask a question</label>'),
+               re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
+               re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+           ),
+           why='t_3846d499: quiet omnibar label and route-free placeholder'),
     Golden("ask-golden", ASK_GOLDEN, _golden_ask,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
-                   DAMAGE_NOTE_19019_LINE),
-           why="#187 adds the suggest script to the shell's search form; "
+                   DAMAGE_NOTE_19019_LINE)
+           + (
+               re.escape('<label class="field-label" for="go-q">Search or ask a question</label>'),
+               re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
+               re.escape('<input type="search" name="q" value="thunderfury" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="thunderfury" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+           ),
+           why='t_3846d499: quiet omnibar label and route-free placeholder; '
+               "#187 adds the suggest script to the shell's search form; "
                "t_131008be (D8 upgrade) prints Thunderfury's damage line "
                "with its unverified both-values note on the card"),
     Golden("thanks-golden", THANKS_GOLDEN, _golden_thanks,
            allows=(RELEASE_FOOTER_LINE, RECEIPT_MAP_GATE_LINE, SEAM_LINK_LINE,
                    RECEIPT_PLAIN_LINE, ADDON_RENAME_CREDIT_LINE,
-                   ADDON_RENAME_WHERE_LINE),
-           why="t_612b39d3 renames the addon credit row and its NOTICE path "
+                   ADDON_RENAME_WHERE_LINE)
+           + (
+               re.escape('<label class="field-label" for="go-q">Search or ask a question</label>'),
+               re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
+               re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+           ),
+           why='t_3846d499: quiet omnibar label and route-free placeholder; '
+               "t_612b39d3 renames the addon credit row and its NOTICE path "
                "with the package rename"),
     Golden("timeline-page", TIMELINE_GOLDEN, _golden_timeline,
-           allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)),
+           allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)
+           + (
+               re.escape('<label class="field-label" for="go-q">Search or ask a question</label>'),
+               re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
+               re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+           ),
+           why='t_3846d499: quiet omnibar label and route-free placeholder'),
 )}
 
 

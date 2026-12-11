@@ -153,7 +153,8 @@ def _search(block, out):
         out.append(f'<input type="hidden" name="{_esc(field.get("name"))}" '
                    f'value="{_esc(field.get("value"))}">')
     if label:
-        out.append(f'<label class="field-label" for="{_esc(field_id)}">{_esc(label)}</label>')
+        label_class = block.get("label_class") or "field-label"
+        out.append(f'<label class="{_esc(label_class)}" for="{_esc(field_id)}">{_esc(label)}</label>')
     parts = [
         'type="search"',
         f'name="{_esc(block["name"])}"',
@@ -1285,7 +1286,8 @@ def render(blocks, fragment=False, announce: bool | dict | None = False):
     omnibar.update(kind="search", action="/go", name="q",
                    minlength=1 if omnibar.get("hidden") else 0,
                    maxlength=240, label="Search or ask a question",
-                   placeholder="A term runs a search, a question runs /ask",
+                   label_class="omnibar-label w-100",
+                   placeholder="Find an item, quest or NPC, or ask a question",
                    submit="Go")
     # The conversation composer is not a second site-search landmark.
     composers = [form for form in forms if form.get("action") == "/chat"]
