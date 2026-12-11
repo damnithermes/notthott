@@ -59,6 +59,11 @@ RENAMES = {
 # Explicit, dated registry additions beyond the frozen 57-step pre-refactor
 # fixture. Every unlisted extra lane still refuses.
 ADDITIONS = {
+    'contract-tier-selection': "2026-12-10: Cubert approved contract preconditions, card t_b7baee68; no process lane demotion",
+    'contract-live-reproducibility': "2026-12-10: Cubert approved contract preconditions, card t_b7baee68; no process lane demotion",
+    'contract-independent-sqlite-anchor': "2026-12-10: Cubert approved contract preconditions, card t_b7baee68; no process lane demotion",
+    'contract-absence-evidence': "2026-12-10: Cubert approved contract preconditions, card t_b7baee68; no process lane demotion",
+
     "limbo-enforcers-queue-watchdog-silent-queue-detection": (
         "2026-12-09: charter item 25 (build/limbo-enforcers 7dd3969) — "
         "silent merge-queue watchdog lane added by Stage-3 rebuild PR"),

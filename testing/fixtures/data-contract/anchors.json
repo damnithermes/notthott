@@ -1,0 +1,8 @@
+{
+  "build": "1.60.1.71139",
+  "recipe": "python3 testing/numbers_gate.py --provenance-anchor",
+  "files": {
+    "wow-sync/databases/recipes/wow-forever-db/wow_read.db": "f18ef167d087c1cdd3e3ba9aaee7e3a6c77f6d6d19da52d0191413a31603e7fd",
+    "wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3": "b23b6f73f3a7b7e985d2cd5d5bc2caee68dd4eb13a0746191d806e6581b59cbc"
+  }
+}

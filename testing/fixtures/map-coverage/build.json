@@ -15,56 +15,11 @@
     "client-token": [
       {
         "key": "b",
-        "rows": 12474,
+        "rows": 853,
         "sample": {
-          "field": "description",
-          "quest_id": 5,
-          "text": "I've been stuck hiding in this ghost town for weeks, and I haven't eaten anything but grubs and weeds!  I need some decent food, and I'm willing to trade well for it.$B$BBring me a feast and I'll pay you handsomely.$B$BI heard Chef Grual at the Scarlet Raven Tavern in Darkshire makes very good Dusky Crab Cakes..."
-        }
-      },
-      {
-        "key": "c",
-        "rows": 334,
-        "sample": {
-          "field": "description",
-          "quest_id": 54,
-          "text": "$n, you are a $c with proven interest in the security of Northshire.  You are now tasked with the protection of the surrounding Elwynn Forest.$B$BIf you accept this duty, then I have prepared papers that must be delivered to Marshal Dughan in Goldshire.  Goldshire lies along the southern road, past the border gates."
-        }
-      },
-      {
-        "key": "g",
-        "rows": 83,
-        "sample": {
-          "field": "description",
-          "quest_id": 60,
-          "text": "Hello, $ggood sir:my lady;!  Do you have a moment?$B$BMy brother and I run an apothecary in Stormwind, and I'm here to gather large candles for their wax.  Can you help me?$B$BYou can get large candles from kobolds, and I hear rumors that kobolds are infesting the Elwynn mines ... the Fargodeep mine to the south and Jasperlode Mine to the east.  I suggest looking for candles in one of those places."
-        }
-      },
-      {
-        "key": "n",
-        "rows": 1291,
-        "sample": {
-          "field": "description",
-          "quest_id": 6,
-          "text": "Garrick Padfoot - a cutthroat who's plagued our farmers and merchants for weeks - was seen at a shack near the vineyards, which lies east of the Abbey and across the bridge.  Bring me the villain's head, and earn his bounty!$B$BBut be wary, $n.  Garrick has gathered a gang of thugs around him.  He will not be an easy man to reach."
-        }
-      },
-      {
-        "key": "r",
-        "rows": 100,
-        "sample": {
-          "field": "description",
-          "quest_id": 155,
-          "text": "So Stoutmantle sends a scrawny $r like you to protect me?  Guess you'll have to do.  Better bring some friends too. $b$bYou know the deal, right?  You watch my back and I'll take you to the Defias hideout.  But you better be close by my side.  The Defias gang wants my head now.  If they see me with you, they'll try to kill me.$b$bLet me know when you and any friends you can round up are ready to go."
-        }
-      },
-      {
-        "key": "t",
-        "rows": 2,
-        "sample": {
-          "field": "description",
-          "quest_id": 1,
-          "text": "$Tpunk;!  Kill Kobold Vermin, 2 of em. NEW TEST AGAIN"
+          "field": "objective_text",
+          "quest_id": 25,
+          "text": "Dispatch 12 Befouled Water Elementals at Mystral Lake, due east of the Talondeep Path and southwest of Splintertree Post.$B$BScout the gazebo on Mystral Lake that overlooks the nearby Alliance outpost.$B$BReturn to Mastok Wrilehiss at Splintertree Post, Ashenvale."
         }
       }
     ],
@@ -3696,17 +3651,19 @@
       },
       {
         "datasets": [
-          "item_sources"
+          "item_sources",
+          "item_source_overlay"
         ],
         "key": "drop",
-        "rows": 28651
+        "rows": 31497
       },
       {
         "datasets": [
-          "item_sources"
+          "item_sources",
+          "item_source_overlay"
         ],
         "key": "object",
-        "rows": 12267
+        "rows": 12604
       },
       {
         "datasets": [

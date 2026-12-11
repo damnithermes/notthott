@@ -68,6 +68,27 @@ The full table, the per-field counts and the flip card are in
 `docs/data-precedence.md`; this recipe only records where the tool lives and how
 to run it.
 
+## Recorded absence searches
+
+`--absence` selects every KB item with no `item_sources` row plus the original
+273112 claim. It searches the KB source index, every dump table whose name ends
+in `_loot_template`, and `npc_vendor`. Each source carries its query, full input
+sha256, table row count, per-item matching counts and a named verdict. Zero
+matches is not a missing table. This mode does not infer a drop chance, expand
+an acquisition join, or search every KB column.
+
+```bash
+python3 wow-sync/router/scripts/loot_vendor_diff.py --absence --dump "$D" --kb "$KB" --export --root "$EXPORT_ROOT"
+python3 wow-sync/router/scripts/loot_vendor_diff.py --absence --dump "$D" --kb "$KB" --export --check --root "$EXPORT_ROOT"
+```
+
+Its keyed directory has an `-absence` suffix; the exported body is the committed
+`wow-site/data/absence-search.json` contract. The site reads that data, not this
+module's code or the SQL dump. `testing/precedence_gate.py --absence-evidence`
+recomputes the recipe and requires every source/query/pin to reach the page.
+It refuses by name when the dump or KB is missing. Full promises and limits:
+`docs/data-contract.md`.
+
 ## Tests
 
 ```bash

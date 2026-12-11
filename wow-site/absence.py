@@ -197,6 +197,51 @@ def ask_reason(code: str) -> str:
     return code
 
 
+# Search records are produced offline by loot_vendor_diff.py --absence --export.
+# Runtime reads only the resulting data contract; it never opens the world dump.
+SEARCH_VERDICTS = ("not held by this source", "held with zero rows",
+                   "held and unread", "held and read")
+
+
+def search_record(item_id, path=None):
+    import json
+    import os
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    target = Path(path or os.environ.get("NOTTHOTT_ABSENCE_RECORD") or
+                  root / "wow-site/data/absence-search.json")
+    try:
+        record = json.loads(target.read_text(encoding="utf-8"))
+        if record.get("schema") != "notthott-absence-search/1":
+            return None
+        if int(item_id) not in record["items"]:
+            return None
+        sources = record["sources"]
+        if not sources or len({row["source"] for row in sources}) != len(sources):
+            return None
+        for row in sources:
+            if (row["verdict"] not in SEARCH_VERDICTS or not row["query"]
+                    or len(row["pin"]) != 64):
+                return None
+        return record
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def search_sentence(item_id, record):
+    """Every searched source, query and full pin; no global negative from a miss."""
+    if record is None:
+        return ("Recorded source search unavailable for this item; "
+                "no per-item dump search is claimed.")
+    entries = []
+    for row in record["sources"]:
+        count = row["hits"].get(str(item_id), 0)
+        entries.append(f"{row['source']}: {row['verdict']}; query "
+                       f"{row['query']} (:item={item_id}); {count} matching rows; "
+                       f"sha256 {row['pin']}")
+    return "Recorded source search: " + " | ".join(entries) + "."
+
+
 def named(value, placeholder):
     """`value`, or `placeholder` when the fact was never recorded.
 

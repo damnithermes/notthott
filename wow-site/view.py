@@ -1965,26 +1965,10 @@ def _zero_source_fields(item, document):
         ident = int(item.get("id"))
     except (TypeError, ValueError):
         ident = None
-    if ident == _LOOT_ABSENT_ITEM:
-        dump_evidence = (
-            f" Searched 2026-12-07 in the pinned world dump "
-            f"{_DUMP_NAME} (sha256 {_DUMP_SHA256[:12]}…"
-            f"{_DUMP_SHA256[-6:]}, the pin wow-site/map_render.py names): "
-            f"all twelve *_loot_template tables are "
-            f"{_loot_table_counts_text()} — {_LOOT_TABLE_TOTAL:,} rows "
-            "in all — and creature_loot_template holds six rows for "
-            "Entry 10508 while reference_loot_template holds that "
-            "NPC's one reference group (Entry 30293, 12 rows); no row "
-            "in any of the twelve carries Item 273112 (Item=273112 in "
-            "zero rows across all twelve); the knowledge base was "
-            "likewise searched across every table and column (the "
-            "only hit is items.id itself). This item's drop is "
-            "therefore absent from every pinned source searched, not "
-            "unsearched.")
-        searched_scope = (
-            "that index and all twelve *_loot_template tables in the "
-            "pinned world dump (each named with its row count in the "
-            "dump paragraph appended to this Acquisition field)")
+    record = absence.search_record(ident)
+    if record is not None:
+        dump_evidence = " " + absence.search_sentence(ident, record)
+        searched_scope = "the pinned searches recorded below"
     else:
         dump_evidence = (
             " The pinned world dump's twelve *_loot_template tables "
@@ -1992,7 +1976,7 @@ def _zero_source_fields(item, document):
             f"sources ({_loot_table_counts_text()}; "
             f"{_LOOT_TABLE_TOTAL:,} rows in all): they are not joined "
             "into this page's source rows, and no per-item search of "
-            "them is claimed for this item.")
+            "them is claimed for this item. " + absence.search_sentence(ident, None))
         searched_scope = (
             "that index; the pinned world dump's twelve "
             "*_loot_template tables are named with their row counts "

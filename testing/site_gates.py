@@ -6955,35 +6955,21 @@ def case_wowhead_upgrade(ctx):
     notices = " ".join(block.get("text") or "" for block in blocks
                        if block.get("kind") == "notice")
     for needle in ("Requirement: Alchemy (300)", "Lich's Index Finger",
-                   "Crystal Vial", "Dreamfoil x2",
+                   "Crystal Vial", "Dreamfoil x2", "Recorded source search:",
                    "creature_loot_template", "reference_loot_template",
-                   "Item 273112", "3357f624"):
+                   ":item=273112", "3357f624", "held and read"):
         if needle not in notices:
             _fail("wowhead-upgrade", f"D2 {needle!r} on the blueprint page",
-                  notices[:600])
-    # Round 4: every one of the twelve loot tables is named on the page
-    # with its row count (re-derived from the sha-pinned dump; total
-    # 270,853), and the measured absence is Item=273112 in zero rows
-    # across all twelve — no wildcard. Drop points at the Acquisition
-    # paragraph carrying the counts, so both fields share one scope.
-    for needle in ("creature_loot_template (230,893 rows)",
-                   "reference_loot_template (9,976 rows)",
-                   "disenchant_loot_template (180 rows)",
-                   "fishing_loot_template (2,491 rows)",
-                   "gameobject_loot_template (13,944 rows)",
-                   "item_loot_template (2,662 rows)",
-                   "mail_loot_template (124 rows)",
-                   "milling_loot_template (51 rows)",
-                   "pickpocketing_loot_template (6,901 rows)",
-                   "prospecting_loot_template (48 rows)",
-                   "skinning_loot_template (3,140 rows)",
-                   "spell_loot_template (443 rows)",
-                   "270,853 rows", "Item=273112 in zero rows",
-                   "all twelve *_loot_template tables"):
-        if needle not in notices:
-            _fail("wowhead-upgrade",
-                  f"D2 twelve-table count {needle!r} on the blueprint page",
                   notices[:1200])
+    # Recipe inventory replaces the frozen twelve-table sentence.
+    import absence
+    record = absence.search_record(273112)
+    if record is None:
+        _fail("wowhead-upgrade", "a recorded search for 273112", "missing")
+    for source in record["sources"]:
+        for needle in (source["source"], source["query"], source["pin"]):
+            if needle not in notices:
+                _fail("wowhead-upgrade", f"D2 pinned search {needle!r}", notices[:1200])
     # A zero-source item with no measured dump absence names the same
     # twelve tables and counts, claims no per-item dump search, and
     # never borrows the 273112 zero.
