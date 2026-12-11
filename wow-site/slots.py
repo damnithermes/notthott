@@ -32,10 +32,12 @@ from __future__ import annotations
 
 import re
 
+import search
+
 __all__ = ("PROFESSIONS", "PROFESSION_ALIASES", "RANGE_WORDS", "READERS", "fill",
            "slugify", "resolve_professions", "gold_follows", "range_follows",
            "vocabulary_problems", "read_level", "read_gold", "read_faction",
-           "read_character", "read_realm")
+           "read_character", "read_realm", "entity_request", "resolve_entity")
 
 # The profession vocabulary is the recipe database's own list, alphabetically,
 # exactly as `SELECT DISTINCT profession FROM recipes` returns it. Class skills
@@ -285,6 +287,89 @@ def read_realm(text):
             continue
         return value
     return None
+
+
+# Entity cues bind a route slot to exactly one read-model kind. Patterns capture
+# no route slots: the name remains data until SQL has proved its identity.
+ENTITY_READERS = {
+    "turnins": ("quests", "ids", (
+        r"(?:where (?:do|can|should) i )?(?:turn[ -]*ins?|hand[ -]*ins?) (?:locations? )?(?:for |of )?(?:quests? )?(.+)",)),
+    "item_tooltip": ("items", "id", (
+        r"(?:tooltip|hover card) (?:for |of )?(?:item )?(.+)",)),
+    "repair_cost": ("items", "id", (
+        r"(?:repair cost for|repair price for|what does it cost to repair|repair) (?:item )?(.+)",)),
+    "item_model": ("items", "id", (
+        r"show the model for item (.+)", r"what does item (.+) look like")),
+    "npc_model": ("npcs", "id", (
+        r"show the model for (?:npc|creature) (.+)",
+        r"what does (?:npc|creature) (.+) look like")),
+    "npc_map": ("npcs", "id", (
+        r"map for (?:npc )?(.+)", r"where does npc (.+) stand",
+        r"where is (?:npc )?(.+) on the map")),
+    "item_set": ("sets", "id", (
+        r"(?:item )?set (.+)", r"what does (?:item )?set (.+) unlock")),
+    "spell": ("spells", "id", (
+        r"spell (.+)", r"what does spell (.+) do")),
+    "quest": ("quests", "id", (r"(?:show )?quest (?!log\b|drop rate\b)(.+)",)),
+    "npc": ("npcs", "id", (
+        r"(?:who is )?(?:npc|creature) (.+)",)),
+    "item": ("items", "id", (
+        r"item (?!set\b)(.+)", r"who drops item (.+)", r"where does item (.+) drop")),
+}
+
+
+def entity_request(text):
+    """A complete entity phrasing -> (intent, kind, slot, term), or None.
+
+    Numeric forms stay with the existing id grammar, including its refusal of
+    ranges. Full matches keep arbitrary question fragments out of SQL.
+    """
+    for intent, (kind, slot, patterns) in ENTITY_READERS.items():
+        for pattern in patterns:
+            match = re.fullmatch(pattern, text)
+            if match is None:
+                continue
+            term = match.group(1).strip().strip('"')
+            if term and not re.match(r"#?\d", term):
+                return intent, kind, slot, term
+    return None
+
+
+def resolve_entity(conn, kind, term):
+    """One name -> id, or None for zero/tied best rows. Never pick by id.
+
+    Exact and prefix tiers query the whole kind, not an FTS-limited shortlist.
+    The remaining tier reuses the read model's FTS SQL/ranking (no scaffold
+    windows: shortening an unknown name can silently identify another object).
+    Two best rows with the same semantic rank are ambiguous; id only orders a
+    search list and cannot decide which entity the visitor meant.
+    """
+    if kind not in search.KINDS:
+        return None
+    table = "r_" + kind  # closed vocabulary, never input SQL
+    for predicate in ("lower(name) = lower(?)", "instr(lower(name), lower(?)) = 1"):
+        rows = conn.execute(
+            "SELECT id, name FROM " + table + " WHERE " + predicate
+            + " ORDER BY length(name), name COLLATE NOCASE, id LIMIT 2",
+            (term,),
+        ).fetchall()
+        if rows:
+            break
+    else:
+        sql = {"items": search.ITEM_SEARCH_SQL, "quests": search.QUEST_SEARCH_SQL,
+               "npcs": search.NPC_SEARCH_SQL, "sets": search.SET_SEARCH_SQL,
+               "spells": search.SPELL_SEARCH_SQL}[kind]
+        # Do not let the search SQL's candidate cap hide a duplicate/tie.
+        sql = sql.replace(" LIMIT :inner_limit", "")
+        rows = conn.execute(sql, {"match": search._phrase(term), "term": term,
+                                  "limit": 2}).fetchall()
+    if not rows:
+        return None
+    def rank(row):
+        return len(row["name"]), row["name"].lower()
+    if len(rows) > 1 and rank(rows[0]) == rank(rows[1]):
+        return None
+    return int(rows[0]["id"])
 
 
 READERS = {

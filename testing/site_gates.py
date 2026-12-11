@@ -718,7 +718,43 @@ def case_search_nameless(ctx):
 def case_omnibar(ctx):
     """One shell form and the existing parser's routes, through a real socket."""
     import http.client
+    from dataclasses import replace
     from urllib.parse import urlencode
+    problems = ctx.ask.example_problems()
+    if problems:
+        _fail("omnibar-examples", "name-shaped examples", "; ".join(problems))
+    planted = [replace(intent, examples=("item 19019",))
+               if intent.name == "item" else intent for intent in ctx.ask.INTENTS]
+    if not any("item: bare entity integer" in problem
+               for problem in ctx.ask.example_problems(intents=planted)):
+        _fail("omnibar-examples", "a named refusal of a planted bare integer", "blind")
+    # Synthetic ties need no mutation of the committed read model/counts.
+    import sqlite3
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute("CREATE TABLE r_quests (id INTEGER, name TEXT)")
+    conn.executemany("INSERT INTO r_quests VALUES (?, ?)",
+                     ((1, "Twin Quest"), (2, "Twin Quest"),
+                      (3, "Long Prefix Quest"), (4, "Prefix")))
+    for term, want in (("Twin Quest", None), ("twin", None),
+                       ("Prefix", 4), ("Long Prefix", 3)):
+        result = ctx.ask.parse("turn in " + term, read_conn=conn)
+        got = result.slots.get("ids")
+        if got != (str(want) if want else None):
+            _fail("omnibar", f"{term!r} resolves to {want}", str(result))
+    conn.close()
+    conn = ctx.search.connect(ctx.read_db)
+    try:
+        for line, ident in (("turn in brew", "100"),
+                            ("item blessed", 19019),
+                            ("turn in zzzznotaquest", None)):
+            result = ctx.ask.parse(line, read_conn=conn)
+            if ident is not None and ident not in result.slots.values():
+                _fail("omnibar", f"FTS name ranking for {line}", str(result))
+            if ident is None and result.slots != {"q": "zzzznotaquest"}:
+                _fail("omnibar", "unknown term preserved without shortened lookup", str(result))
+    finally:
+        conn.close()
     server = ctx.server.make_server("127.0.0.1", 0, ctx.read_db, ctx.read_db,
                                     quiet=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -730,6 +766,13 @@ def case_omnibar(ctx):
             ("item 19019", "/item/19019"),
             ("what next at 43", "/plan/leveling?level=43"),
             ("where do i turn in 5538", "/plan/turnins?ids=5538"),
+            ("where do i turn in Thunderbrew", "/plan/turnins?ids=100"),
+            ("where do i turn in zzzznotaquest", "/search?q=zzzznotaquest"),
+            ("item Ardent Custodian", "/item/868"),
+            ("npc Brontus", "/npc/5827"),
+            ("map for Brontus", "/npc/5827/map"),
+            ("spell Fireball", "/spell/133"),
+            ("set The Gladiator", "/set/1"),
             ("zzzz", "/search?q=zzzz"), ("", "/"),
             ("what next", "/ask?q=what+next"),
             ("a" * 241, "/search?q=" + "a" * 240),
@@ -758,6 +801,8 @@ def case_omnibar(ctx):
                 if field not in header:
                     _fail("omnibar", f"shell on {route} carries {field}", header)
             if route == "/":
+                if 'placeholder="Where do I turn in Bitter Rivals?"' not in text:
+                    _fail("omnibar", "a name-shaped example from ask.py", header)
                 # The footer is allowed on purpose: it carries the read-model
                 # line numbers_gate pins to `/`. Chrome is what the lock hides.
                 for forbidden in ('<nav', 'class="notice',
@@ -9868,25 +9913,25 @@ def case_ask_slots(ctx):
 EXPECTED_MENU_ROWS = (
     ("open the conversation", "hold a conversation with history", "/chat"),
     ("search for thunderfury", "search everything the database knows — items, quests, NPCs, spells, sets — and filter by kind", None),
-    ("item 19019",
+    ("item Ardent Custodian",
      "item detail \u2014 stats, drops, vendors, quests, crafted", None),
-    ("tooltip for 19019", "item hover card", None),
-    ("set 1", "an item set \u2014 its pieces and what wearing 2/4/6 unlocks",
+    ("tooltip for Ardent Custodian", "item hover card", None),
+    ("set The Gladiator", "an item set \u2014 its pieces and what wearing 2/4/6 unlocks",
      None),
-    ("spell 1022", "a spell \u2014 what it does, its ranks, what grants it", None),
-    ("repair cost for item 868",
+    ("spell Fireball", "a spell \u2014 what it does, its ranks, what grants it", None),
+    ("repair cost for item Ardent Custodian",
      "repair cost on an item (what a vendor charges to repair it)", None),
-    ("quest 3371", "quest detail \u2014 objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
+    ("quest Thunderbrew", "quest detail \u2014 objectives, rewards, gains (XP and reputation), quest items, description, completion text, sharable and difficulty, chain",
      None),
-    ("npc 14322", "NPC detail \u2014 level, faction, drops, vendor stock, quests",
+    ("npc Brontus", "NPC detail \u2014 level, faction, drops, vendor stock, quests",
      None),
-    ("map for 5827", "where this NPC stands, on the map", None),
-    ("show the model for item 19019",
+    ("map for Brontus", "where this NPC stands, on the map", None),
+    ("show the model for item Ardent Custodian",
      "the item's own client model, drawn on its page", None),
-    ("show the model for npc 6",
+    ("show the model for npc Brontus",
      "the NPC's own client model, drawn on its page", None),
     ("what should i quest next at 43", "leveling chain, \"what next at 43\"", None),
-    ("turn in 3371", "turn-in locations", None),
+    ("Where do I turn in Bitter Rivals", "turn-in locations", None),
     ("open quests at 43 for ada-lovelace", "route and open quests by level", None),
     ("draft my guide for ada-lovelace", "a drafted guide from a character's state",
      None),
@@ -12408,10 +12453,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in Bitter Rivals?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_7b0e1071: permanent promise and example-question omnibar placeholder'),
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder'),
     Golden("search-golden", SEARCH_GOLDEN, _golden_search,
            allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)
            + (
@@ -12420,11 +12466,12 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<input type="search" name="q" value="thunder" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="thunder" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="thunder" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="thunder" placeholder="Where do I turn in Bitter Rivals?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
                re.escape('<p class="notice notice--link"><a href="/ask">Ask a question in plain words — “what next at 43”, “item 19019”, “what should i craft with 500g”</a></p>'),
            ),
-           why='t_7b0e1071: permanent promise and example-question omnibar placeholder'),
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder'),
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    MODEL_ABSENCE_LINE, MODEL_FIGURE_LINE, RECEIPT_MAP_GATE_LINE,
@@ -12438,10 +12485,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in Bitter Rivals?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_7b0e1071: permanent promise and example-question omnibar placeholder; '
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; '
                "the manners layer loads last after tooltip.css; #187 adds the "
                "suggest script to the shell's search form; #191 names the "
                "model render the fixture has no row for; the figure line "
@@ -12465,10 +12513,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in Bitter Rivals?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_7b0e1071: permanent promise and example-question omnibar placeholder; '
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; '
                "#187 adds the suggest script to the shell's search form; "
                "t_131008be names the piece with no recorded name as an "
                "explicit unknown, links bonus spells to their pages (D3/D4) "
@@ -12485,10 +12534,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in Bitter Rivals?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_7b0e1071: permanent promise and example-question omnibar placeholder; '
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; '
                "#187 adds the suggest script to the shell's search form; "
                "t_131008be names a base-points absence instead of a bare 0 "
                "(D4), humanises the effect-type code (D4 upgrade), marks "
@@ -12502,10 +12552,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in Bitter Rivals?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_7b0e1071: permanent promise and example-question omnibar placeholder; '
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; '
                "#187 adds the suggest script to the shell's search form"),
     Golden("leveling-golden", GOLDEN_LEVELING, _golden_leveling,
            allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)
@@ -12515,10 +12566,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in Bitter Rivals?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_7b0e1071: permanent promise and example-question omnibar placeholder'),
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder'),
     Golden("ask-golden", ASK_GOLDEN, _golden_ask,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
@@ -12529,10 +12581,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<input type="search" name="q" value="thunderfury" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="thunderfury" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="thunderfury" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="thunderfury" placeholder="Where do I turn in Bitter Rivals?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_7b0e1071: permanent promise and example-question omnibar placeholder; '
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; '
                "#187 adds the suggest script to the shell's search form; "
                "t_131008be (D8 upgrade) prints Thunderfury's damage line "
                "with its unverified both-values note on the card"),
@@ -12546,10 +12599,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in Bitter Rivals?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_7b0e1071: permanent promise and example-question omnibar placeholder; '
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; '
                "t_612b39d3 renames the addon credit row and its NOTICE path "
                "with the package rename"),
     Golden("timeline-page", TIMELINE_GOLDEN, _golden_timeline,
@@ -12560,10 +12614,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in Bitter Rivals?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
                re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_7b0e1071: permanent promise and example-question omnibar placeholder'),
+           why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder'),
 )}
 
 
@@ -13925,8 +13980,8 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-chatreuse"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "server.py",
-               "    result = ask.resume(_turn_carry(previous), line)",
-               "    result = ask.resume(_turn_carry(previous), line)\n"
+               "    result = _resume_ask(_turn_carry(previous), line, read_db)",
+               "    result = _resume_ask(_turn_carry(previous), line, read_db)\n"
                "    if previous is not None and not result.matched:\n"
                "        result = ask.Result(\"matched\", previous.intent,\n"
                "                            dict(previous.slots), (), line)")

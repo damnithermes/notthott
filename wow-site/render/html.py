@@ -9,6 +9,7 @@ from __future__ import annotations
 from html import escape
 
 import absence
+import ask
 import view
 
 
@@ -1289,7 +1290,7 @@ def render(blocks, fragment=False, announce: bool | dict | None = False):
                    minlength=1 if omnibar.get("hidden") else 0,
                    maxlength=240, label="Search or ask a question",
                    label_class="omnibar-label w-100",
-                   placeholder="Where do I turn in 5538?",
+                   placeholder=ask.BY_NAME["turnins"].examples[0] + "?",
                    submit="Go")
     # The conversation composer is not a second site-search landmark.
     composers = [form for form in forms if form.get("action") == "/chat"]
