@@ -67,6 +67,7 @@ tree that must pass.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import re
@@ -661,6 +662,41 @@ def check_changelog(violations, root):
         violations.append(problem)
 
 
+def check_wrapper_digest(violations, root):
+    """The repin wrapper must expect the gatekeeper this tree actually ships.
+
+    The wrapper refuses to run when the installed gatekeeper's digest is not the
+    literal it carries, and its own header claims a gatekeeper change without a
+    wrapper refresh "fails CI". On 2026-12-11 that claim was false: the wrapper
+    expected a001679a… while both the repo and the installed gatekeeper hashed to
+    6ff4d8d2…, so every agent that trusted the wrapper's verification was
+    trusting a canary that had already failed. This is that check, in a file the
+    pin leaves free to change.
+
+    Absent either file the check stays silent: fixture trees and partial
+    checkouts are not claims about the pair.
+    """
+    wrapper_rel = "testing/notthott-repin.wrapper.sh"
+    gatekeeper_rel = "ops/trustgate/trustgate.py"
+    wrapper = root / wrapper_rel
+    gatekeeper = root / gatekeeper_rel
+    if not (wrapper.is_file() and gatekeeper.is_file()):
+        return
+    declared = ""
+    where = 1
+    for lineno, line in enumerate(wrapper.read_text(encoding="utf-8").splitlines(), 1):
+        if line.startswith("EXPECTED_GATEKEEPER_SHA256="):
+            declared = line.split("=", 1)[1].strip().strip('"')
+            where = lineno
+            break
+    actual = hashlib.sha256(gatekeeper.read_bytes()).hexdigest()
+    if declared != actual:
+        violations.append(
+            f"{wrapper_rel}:{where if declared else 1}: wrapper-digest: expects "
+            f"{declared or 'no digest'}, the gatekeeper here is {actual}; the "
+            f"wrapper and the gatekeeper are installed together or not at all")
+
+
 def run_checks(root):
     violations = []
     texts = check_docs(violations, root)
@@ -669,6 +705,7 @@ def run_checks(root):
     check_attribution(violations, root)
     check_attribution_terms(violations, root)
     check_named_files(violations, root, texts)
+    check_wrapper_digest(violations, root)
     check_changelog(violations, root)
     check_canonical_sentences(violations, root)
     check_zero_byte_databases(violations, root)
@@ -787,6 +824,13 @@ CLEAN = {
     # the self-test has exactly one thing to break.
     "testing/triage.py": "# stand-in for the triage runner\n",
     "testing/fixtures/triage/cases.json": "[]\n",
+    # The repin wrapper guards the gatekeeper's bytes with a literal digest.
+    # `_clean_tree` rewrites the constant from the stand-in gatekeeper so the
+    # clean tree is green by construction and the planted drift has one byte to
+    # break; a stand-in pair written by hand would drift the moment either line
+    # changed.
+    "ops/trustgate/trustgate.py": "# stand-in for the root gatekeeper\n",
+    "testing/notthott-repin.wrapper.sh": 'EXPECTED_GATEKEEPER_SHA256="' + "0" * 64 + '"\n',
     "CHANGELOG.md": (
         "# Changelog\n\n## [Unreleased]\n\n### Added\n\n"
         "- **A fixture entry.** It is here so the section exists.\n"),
@@ -801,6 +845,16 @@ def _clean_tree(base):
         path = base / rel
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
+    # Make the stand-in wrapper agree with the stand-in gatekeeper it ships with.
+    wrapper = base / "testing/notthott-repin.wrapper.sh"
+    gatekeeper = base / "ops/trustgate/trustgate.py"
+    if wrapper.is_file() and gatekeeper.is_file():
+        digest = hashlib.sha256(gatekeeper.read_bytes()).hexdigest()
+        text = wrapper.read_text(encoding="utf-8")
+        wrapper.write_text(
+            re.sub(r"(?m)^EXPECTED_GATEKEEPER_SHA256=.*$",
+                   f'EXPECTED_GATEKEEPER_SHA256="{digest}"', text),
+            encoding="utf-8")
 
 
 def _codes(violations):
@@ -908,6 +962,11 @@ def self_test():
         ("a derived rule file drops its workflow pointer", "CONTRIBUTING.md",
          lambda t: t.replace("(WORKFLOW.md P5)", "(see the contract)"),
          "pointer-missing"),
+        ("the repin wrapper expects a gatekeeper it no longer ships with",
+         "testing/notthott-repin.wrapper.sh",
+         lambda t: t.replace('EXPECTED_GATEKEEPER_SHA256="',
+                             'EXPECTED_GATEKEEPER_SHA256="0'),
+         "wrapper-digest"),
     ]
 
     with tempfile.TemporaryDirectory(prefix="docs-gate-selftest-") as tmp:
