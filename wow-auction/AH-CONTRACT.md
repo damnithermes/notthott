@@ -344,8 +344,10 @@ returns `None` when the depth cannot fill it; `depth_block(offers)` returns the
 block above. Those two helpers plus `Snapshot.offers` are the planner's inputs.
 
 The bound is a parameter: `--max-age-minutes`, or `$WOW_AUCTION_MAX_AGE_MIN`,
-default 180. `wow_vendor_watch.py` deliberately passes 25. `--now` exists for
-replay and tests, not for pretending a cache is fresh.
+default 180. `wow_vendor_watch.py` deliberately passes 70: the snapshot sync
+is hourly, so a bound shorter than one cycle refuses for part of every hour,
+and 70 is one cycle plus slack. `--now` exists for replay and tests, not for
+pretending a cache is fresh.
 
 The canary is `testing/fixtures/ah-contract/snapshot-canary.json` — Horde, house
 113, `canary-player`, a fixed stamp. `--fixture-db PATH` materialises it as a

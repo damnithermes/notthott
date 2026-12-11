@@ -97,12 +97,12 @@ STAMP = "%Y%m%dT%H%M%SZ"
 DEFAULT_URL = "http://127.0.0.1:8080"
 DEFAULT_THRESHOLD_HOURS = 6.0
 # The documented freshness bounds. `wow-auction/AH-CONTRACT.md` is the authority:
-# "default 180", and "`wow_vendor_watch.py` deliberately passes 25". They are
+# "default 180", and "`wow_vendor_watch.py` deliberately passes 70". They are
 # pinned here rather than imported so a change to the engine's default is a
 # deliberate change to this gate too — a contract the site is judged against
 # should not move when a function's default does.
 DEFAULT_BOUND_MIN = 180
-VENDOR_BOUND_MIN = 25
+VENDOR_BOUND_MIN = 70
 REFRESH_COMMAND = "wow_ah_sync.py"
 
 
@@ -127,7 +127,7 @@ CENSUS = (
     Route("/flip-scan", "answer-or-operational", DEFAULT_BOUND_MIN,
           "one house's book, screened"),
     Route("/vendor-watch", "answer-or-operational", VENDOR_BOUND_MIN,
-          "the vendor watch deliberately prices a 25 min file, not the 180 min book"),
+          "the vendor watch deliberately prices a 70 min file, not the 180 min book"),
 )
 ROUTE_BY_PATH = {route.path: route for route in CENSUS}
 
@@ -432,7 +432,7 @@ def check_documented_bounds():
     """The pinned bounds are the ones `wow-auction/AH-CONTRACT.md` states.
 
     The page is judged against the document, not against a memory: `default
-    180` and `deliberately passes 25` are the two sentences this repo's contract
+    180` and `deliberately passes 70` are the two sentences this repo's contract
     makes, and a change to either is a deliberate change to this gate too.
     """
     if not DOC.is_file():
@@ -898,7 +898,7 @@ def self_test():
     with tempfile.TemporaryDirectory(prefix="refusal-census-doc-") as tmpdir:
         doc = Path(tmpdir) / "AH-CONTRACT.md"
         doc.write_text("The bound is a parameter, default 240. "
-                       "`wow_vendor_watch.py` deliberately passes 25.\n",
+                       "`wow_vendor_watch.py` deliberately passes 70.\n",
                        encoding="utf-8", newline="")
         saved_doc = globals()["DOC"]
         try:

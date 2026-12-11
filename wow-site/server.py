@@ -109,10 +109,10 @@ BUDGET = re.compile(r"^[0-9]+(\.[0-9]+)?$")
 # inside its bound answers, and a stale one refuses `stale_snapshot` with the
 # source, snapshot id, age and bound in its detail. `/gaps` asks at both bounds
 # this site is held to — `wow-auction/AH-CONTRACT.md` states "default 180", and
-# `wow_vendor_watch.py` "deliberately passes 25" — so a book that is stale for
+# `wow_vendor_watch.py` "deliberately passes 70" — so a book that is stale for
 # one screen is named even while another screen still answers. `None` means the
 # engine's documented default, not a bound this file chose.
-FRESHNESS_BOUNDS = (None, 25)
+FRESHNESS_BOUNDS = (None, 70)
 # The engine's sentence, matched field by field rather than quoted as a whole:
 # `AH-CONTRACT.md` documents each part, and the page rebuilds the line so the
 # reader gets a sentence about the site instead of the CLI's aside.
