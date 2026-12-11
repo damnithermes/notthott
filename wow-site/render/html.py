@@ -131,7 +131,7 @@ def _page(block, out):
 
 
 def _field_id(block):
-    """A form-stable id from the route, so one page can hold two boxes.
+    """A form-stable id from the route, including the conversation composer.
 
     No counter and no random suffix: `/ask` is `ask-q` on every render, which
     is what makes a `<label for>` deterministic and the page byte-comparable.
@@ -142,16 +142,11 @@ def _field_id(block):
 
 
 def _search(block, out):
-    """One box. `label` is optional, and its absence keeps the old bytes.
-
-    A visible label is the accessible name: where the block carries one the
-    input names itself through `<label for>`, and the duplicate aria-label is
-    dropped rather than left to override it. The pages that shipped without a
-    label (the item page is a golden) render exactly as they did.
-    """
+    """One labelled form, drawn in the shell or as a conversation composer."""
     label = block.get("label")
     field_id = block.get("id") or _field_id(block)
-    out.append('<form class="search" action="' + _esc(block["action"]) + '" method="get" role="search">')
+    role = ' role="search"' if block.get("landmark", True) else ""
+    out.append('<form class="search" action="' + _esc(block["action"]) + '" method="get"' + role + '>')
     # A carried turn: the reply page hands the intent it asked about forward as
     # a hidden field, so the next line completes it instead of starting over.
     for field in block.get("hidden") or []:
@@ -170,6 +165,8 @@ def _search(block, out):
     else:
         parts.append(f'aria-label="{_esc(block.get("placeholder"))}"')
     parts.append(f'minlength="{int(block.get("minlength", 3))}"')
+    if block.get("maxlength"):
+        parts.append(f'maxlength="{int(block["maxlength"])}"')
     parts.append('autocomplete="off"')
     out.append("<input " + " ".join(parts) + ">")
     out.append(f'<button type="submit">{_esc(block.get("submit") or "Search")}</button>')
@@ -1280,6 +1277,22 @@ def render(blocks, fragment=False, announce: bool | dict | None = False):
         raise ValueError("a full page starts with a page block")
     page = blocks[0]
     rest = blocks[1:]
+    forms = [block for block in rest if block.get("kind") == "search"]
+    rest = [dict(block, landmark=False) if block.get("action") == "/chat" else block
+            for block in rest if block.get("kind") != "search"
+            or block.get("action") == "/chat"]
+    omnibar = dict(forms[0]) if forms else {}
+    omnibar.update(kind="search", action="/go", name="q",
+                   minlength=1 if omnibar.get("hidden") else 0,
+                   maxlength=240, label="Search or ask a question",
+                   placeholder="A term runs a search, a question runs /ask",
+                   submit="Go")
+    # The conversation composer is not a second site-search landmark.
+    composers = [form for form in forms if form.get("action") == "/chat"]
+    if composers:
+        omnibar["value"] = ""
+        omnibar.pop("hidden", None)
+    shell_form = '<div class="container">\n' + _render_block(omnibar) + "\n</div>"
     footer = ""
     if rest and rest[-1].get("kind") == "footer":
         footer = _render_block(rest[-1])
@@ -1304,11 +1317,9 @@ def render(blocks, fragment=False, announce: bool | dict | None = False):
     # /item, /quest and /npc did: the script was attached to the search page's
     # own block and to no other, so the dropdown worked on `/` and was dead
     # everywhere a visitor actually landed from a search result.
-    wanted = list(page.get("scripts") or ())
-    if any(isinstance(block, dict) and block.get("kind") == "search"
-           for block in rest):
-        if "/static/suggest.js" not in wanted:
-            wanted.append("/static/suggest.js")
+    wanted: list[str] = list(page.get("scripts") or ())
+    if "/static/suggest.js" not in wanted:
+        wanted.append("/static/suggest.js")
     scripts = "".join(f'<script src="{_esc(src)}" defer></script>\n'
                       for src in wanted)
 
@@ -1345,7 +1356,9 @@ def render(blocks, fragment=False, announce: bool | dict | None = False):
         '<a class="nav-link" href="/search">Search</a>\n'
         '<a class="nav-link" href="/roadmap">Roadmap</a>\n'
         '<a class="nav-link" data-prove-link href="/prove?page=&amp;claim=how-made">Prove It</a>\n'
-        "</nav>\n</header>\n",
+        "</nav>\n",
+        shell_form,
+        "\n</header>\n",
         '<main class="page" id="main" tabindex="-1">\n',
         _render_block(page) + "\n" if page.get("heading") else "",
         body,

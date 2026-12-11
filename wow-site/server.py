@@ -715,6 +715,14 @@ def _render_page(schema_id, document, comment_block=None, fragment=False):
         if tail is not None:
             blocks.append(tail)
     announcing = _ANNOUNCING.get()
+    question = _QUESTION.get()
+    if question is not None:
+        blocks = list(blocks)
+        forms = [block for block in blocks if block.get("kind") == "search"]
+        if not forms:
+            blocks.insert(1, view._search_block(question))
+        elif not forms[0].get("hidden"):
+            blocks[blocks.index(forms[0])] = dict(forms[0], value=question)
     return html_render.render(blocks, fragment=fragment,
                               announce=announcing if not fragment else None)
 
@@ -1991,7 +1999,18 @@ def _carried_turn(query):
     return {"status": "matched", "intent": {"name": name}, "slots": slots}
 
 
+_QUESTION: contextvars.ContextVar = contextvars.ContextVar("omnibar_question", default=None)
+
+
 def ask_response(query, read_db, kb_db, character_dir=None, auction=None):
+    token = _QUESTION.set(_first(query, "q")[:240])
+    try:
+        return _ask_response(query, read_db, kb_db, character_dir, auction)
+    finally:
+        _QUESTION.reset(token)
+
+
+def _ask_response(query, read_db, kb_db, character_dir=None, auction=None):
     """`/ask`: a line of text, answered by the route that already answers it.
 
     The dispatch is the answer. A matched line whose slots are all present is
@@ -2192,6 +2211,19 @@ def _route(path, query, read_db, kb_db, character_dir=None, method="GET",
            body=b"", content_type="", auction=None, claim=None):
     if path in ("", "/"):
         return search_response("", read_db, kb_db)
+    if path == "/go":
+        line = _first(query, "q")[:240].strip()
+        if not line:
+            return _redirect("/")
+        result = ask.resume(_carried_turn(query), line)
+        target = ask_target(result) if result.matched else None
+        if target is not None:
+            dest, pairs = target
+            return _redirect(dest + ("?" + urlencode(pairs) if pairs else ""))
+        if result.matched and result.intent != ask.MENU:
+            # Keep the existing missing-slot clarification, never guess a slot.
+            return _redirect("/ask?" + urlencode({"q": line}))
+        return _redirect("/search?" + urlencode({"q": line}))
     if path == "/search":
         terms = query.get("q") or [""]
         kinds = query.get("kind") or [None]

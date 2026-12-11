@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/static/tooltip.css">
 <link rel="stylesheet" href="/static/tokens-modern.css">
 <script src="/static/tooltip.js" defer></script>
+<script src="/static/suggest.js" defer></script>
 </head>
 <body>
 <header class="site">
@@ -22,6 +23,13 @@
 <a class="nav-link" href="/roadmap">Roadmap</a>
 <a class="nav-link" data-prove-link href="/prove?page=%2Fprove%3Fpage%3D%252Fitem%252F19019&amp;claim=how-made">Prove It</a>
 </nav>
+<div class="container">
+<form class="search" action="/go" method="get" role="search">
+<label class="field-label" for="go-q">Search or ask a question</label>
+<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">
+<button type="submit">Go</button>
+</form>
+</div>
 </header>
 <main class="page" id="main" tabindex="-1">
 <h1 class="page-title">Prove It</h1>
