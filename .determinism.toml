@@ -510,6 +510,6 @@ reason = "frozen on arrival 2026-12-11 (t_e6005470): the addon capture lane ship
 
 [[file]]
 path = "build_observed_xp.py"
-missing = ["selftest", "replay", "bindings", "header"]
+missing = []
 kind = "true-capability"
-reason = "frozen on arrival 2026-12-11 (t_e6005470): a builder that runs once against a dump; no --self-test, --replay, BINDINGS or header yet, and the card adds all four"
+reason = "complete (t_e6005470, paid down by t_b0ae54b2): --self-test plants both rules (zero level, zero xp, a numeric string, an absent row) in 11 checks, --replay over the hand-authored table in testing/fixtures/observed-xp/expected.json including the sha256 of its own input bytes, --check-bindings flips the source values, bytes and row set and requires each to move the Lua body, --header names the quest.jsonl provenance and the check date"

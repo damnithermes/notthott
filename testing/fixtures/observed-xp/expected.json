@@ -1,0 +1,22 @@
+{
+  "source": "hand-authored case table for testing/build_observed_xp.py --replay: the six input rows below were written by hand, the two ids that survive follow the builder's two rules (level > 0 and xp > 0, both real numbers), and expected_digest is the sha256 of input_text computed with sha256sum, not copied from the builder's output",
+  "input_text": "{\"id\": 111, \"level\": 5, \"xp\": 250}\n{\"id\": 222, \"level\": 0, \"xp\": 900}\n{\"id\": 333, \"level\": 7, \"xp\": 0}\n{\"id\": 444, \"level\": \"8\", \"xp\": 1}\n{\"id\": 555, \"level\": 9, \"xp\": 1234}\n{\"id\": 666}\n",
+  "expected_digest": "93e48c0491e848d51401a2a6b992de09069dc3060efa58872b05f375bf45c06b",
+  "expected_rows": 6,
+  "expected_values": {
+    "111": [
+      5,
+      250
+    ],
+    "555": [
+      9,
+      1234
+    ]
+  },
+  "rejected": {
+    "222": "level 0 is not a positive level",
+    "333": "xp 0 is not a positive xp",
+    "444": "level \"8\" is a string, not a number",
+    "666": "no level and no xp fields at all"
+  }
+}

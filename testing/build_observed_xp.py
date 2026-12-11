@@ -3,29 +3,54 @@
 
 Usage: python3 testing/build_observed_xp.py --source <quest.jsonl>
 No network calls. Rows lacking positive XP/level stay absent, never estimated.
+
+    python3 testing/build_observed_xp.py --source <quest.jsonl> [--out <lua>]
+    python3 testing/build_observed_xp.py --self-test
+    python3 testing/build_observed_xp.py --replay testing/fixtures/observed-xp/expected.json
+    python3 testing/build_observed_xp.py --check-bindings
+    python3 testing/build_observed_xp.py --header
 """
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "wow-character/router/notthott/Notthott/ObservedQuestXp.lua"
+FIXTURE = ROOT / "testing/fixtures/observed-xp/expected.json"
+CONTENT_CHECKED = "2026-12-11"
+BUILD = "observed-xp/1"
+
+BINDINGS = {
+    "reads": {
+        "source": ("the pinned quest.jsonl passed to --source — varies with the "
+                   "file: every row and the digest of its exact bytes are the "
+                   "baseline's only material"),
+    },
+    "writes": ["id", "level", "xp", "source_sha256", "lua_body"],
+}
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, required=True)
-    parser.add_argument("--out", type=Path, default=OUT)
-    args = parser.parse_args()
-    raw = args.source.read_bytes()
+def values_from(raw: bytes) -> dict[int, tuple[int, int]]:
+    """The ids the baseline keeps: a positive numeric level and a positive xp.
+
+    A row that names neither stays absent. Estimating it would turn a missing
+    fact into a plausible number in a diagnostic table, which is the one thing
+    this builder exists not to do.
+    """
     rows = [json.loads(line) for line in raw.splitlines() if line.strip()]
-    values = {}
+    values: dict[int, tuple[int, int]] = {}
     for row in rows:
         level, xp = row.get("level"), row.get("xp")
         if (type(level) in (int, float) and level > 0
                 and type(xp) in (int, float) and xp > 0):
             values[int(row["id"])] = (level, xp)
+    return values
+
+
+def render(raw: bytes, values: dict[int, tuple[int, int]]) -> list[str]:
+    """The Lua module body, exactly as it lands in the addon."""
     digest = hashlib.sha256(raw).hexdigest()
     lines = ["-- SPDX-License-Identifier: GPL-3.0-or-later",
              "-- Copyright (C) 2026 Piekasz (GitHub: Piekario). Author attribution must be kept: see NOTICE.",
@@ -39,9 +64,172 @@ def main():
     lines += ["    [%d] = {%s, %s}," % (qid, level, xp)
               for qid, (level, xp) in sorted(values.items())]
     lines.append("}\n")
-    args.out.write_text("\n".join(lines), encoding="utf-8")
-    print("quest XP baseline: %d rows; sha256=%s" % (len(values), digest))
+    return lines
+
+
+def build(source: Path, out: Path) -> tuple[int, str]:
+    raw = source.read_bytes()
+    values = values_from(raw)
+    out.write_text("\n".join(render(raw, values)), encoding="utf-8")
+    return len(values), hashlib.sha256(raw).hexdigest()
+
+
+def replay(fixture: Path | None = None) -> int:
+    """The builder against a hand-written table of rows and expected values.
+
+    The input rows, the ids that must survive and the expected digest are
+    authored in the fixture and its `source` line says so; the digest is the
+    sha256 of the fixture's own `input_text`, computed with sha256sum rather
+    than read back out of this builder's output.
+    """
+    path = Path(fixture or FIXTURE)
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        print(f"FAIL replay: {path}: {error}")
+        return 1
+    raw = str(document.get("input_text") or "").encode("utf-8")
+    want = {int(k): tuple(v) for k, v in (document.get("expected_values") or {}).items()}
+    got = values_from(raw)
+    digest = hashlib.sha256(raw).hexdigest()
+    problems = []
+    if got != want:
+        problems.append(f"values expected {want}, got {got}")
+    if digest != document.get("expected_digest"):
+        problems.append(f"input digest expected {document.get('expected_digest')}, got {digest}")
+    rows = len([line for line in raw.splitlines() if line.strip()])
+    if "expected_rows" in document and rows != int(document["expected_rows"]):
+        problems.append(f"input rows expected {document['expected_rows']}, got {rows}")
+    if problems:
+        for line in problems:
+            print(f"FAIL replay: {line}")
+        return 1
+    print(f"PASS replay: {rows} authored input rows -> {len(got)} kept ids and a "
+          f"digest, matching {document.get('source', path)}")
+    return 0
+
+
+def check_bindings() -> int:
+    """The source read must reach both outputs: the kept ids and the digest.
+
+    Three flips on one authored two-row input: a row whose xp is dropped to
+    zero must leave the table, a byte change must move the digest and therefore
+    the emitted identity line, and a row added with a positive pair must appear
+    in id order. A read whose movement changes neither output is decorative.
+    """
+    base = b'{"id": 1, "level": 5, "xp": 250}\n{"id": 2, "level": 0, "xp": 900}\n'
+    flips = {}
+
+    # 1. xp drops to zero: the id leaves the table and the body changes.
+    zeroed = b'{"id": 1, "level": 5, "xp": 0}\n{"id": 2, "level": 0, "xp": 900}\n'
+    flips["source values"] = (render(base, values_from(base)),
+                              render(zeroed, values_from(zeroed)))
+
+    # 2. one byte moves: the digest and the identity line move with it.
+    moved = base.replace(b'"level": 5', b'"level": 6')
+    flips["source bytes"] = (render(base, values_from(base)),
+                             render(moved, values_from(moved)))
+
+    # 3. a positive row is added: it appears in the table in id order.
+    added = base + b'{"id": 3, "level": 9, "xp": 1234}\n'
+    flips["source rows"] = (render(base, values_from(base)),
+                            render(added, values_from(added)))
+
+    stuck = [name for name, (before, after) in flips.items() if before == after]
+    if stuck:
+        print(f"FAIL check-bindings: these reads changed nothing: {', '.join(stuck)}")
+        return 1
+    print(f"PASS check-bindings: {len(flips)} varying reads each moved the body "
+          f"({', '.join(sorted(flips))}); {len(BINDINGS['writes'])} declared output fields")
+    return 0
+
+
+def header() -> int:
+    """The provenance of this builder's answer, as a JSON document."""
+    document = {
+        "header": {
+            "source": ["polestar forever-db/data/quest.jsonl (Forever quest baseline)",
+                       "the file named by --source; its sha256 is printed in the output"],
+            "build": BUILD,
+            "generated_at": "input-derived; no clock read",
+            "content_checked_at": CONTENT_CHECKED,
+            "bindings": BINDINGS,
+        }
+    }
+    print(json.dumps(document, sort_keys=True, indent=2))
+    return 0
+
+
+def self_test() -> int:
+    """The two rules, planted defects and all."""
+    failures = 0
+    checks = 0
+
+    def check(name: str, ok: bool, detail: str = "") -> None:
+        nonlocal failures, checks
+        checks += 1
+        if not ok:
+            failures += 1
+            print(f"SELFTEST FAIL - {name}" + (f": {detail}" if detail else ""))
+
+    raw = (b'{"id": 10, "level": 5, "xp": 250}\n'
+           b'{"id": 11, "level": 0, "xp": 900}\n'
+           b'{"id": 12, "level": 7, "xp": 0}\n'
+           b'{"id": 13, "level": "8", "xp": 1}\n'
+           b'{"id": 14, "level": 9, "xp": 1234}\n'
+           b'{"id": 15}\n')
+    values = values_from(raw)
+    body = "\n".join(render(raw, values))
+    digest = hashlib.sha256(raw).hexdigest()
+
+    check("a positive level and xp are kept", values.get(10) == (5, 250), str(values.get(10)))
+    check("a zero level is dropped, never estimated", 11 not in values)
+    check("a zero xp is dropped, never estimated", 12 not in values)
+    check("a numeric string is not a number", 13 not in values)
+    check("a second positive row is kept", values.get(14) == (9, 1234))
+    check("a row with neither field is dropped", 15 not in values)
+    check("only the two kept ids survive", sorted(values) == [10, 14], str(sorted(values)))
+    check("a zero xp is not rendered as a row", "[12]" not in body)
+    check("the identity line names the source digest",
+          'ns.ObservedQuestXpSource = "forever-db quest.jsonl sha256:' + digest + '"' in body)
+    check("the table sorts by id", body.index("[10]") < body.index("[14]"))
+    check("one byte change moves the identity line",
+          'sha256:' + digest in body
+          and 'sha256:' + hashlib.sha256(raw + b" ").hexdigest() not in body)
+
+    if failures:
+        print(f"FAIL - {failures} of {checks} self-test checks failed")
+        return 1
+    print(f"PASS - {checks}/{checks} checks: both rules planted and caught, the "
+          f"absent rows stay absent, and the identity line tracks the source bytes")
+    return 0
+
+
+def main(argv: list[str] | None = None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source", type=Path)
+    parser.add_argument("--out", type=Path, default=OUT)
+    parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--replay", nargs="?", metavar="EXPECTED",
+                        const=str(FIXTURE), default=None)
+    parser.add_argument("--check-bindings", action="store_true")
+    parser.add_argument("--header", action="store_true")
+    args = parser.parse_args(argv)
+    if args.self_test:
+        return self_test()
+    if args.replay:
+        return replay(Path(args.replay))
+    if args.check_bindings:
+        return check_bindings()
+    if args.header:
+        return header()
+    if not args.source:
+        parser.error("--source is required unless --self-test, --replay, "
+                     "--check-bindings or --header is passed")
+    count, digest = build(args.source, args.out)
+    print("quest XP baseline: %d rows; sha256=%s" % (count, digest))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
