@@ -329,6 +329,7 @@ function Export.fromSnapshot(snapshot)
         friends = friends(snapshot),
         loot = loot(snapshot),
         xpGains = snapshot.xpGains,
+        observed = snapshot.observed,
         pet = snapshot.pet,
         equipmentSets = snapshot.equipmentSets,
         -- auctions is deliberately absent: auction-house captures belong to the

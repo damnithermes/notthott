@@ -1,7 +1,7 @@
 {
   "schema": "notthott-credits/1",
   "source": "ATTRIBUTION.md",
-  "source_sha256": "a2a6b457febaff7c6d90bb37cbcfe4ddf78108bbd435051f496d309698459612",
+  "source_sha256": "cb8553e57f7efa516ed42f045d0b5a8cc4af90b777a593ea347e74dc9ef12401",
   "sections": {
     "data": [
       {
@@ -100,6 +100,15 @@
         "link_text": "",
         "note": "No licence published upstream; reduced to the 98 fileDataIDs the committed allowlist names, paths only, nothing downloaded — wow-leveling/terms/listfile/NOTICE.md",
         "where": "data/road-texture-paths.csv",
+        "list": "uses",
+        "section": "data"
+      },
+      {
+        "name": "Polestar Forever quest-XP baseline",
+        "href": "https://github.com/fitzforge/polestar/tree/3862c3dd7b5ecc7770c98711499321f2a0b770db/forever-db",
+        "link_text": "",
+        "note": "Reduced numeric facts from dataset 2026.11.2; source credits retained in the shipped wow-character/router/notthott/NOTICE",
+        "where": "ObservedQuestXp.lua source SHA256 and the addon NOTICE",
         "list": "uses",
         "section": "data"
       },
