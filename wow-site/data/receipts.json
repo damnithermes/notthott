@@ -1,8 +1,8 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "849c433aed342a52a9b08febe67904d96f02e53f5a02eb7e8a5fffbe2171aa26",
-    "docs/design-system.md": "cdfa4556676d1bd36831c75f7b85ef684c67dea7a72d4d0fbd5f2094bae83de4"
+    "wow-site/CAPABILITIES.md": "9d175e9b9f6f1ad091b9362782d1c1b80e23cd741455a2033f124a9801f4c111",
+    "docs/design-system.md": "5909491509fb033384142a8952e94ea30eb354d38116ed673cf7a190c89f035b"
   },
   "pages": {
     "about-page": {
@@ -293,6 +293,27 @@
         "wow-site/search.py",
         "wow-site/model_renders.py",
         "wow-site/server.py"
+      ],
+      "module": "wow-site",
+      "gates": [
+        "testing/capability_gate.py",
+        "testing/site_gates.py",
+        "testing/map_gate.py",
+        "testing/no_model_gate.py"
+      ],
+      "entry_points_truncated": 0
+    },
+    "prove-page": {
+      "schema": "prove-page",
+      "capabilities": [
+        "how this page is made — its construction receipt"
+      ],
+      "routes": [
+        "/prove"
+      ],
+      "entry_points": [
+        "wow-site/receipts.py",
+        "wow-site/view.py"
       ],
       "module": "wow-site",
       "gates": [

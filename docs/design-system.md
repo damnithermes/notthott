@@ -70,6 +70,7 @@ by name and card in `wow-site/data/receipts.json`'s `pending` block instead.
 | about | `/about` | `about-page` | `wow-site` | — |
 | credits | `/thanks` | `thanks-page` | `wow-site` | `thanks.html` |
 | how an answer is made | `/how` | `how-page` | `wow-site` | — |
+| page construction proof | `/prove` | `prove-page` | `wow-site` | `prove-item.html` |
 | known gaps | `/gaps` | `gaps-page` | `wow-site` | — |
 | roadmap | `/roadmap` | `roadmap-page` | `wow-site` | — |
 | stats dashboard | `/stats` | `stats-dashboard/1` | `wow-site` | — |

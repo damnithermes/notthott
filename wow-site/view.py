@@ -4319,6 +4319,65 @@ def _prose_blocks(title, paragraphs):
              "text": text} for index, text in enumerate(texts)]
 
 
+def prove_page(document):
+    """The construction receipt, never a per-claim computation ledger."""
+    page = document["page"]
+    claim = document["claim"]
+    receipt = document.get("receipt")
+    reason = document.get("reason")
+    blocks: list[dict] = [{"kind": "page", "title": "Prove It — Notthott", "heading": "Prove It"}]
+    if reason:
+        subject = page or "this request"
+        blocks.append({"kind": "prose", "text": f"Cannot prove {subject}: "
+                       + document["detail"]})
+        blocks.append({"kind": "refusal", "code": reason,
+                       "text": "No proof is claimed.", "detail": f"Claim: {claim}"})
+    else:
+        blocks.append({"kind": "prose", "text":
+                       f"The page for {page} is assembled by {receipt['module']} "
+                       "from the committed capability receipt. This proves how "
+                       "the page is made, not an individual game value."})
+        blocks.append({"kind": "prose", "title": "How it is made", "text":
+                       f"Claim: {claim}. Module: {receipt['module']}. Capability: "
+                       + "; ".join(receipt["capabilities"]) + "."})
+        for title, key in (("Entry points", "entry_points"), ("Gates", "gates")):
+            blocks.append({"kind": "kinds", "label": title,
+                           "links": [{"text": path, "href": _github(path)}
+                                     for path in receipt[key]]})
+        if receipt.get("entry_points_truncated"):
+            blocks.append({"kind": "notice", "text":
+                           f"The compact receipt omits {receipt['entry_points_truncated']} "
+                           "additional entry points; the capability matrix names them all.",
+                           "href": _github("wow-site/CAPABILITIES.md")})
+        blocks.append({"kind": "prose", "title": "Sources and trust", "text":
+                       "These are the page family's declared sources, not a finding "
+                       "that each source holds this entity. Field ownership follows "
+                       "the data-precedence ladder; a trust tier does not override it."})
+        blocks.append({"kind": "prose", "text":
+                       "The trust chain runs from first-party to first-party-derived, "
+                       "then secondary, community and estimate. A source inherits "
+                       "the strongest evidenced tier in its chain, not a tier "
+                       "inferred from its file name."})
+        for sentence in document["sources"]:
+            blocks.append({"kind": "prose", "text": sentence})
+        blocks.append({"kind": "kinds", "label": "Construction sources",
+                       "links": [{"text": path, "href": _github(path)}
+                                 for path in [*document["construction_sources"],
+                                              "wow-site/data/receipts.json",
+                                              "docs/data-precedence.md"]]})
+        blocks.append({"kind": "prose", "text":
+                       "As-of: no time stamp is recorded in this receipt. The committed "
+                       "source digests identify its inputs; no request-time clock is used. "
+                       "Per-claim values, source comparisons and computations are not "
+                       "provided by this construction receipt."})
+    if reason:
+        blocks.append({"kind": "kinds", "label": "Pages with construction receipts",
+                       "links": [{"text": route, "href": receipts.prove_url(route)}
+                                 for route in document["index"]]})
+    blocks.append(_footer_block(()))
+    return blocks
+
+
 def how_page(document):
     """`/how`: how an answer is made, and what runs to make it.
 
@@ -7211,6 +7270,7 @@ SCHEMAS = {
     "chat-page": chat_page,
     "addon-install": addon_install,
     "how-page": how_page,
+    "prove-page": prove_page,
     "gaps-page": gaps_page,
     "thanks-page": thanks_page,
     "about-page": about_page,
