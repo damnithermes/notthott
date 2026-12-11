@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""process_watchdog.py — did the skill get used, or only loaded?
+"""process_watchdog.py — did a capability script carry its proof?
 
-A session can load `deterministic-answers` and `adversarial-skill-validation`,
-quote both in its plan, and never apply either. Nothing in the repository could
-tell that apart from a session that did the work, because "the skill is in
-context" and "the skill changed the artifact" produce the same prose.
+A capability script can be written, cited in a plan, and never exercised: no
+self-test run, no replay against a fixture with a stated source, no declared
+BINDINGS. Nothing in the repository could tell that apart from work that was
+actually proven, because "it was tested" and "here is the run" produce the same
+prose.
+
+The gate checks the proof, not the prose. It requires no skill to be loaded or
+named: the skill-use contract was retired on 2026-12-11.
 
 This gate reads the artifact and asks for the proof. It has three scopes, and
 each one is responsible for a different question — none is a second copy of
@@ -17,14 +21,12 @@ another:
     pr       CI. The pull request body only (comments are not the reviewed
              bytes), the diff from the event's base to its head, HEAD equal to
              the head sha, and a clean tree. A PR is bytes, not a workspace.
-    session  the compaction window. A read-only sweep of one session transcript:
-             a skill in context (`skills.auto_load` plus any `skill_view`) with
-             no application signal is a finding unless the session changed no
-             capability script, which is recorded as not-applicable.
+    session  the compaction window. Read-only, and now inert: with no skill
+             contract a transcript proves nothing this gate can check, so the
+             scope records not-applicable instead of a finding.
 
 What the proof has to contain is fixed, not interpreted:
 
-    Skill-use: deterministic-answers
     Script: testing/foo.py
     Self-test: python3 testing/foo.py --self-test
     Replay: python3 testing/foo.py --replay testing/fixtures/foo.json
@@ -32,13 +34,12 @@ What the proof has to contain is fixed, not interpreted:
     Bindings: python3 testing/foo.py --check-bindings
     Header: python3 testing/foo.py --header
 
-    Skill-use: adversarial
     Attack: replay a verdict under a second item id
     Attack command: python3 testing/foo.py --attack replay-second-id
     Attack output: exit 1, "self-test: 7/8 checks passed" (the seventh is the id)
     Forced change: the cache key now hashes the item id, so a replayed id misses
 
-    Skill-use: not-applicable — docs-only: two paragraphs in docs/qa, no script
+    Not-applicable: docs-only: two paragraphs in docs/qa, no script
 
 A field's value is its line and any continuation lines directly after it
 (indented text or a fenced block), so an attack's observed output can be
@@ -63,7 +64,7 @@ ambiguous item on the same card into **one** content-addressed call.
 Fail closed. An unreachable, throttled or slow adjudicator is
 `adjudicator-unavailable` and never a pass. That makes `agy` a named single point
 of failure for promotion: a stopped board is honest, a green board that skipped
-its checks is not. The consequence is documented in `docs/qa/process/SKILL-USE.md`.
+its checks is not. `docs/qa/PREFLIGHT.md` shows the block shapes and the codes.
 
     python3 testing/process_watchdog.py --scope card --card t_787d422d
     python3 testing/process_watchdog.py --scope pr --event "$GITHUB_EVENT_PATH"
@@ -106,7 +107,7 @@ if str(HERE) not in sys.path:
 import agy_verdict  # noqa: E402  (sibling module)
 
 SCHEMA = "process-watchdog/1"
-SKILLS = ("deterministic-answers", "adversarial-skill-validation")
+# No skill names: the skill-use contract was retired on 2026-12-11.
 DEFAULT_TIMEOUT = 120                 # one proof command
 ADJUDICATION_TIMEOUT = 300            # the decision record's call shape
 DEFAULT_CONFIG = Path.home() / ".hermes" / "config.yaml"
@@ -158,9 +159,14 @@ CAPABILITY_DEFINITION = (
     f"{CAPABILITY_PATH.pattern} or a path in WOW_SITE_CAPABILITIES "
     f"{sorted(WOW_SITE_CAPABILITIES)}, always minus CAPABILITY_EXCLUDE")
 
-SKILL_DET = re.compile(r"^\s*skill-use:\s*deterministic-answers\s*$", re.I)
-SKILL_ADV = re.compile(r"^\s*skill-use:\s*adversarial(?:-skill-validation)?\s*$", re.I)
-SKILL_NA = re.compile(r"^\s*skill-use:\s*not-applicable\s*[—:-]+\s*(.+?)\s*$", re.I)
+# A proof block opens on the field that names its subject — `Script:`, or
+# `Capability:` so the wrong-field fault is still named as such — and an attack
+# record opens on `Attack:`. The `Skill-use:` header lines this gate used to
+# require were retired with the skills on 2026-12-11.
+BLOCK_DET = re.compile(r"^\s*(?:script|capability)\s*:\s*\S", re.I)
+BLOCK_ADV = re.compile(r"^\s*attack\s*:\s*\S", re.I)
+NA_LINE = re.compile(r"^\s*(?:skill-use:\s*)?(?:\*\*)?not-applicable(?:\*\*)?"
+                     r"\s*[—:-]+\s*(.+?)\s*$", re.I)
 PLAN_LINE = re.compile(r"^\s*(?:\*\*)?plan(?:\*\*)?\s*:\s*(\S.*)$", re.I)
 FIELD = re.compile(r"^\s*([A-Za-z][A-Za-z -]{1,30}):\s*(.*)$")
 HEADING = re.compile(r"^\s*#{1,6}\s")
@@ -176,30 +182,19 @@ ASSERTION = re.compile(
     r"|assertions?|cases?)\b|"
     r"\b(?:planted|checks?|assertions?|defects?)\D{0,12}[1-9]\d*\b")
 PLACEHOLDER = re.compile(r"(?i)^(?:n/?a|none|tbd|todo|\.\.\.|<[^>]*>)$")
-DET_APPLY = re.compile(r"--(?:self-test|replay|check-bindings)\b")
-# Session capture only: a wow-site/*.py path in a transcript is *seen* here so
-# a session that changed the registered script can be judged, but
-# `capability_paths()` stays registry-gated — seeing `wow-site/view.py` in a
-# transcript does not make it a capability. The branch excludes whitespace
-# (the `[^/]` in the verdict, narrowed) so a match cannot swallow the rest of
-# a transcript line.
-SCRIPT_PATH = re.compile(
-    r"(?i)(?:(?:testing|wow-[a-z]+/router/scripts)/[A-Za-z0-9_./-]+\.py"
-    r"|wow-site/[^/\s]+\.py)")
 # An interpreter token: `python`, `python3`, `python3.12`, or a path to one.
 PYTHON = re.compile(r"(?i)^(?:.*/)?python(?:3(?:\.\d+)?)?$")
 
-PROOF_RULE = """The repository requires proof that a skill was applied, not loaded.
+PROOF_RULE = """The repository requires proof that a capability script was exercised.
 For every capability script a change touches:
-  deterministic-answers — the script's --self-test exits 0 and prints an
-  assertion count or planted-defect line; --replay exits 0 against a fixture
-  whose own `source` names where its rows came from (never a dump of the
-  script's own output); the script declares BINDINGS and --check-bindings exits
-  0; the provenance header names a source and an age. A not-applicable claim is
-  true only when the changed paths contain no capability script.
-  adversarial-skill-validation — at least one attack recorded with the exact
-  command and the observed output, and one named change that attack forced in
-  the plan.
+  proof block — the script's --self-test exits 0 and prints an assertion count
+  or planted-defect line; --replay exits 0 against a fixture whose own `source`
+  names where its rows came from (never a dump of the script's own output); the
+  script declares BINDINGS and --check-bindings exits 0; the provenance header
+  names a source and an age. A not-applicable claim is true only when the
+  changed paths contain no capability script.
+  attack block — at least one attack recorded with the exact command and the
+  observed output, and one named change that attack forced in the plan.
 A claim not established by the evidence is FALSE; evidence that does not settle
 it is UNDECIDED. Both block promotion."""
 
@@ -289,7 +284,10 @@ def header_document(now: str, content_checked_at: str = "") -> dict:
 # --- the body ---------------------------------------------------------------
 
 def parse_body(body: str) -> dict:
-    """Every `Skill-use:` block, plus the plan and not-applicable claims.
+    """Every proof block, plus the plan and not-applicable claims.
+
+    A block opens on `Script:` (capability proof) or `Attack:` (attack record);
+    the `Skill-use:` header it used to open on was retired on 2026-12-11.
 
     A field's value is its line and any continuation lines directly after it
     (indented text or a fenced block), so an attack's observed output can be
@@ -304,16 +302,22 @@ def parse_body(body: str) -> dict:
     index = 0
     while index < len(lines):
         line = lines[index]
-        na = SKILL_NA.match(line)
+        na = NA_LINE.match(line)
         if na:
             parsed["not_applicable"] = na.group(1).strip()
         plan = PLAN_LINE.match(line)
         if plan and not parsed["plan"]:
             parsed["plan"] = plan.group(1).strip()
-        kind = ("deterministic" if SKILL_DET.match(line)
-                else "adversarial" if SKILL_ADV.match(line) else None)
+        kind = ("deterministic" if BLOCK_DET.match(line)
+                else "adversarial" if BLOCK_ADV.match(line) else None)
         if kind:
+            # The opening field is read here, not by `_read_block`: a reader
+            # that started on it would stop there and never advance the index.
             block, index = _read_block(lines, index + 1)
+            opening = FIELD.match(line)
+            if opening:
+                block = {opening.group(1).strip().lower():
+                         opening.group(2).strip(), **block}
             stranded = _stranded_fields(lines, index, kind)
             if stranded:
                 parsed["truncated"].append({"kind": kind, "fields": stranded})
@@ -328,7 +332,7 @@ def _stranded_fields(lines: list[str], index: int, kind: str) -> list[str]:
 
     Read-only lookahead. A blank line starts the scan; the first line that is
     neither blank nor one of this block's own field names ends it, so prose, a
-    fence, a heading or the next `Skill-use:` block is never claimed as a
+    fence, a heading or the next proof block is never claimed as a
     continuation.
     """
     expected = DET_FIELDS if kind == "deterministic" else ADV_FIELDS
@@ -339,7 +343,7 @@ def _stranded_fields(lines: list[str], index: int, kind: str) -> list[str]:
         if not line.strip():
             cursor += 1
             continue
-        if (SKILL_DET.match(line) or SKILL_ADV.match(line) or SKILL_NA.match(line)
+        if (BLOCK_DET.match(line) or BLOCK_ADV.match(line) or NA_LINE.match(line)
                 or HEADING.match(line) or PLAN_LINE.match(line)):
             break
         field = FIELD.match(line)
@@ -367,7 +371,7 @@ def _read_block(lines: list[str], index: int) -> tuple[dict, int]:
             continue
         if not stripped and not in_fence:
             break
-        if not in_fence and (SKILL_DET.match(line) or SKILL_ADV.match(line)
+        if not in_fence and (BLOCK_DET.match(line) or BLOCK_ADV.match(line)
                              or HEADING.match(line)):
             break
         field = None if in_fence else FIELD.match(line)
@@ -775,7 +779,8 @@ def assess(*, scope: str, subject: str, body: str, changed: list[str],
         for path in caps:
             if path not in covered:
                 findings.append(finding("missing-deterministic-proof",
-                                        f"{path} has no Skill-use: deterministic-answers block",
+                                        f"{path} has no proof block (Script:, "
+                                        f"Self-test:, Replay:)",
                                         path))
         for block in parsed["deterministic"]:
             script = (block.get("script") or "").strip()
@@ -795,7 +800,7 @@ def assess(*, scope: str, subject: str, body: str, changed: list[str],
         if not parsed["adversarial"]:
             findings.append(finding("missing-adversarial-proof",
                                     "a capability script was touched and no "
-                                    "Skill-use: adversarial block records an attack"))
+                                    "attack block records one"))
         for block in parsed["adversarial"]:
             problems, evidence = check_adversarial(block)
             findings.extend(problems)
@@ -829,9 +834,9 @@ def assess(*, scope: str, subject: str, body: str, changed: list[str],
                                 "change touches; nothing was proven"))
     else:
         findings.append(finding(
-            "no-skill-use-evidence",
+            "no-proof-evidence",
             "the change states no Plan:, carries no proof block, and records no "
-            "not-applicable reason; a silent skip is indistinguishable from use"))
+            "not-applicable reason; a silent skip is indistinguishable from work"))
 
     document = _document(scope=scope, subject=subject, changed=changed, caps=caps,
                          proofs=proofs, not_applicable=not_applicable, items=items,
@@ -842,50 +847,16 @@ def assess(*, scope: str, subject: str, body: str, changed: list[str],
 
 def _assess_session(transcript: list, in_context: list[str],
                     contexts: list, items: list, findings: list) -> dict:
-    """Read-only: what the session loaded, and whether the work shows it."""
-    text = "\n".join(_tool_text(row) for row in transcript)
-    loaded = set(in_context)
-    for skill in SKILLS:
-        if "skill_view" in text and skill in text:
-            loaded.add(skill)
-    changed = sorted(set(SCRIPT_PATH.findall(text)))
-    caps = capability_paths(changed)
-    det_applied = bool(DET_APPLY.search(text)) and bool(caps)
-    code_edit = bool(caps) and bool(re.search(
-        r"(?i)(write_file|patch|\bgit commit\b|\bsed -i\b|tee |>)", text))
-    attack_signal = bool(re.search(r"(?i)\battack", text)) and bool(
-        re.search(r"(?i)(\bcp |sed -i|git apply|mutat|plant|fail)", text))
+    """Read-only and inert: the skill-use contract this scope judged is retired.
 
-    not_applicable = None
-    if not (loaded & set(SKILLS)):
-        not_applicable = "no skill in context for this session"
-    else:
-        if "deterministic-answers" in loaded and not det_applied:
-            if code_edit:
-                items.append({
-                    "id": "session:deterministic-answers",
-                    "question": "Did this session apply the deterministic-answers "
-                                "contract to the capability script it changed?",
-                    "claim": "the skill was loaded and a capability script changed",
-                    "evidence": {"loaded": sorted(loaded), "capability_paths": caps,
-                                 "excerpt": text[-60_000:]}})
-            else:
-                not_applicable = "session changed no capability script"
-        if "adversarial-skill-validation" in loaded and not attack_signal:
-            items.append({
-                "id": "session:adversarial-skill-validation",
-                "question": "Did this session attack the plan it was building, as "
-                            "the adversarial skill requires?",
-                "claim": "the skill was loaded and no attack is visible",
-                "evidence": {"loaded": sorted(loaded), "capability_paths": caps,
-                             "excerpt": text[-60_000:]}})
+    A transcript cannot prove that a capability script was exercised — the proof
+    lives in the body, which the card and pr scopes read. Kept as a scope so an
+    old invocation still returns a document with a truthful verdict.
+    """
     findings.extend(contexts)
-    return {"not_applicable": not_applicable}
-
-
-def _tool_text(row: dict) -> str:
-    return "\n".join(str(row.get(key) or "") for key in
-                     ("tool_name", "text", "calls", "output"))[:4000]
+    return {"not_applicable": ("no session-level contract: skill use was retired "
+                               "on 2026-12-11, so a transcript proves nothing "
+                               "this gate can check")}
 
 
 def _document(*, scope: str, subject: str, changed: list[str], caps: list[str],
@@ -919,9 +890,9 @@ def _document(*, scope: str, subject: str, changed: list[str], caps: list[str],
                 row = (result.get("verdicts") or {}).get(item["id"]) or {}
                 value = row.get("verdict")
                 if value == "FALSE":
-                    code = ("not-applicable-refuted" if item["id"] == "not-applicable"
-                            else "adversarial-refuted" if item["id"].startswith("adversarial:")
-                            else "session-skill-not-applied")
+                    code = ("not-applicable-refuted"
+                            if item["id"] == "not-applicable"
+                            else "adversarial-refuted")
                     findings.append(finding(code, f"{item['id']}: "
                                                   f"{row.get('reason', '')}"))
                     verdict = "blocked"
@@ -1193,8 +1164,7 @@ def demo_tree(tmp: Path, *, bindings=True, header_age=True,
 
 
 def deterministic_block(script="testing/demo.py") -> str:
-    return f"""Skill-use: deterministic-answers
-Script: {script}
+    return f"""Script: {script}
 Self-test: python3 {script} --self-test
 Replay: python3 {script} --replay testing/fixtures/demo.json
 Fixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv
@@ -1203,8 +1173,7 @@ Header: python3 {script} --header
 """
 
 
-ADVERSARIAL_BLOCK = """Skill-use: adversarial
-Attack: replay one verdict under an item id the caller did not ask for
+ADVERSARIAL_BLOCK = """Attack: replay one verdict under an item id the caller did not ask for
 Attack command: python3 testing/demo.py --replay testing/fixtures/demo.json
 Attack output: exit 0, "replay: PASS 3 row(s)" — but the second id was never a row
 Forced change: the cache key now hashes the item id, so a replayed id misses
@@ -1330,7 +1299,7 @@ def self_test(quiet: bool = False) -> int:
               json.dumps(doc["findings"]))
         fake = FakeAdjudicator({"*": "TRUE"})
         doc = _assess_fixture(
-            "Skill-use: not-applicable — wow-site module, no capability "
+            "Not-applicable: wow-site module, no capability "
             "script touched here\n", [registered], tree["root"], fake)
         check("a not-applicable claim over the registered script states the "
               "true rule to the adjudicator",
@@ -1347,7 +1316,7 @@ def self_test(quiet: bool = False) -> int:
         check("unregistered wow-site modules are not capability paths",
               capability_paths(non_caps) == [],
               json.dumps(capability_paths(non_caps)))
-        wow_na = ("Skill-use: not-applicable — wow-site page modules: "
+        wow_na = ("Not-applicable: wow-site page modules: "
                   "view/search/server/comments, no capability script\n")
         doc = _assess_fixture(wow_na, non_caps, tree["root"], FakeAdjudicator())
         check("view/search/server/comments record not-applicable with caps []",
@@ -1398,28 +1367,6 @@ def self_test(quiet: bool = False) -> int:
               and "deterministic-no-bindings" in codes(doc["findings"]),
               json.dumps(codes(doc["findings"])))
         shutil.rmtree(no_bindings_root, ignore_errors=True)
-        wow_session = [
-            {"role": "assistant", "tool_name": "",
-             "calls": '{"name": "skill_view", "arguments": '
-                      '{"name": "deterministic-answers"}}'},
-            {"role": "assistant", "tool_name": "write_file",
-             "text": '{"path": "wow-site/drop_heatmap.py", "content": "..."}'},
-            {"role": "assistant", "tool_name": "terminal",
-             "text": '{"command": "python3 wow-site/drop_heatmap.py --json"}'},
-        ]
-        fake = FakeAdjudicator({"*": "TRUE"})
-        doc = _assess_fixture("", [], tree["root"], fake, scope="session",
-                              transcript=wow_session,
-                              in_context=["deterministic-answers"])
-        check("a session naming the registered wow-site script without a "
-              "proof command is adjudicated",
-              doc["adjudication"]["items"] >= 1 and bool(fake.requests)
-              and any(item["id"] == "session:deterministic-answers"
-                      and item["evidence"].get("capability_paths")
-                      == [registered]
-                      for item in fake.requests[0]["items"]),
-              json.dumps(doc["adjudication"]))
-
         def mutant(name, expect, **options):
             folder = Path(tempfile.mkdtemp(prefix=f"watchdog-{name}-"))
             demo_tree(folder, **options)
@@ -1537,17 +1484,17 @@ def self_test(quiet: bool = False) -> int:
                   doc["verdict"] == "adjudicator-unavailable"
                   and "adjudicator-unavailable" in codes(doc["findings"]))
 
-        na = ("Skill-use: not-applicable — docs-only: two paragraphs in "
+        na = ("Not-applicable: docs-only: two paragraphs in "
               "docs/qa/process, no script touched\n")
         fake = FakeAdjudicator()
-        doc = _assess_fixture(na, ["docs/qa/process/SKILL-USE.md"],
+        doc = _assess_fixture(na, ["docs/qa/PREFLIGHT.md"],
                               tree["root"], fake)
         check("a card touching no capability records not-applicable and passes",
               doc["verdict"] == "not-applicable"
               and doc["not_applicable"].startswith("docs-only")
               and not fake.requests)
-        short = "Skill-use: not-applicable — n/a\n"
-        doc = _assess_fixture(short, ["docs/qa/process/SKILL-USE.md"],
+        short = "Not-applicable: n/a\n"
+        doc = _assess_fixture(short, ["docs/qa/PREFLIGHT.md"],
                               tree["root"], FakeAdjudicator())
         check("a not-applicable claim without a real reason blocks",
               "not-applicable-without-reason" in codes(doc["findings"]))
@@ -1567,41 +1514,26 @@ def self_test(quiet: bool = False) -> int:
         check("a stated plan requires an attack",
               "missing-adversarial-proof" in codes(doc["findings"]))
 
-        unapplied = [
+        # The session scope is inert since the skill-use contract retired on
+        # 2026-12-11: a transcript that loads a skill and edits a capability
+        # script must neither be adjudicated nor block.
+        retired = [
             {"role": "assistant", "tool_name": "",
              "calls": '{"name": "skill_view", "arguments": '
                       '{"name": "deterministic-answers"}}'},
             {"role": "assistant", "tool_name": "write_file",
              "text": '{"path": "testing/demo.py", "content": "..."}'},
-            {"role": "assistant", "tool_name": "terminal",
-             "text": '{"command": "python3 testing/demo.py --json"}'},
         ]
-        applied = [dict(row) for row in unapplied]
-        applied[-1] = {"role": "assistant", "tool_name": "terminal",
-                       "text": '{"command": "python3 testing/demo.py --self-test"}'}
-        doc = _assess_fixture("", [], tree["root"], FakeAdjudicator({"*": "TRUE"}),
-                              scope="session", transcript=unapplied,
-                              in_context=["deterministic-answers"])
-        check("a session that loaded the skill and changed a capability is adjudicated",
-              doc["adjudication"]["items"] == 1 and doc["verdict"] == "pass",
-              json.dumps(doc))
-        doc = _assess_fixture("", [], tree["root"], FakeAdjudicator({"*": "FALSE"}),
-                              scope="session", transcript=unapplied,
-                              in_context=["deterministic-answers"])
-        check("a session that never applied the skill blocks",
-              doc["verdict"] == "blocked"
-              and "session-skill-not-applied" in codes(doc["findings"]))
-        silent = [{"role": "user", "text": "thanks"}]
         fake = FakeAdjudicator()
         doc = _assess_fixture("", [], tree["root"], fake, scope="session",
-                              transcript=silent, in_context=["deterministic-answers"])
-        check("a session that changed nothing records not-applicable",
-              doc["verdict"] == "not-applicable" and not fake.requests)
-        doc = _assess_fixture("", [], tree["root"], FakeAdjudicator(),
-                              scope="session", transcript=applied,
-                              in_context=["deterministic-answers"])
-        check("a session with applied commands is not sent to agy",
-              doc["adjudication"]["items"] == 0, json.dumps(doc["adjudication"]))
+                              transcript=retired, in_context=[])
+        check("the session scope no longer adjudicates skill use",
+              doc["verdict"] == "not-applicable"
+              and doc["adjudication"]["items"] == 0 and not fake.requests,
+              json.dumps(doc["adjudication"]))
+        check("the session scope states why it is inert",
+              "retired" in (doc.get("not_applicable") or ""),
+              json.dumps(doc.get("not_applicable")))
 
         pr_root = Path(tempfile.mkdtemp(prefix="watchdog-pr-"))
         subprocess.run(["git", "init", "-q"], cwd=pr_root, check=False)
@@ -1616,7 +1548,7 @@ def self_test(quiet: bool = False) -> int:
         head = _git(pr_root, "rev-parse", "HEAD").stdout.strip()
         base = _git(pr_root, "rev-parse", "HEAD~0").stdout.strip()
         event = {"pull_request": {"number": 1, "body":
-                                  "Skill-use: not-applicable — docs-only: one line\n",
+                                  "Not-applicable: docs-only: one line\n",
                                   "base": {"sha": head}, "head": {"sha": head}}}
         event_path = Path(tempfile.mkdtemp(prefix="watchdog-event-")) / "event.json"
         event_path.write_text(json.dumps(event), encoding="utf-8")
@@ -1654,7 +1586,7 @@ def self_test(quiet: bool = False) -> int:
         subprocess.run(["git", "merge", "-q", "--no-ff", "-m", "merge", head2],
                        cwd=pr_root, check=False)
         event_path.write_text(json.dumps({"pull_request": {
-            "number": 2, "body": "Skill-use: not-applicable — docs-only: one line\n",
+            "number": 2, "body": "Not-applicable: docs-only: one line\n",
             "base": {"sha": base}, "head": {"sha": head2}}}), encoding="utf-8")
         pr = load_pr(event_path, pr_root)
         check("a pull_request merge checkout is accepted as the PR bytes",
@@ -1668,7 +1600,7 @@ def self_test(quiet: bool = False) -> int:
         planted = 1796520000.0
         os.utime(stamped / "testing" / "demo.py", (planted, planted))
         na_body = Path(tempfile.mkdtemp(prefix="watchdog-age-body-")) / "body.md"
-        na_body.write_text("Skill-use: not-applicable — docs-only: no script here\n",
+        na_body.write_text("Not-applicable: docs-only: no script here\n",
                            encoding="utf-8")
         captured = StringIO()
         with redirect_stdout(captured), redirect_stderr(captured):
@@ -1869,17 +1801,9 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         transcript = load_session(args.session or "", Path(args.state_db),
                                   args.transcript or "")
-        loaded = auto_loaded(Path(args.config))
-        problems = []
-        if not loaded:
-            problems.append(finding(
-                "auto-load-unreadable",
-                f"no skills.auto_load list at {args.config}; a session whose "
-                f"context cannot be read is not a pass"))
         document = assess(scope="session", subject=f"session:{args.session or args.transcript}",
                           body="", changed=[], root=root, adjudicator=adjudicator,
-                          now=now, transcript=transcript, in_context=loaded,
-                          context_problems=problems)
+                          now=now, transcript=transcript, in_context=[])
         checked = ""
     document["header"] = header_document(now, checked)["header"]
     if args.json:

@@ -129,7 +129,7 @@ the harness is the thing that is too gentle.
 
 - **`lab/` is invisible to the proof gate.** `testing/process_watchdog.py` matches
   `testing/*.py` and `wow-*/router/scripts/*.py` only, so a pull request that
-  touches only `lab/` must carry a `Skill-use: not-applicable` line, and its gates
+  touches only `lab/` must carry a `Not-applicable:` line, and its gates
   are quoted in the handoff rather than run by CI. If this instrument is promoted
   to a CI step, it moves to `testing/` with repo-relative input paths.
 - **The client oracle is the item table.** `client_items.sqlite3` carries items,

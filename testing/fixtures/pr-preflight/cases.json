@@ -2,7 +2,7 @@
  "source": "hand-written from the six CI cycles recorded in docs/qa/PREFLIGHT.md on 2026-12-05; every body is a real shape that failed, and every expectation is the finding the gate requires, never output dumped from this tool",
  "cases": [
   {
-   "name": "no-skill-use-line",
+   "name": "no-proof-block",
    "claim": "the README now names the preflight script",
    "body": "## What changed\n\nThe docs page for the preflight is in `docs/qa/PREFLIGHT.md`.\n\n## Testing\n\nI read it twice and it looked right.\n",
    "changed": [
@@ -12,7 +12,7 @@
    "expect": {
     "verdict": "blocked",
     "codes": [
-     "no-skill-use-evidence"
+     "no-proof-evidence"
     ],
     "exit": 1
    }
@@ -20,7 +20,7 @@
   {
    "name": "not-applicable-refuted",
    "claim": "docs only: one paragraph in docs/qa",
-   "body": "Skill-use: not-applicable \u2014 docs-only: one paragraph in docs/qa, no script touched\n",
+   "body": "Not-applicable: docs-only: one paragraph in docs/qa, no script touched\n",
    "changed": [
     "testing/demo.py"
    ],
@@ -54,7 +54,7 @@
   {
    "name": "prose-in-block",
    "claim": "the script refuses a bad body",
-   "body": "Skill-use: deterministic-answers\nScript: testing/demo.py\nSelf-test: PASS: 7/7 checks passed\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nSkill-use: adversarial\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" \u2014 the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
+   "body": "Script: testing/demo.py\nSelf-test: PASS: 7/7 checks passed\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" — the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
    "changed": [
     "testing/demo.py"
    ],
@@ -74,7 +74,7 @@
   {
    "name": "blank-line-truncates-block",
    "claim": "the script refuses a bad body",
-   "body": "Skill-use: deterministic-answers\nScript: testing/demo.py\n\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nSkill-use: adversarial\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" \u2014 the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
+   "body": "Script: testing/demo.py\n\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" — the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
    "changed": [
     "testing/demo.py"
    ],
@@ -97,7 +97,7 @@
   {
    "name": "capability-line-for-script",
    "claim": "the script refuses a bad body",
-   "body": "Skill-use: deterministic-answers\nCapability: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nSkill-use: adversarial\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" \u2014 the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
+   "body": "Capability: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" — the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
    "changed": [
     "testing/demo.py"
    ],
@@ -116,7 +116,7 @@
   {
    "name": "header-runs-another-script",
    "claim": "the script refuses a body whose proof runs a different script",
-   "body": "Skill-use: deterministic-answers\nScript: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/other.py --header\n\nSkill-use: adversarial\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" \u2014 the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
+   "body": "Script: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/other.py --header\n\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" — the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
    "changed": [
     "testing/demo.py"
    ],
@@ -135,7 +135,7 @@
   {
    "name": "proof-for-another-script",
    "claim": "the script refuses a proof for a script the diff does not touch",
-   "body": "Skill-use: deterministic-answers\nScript: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nSkill-use: adversarial\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" \u2014 the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
+   "body": "Script: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" — the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
    "changed": [
     "testing/other.py"
    ],
@@ -154,7 +154,7 @@
   {
    "name": "script-named-in-a-comment",
    "claim": "the proof must run the script it names, not mention it",
-   "body": "Skill-use: deterministic-answers\nScript: testing/demo.py\nSelf-test: python3 testing/other.py --self-test # testing/demo.py\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nSkill-use: adversarial\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" \u2014 the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
+   "body": "Script: testing/demo.py\nSelf-test: python3 testing/other.py --self-test # testing/demo.py\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" — the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
    "changed": [
     "testing/demo.py",
     "testing/other.py"
@@ -177,7 +177,7 @@
   {
    "name": "clean-body-passes",
    "claim": "the preflight refuses a bad body with the gate's own codes",
-   "body": "## What changed\n\n`testing/pr_preflight.py` runs the PR body through the gate's assessment.\n\nSkill-use: deterministic-answers\nScript: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nSkill-use: adversarial\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" \u2014 the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
+   "body": "## What changed\n\n`testing/pr_preflight.py` runs the PR body through the gate's assessment.\n\nScript: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nAttack: replay a verdict under an item id the caller never asked for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" — the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
    "changed": [
     "testing/demo.py"
    ],

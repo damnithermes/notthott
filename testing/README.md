@@ -500,7 +500,7 @@ unreachable adjudicator, a session that loaded and never applied) and requires
 each to go red. **The adjudicator is a named single point of failure**: when
 `agy` cannot answer, the gate exits 3 and the PR is red. A stopped board is
 honest; a green board that skipped its checks is not. The proof formats, the
-anti-ritual table and the cache rules are in `docs/qa/process/SKILL-USE.md`;
+anti-ritual table and the cache rules are in `docs/qa/PREFLIGHT.md`;
 the call shape and remit are `docs/decisions/agy-as-adjudicator.md`.
 
 `testing/agy_verdict.py` is the adjudication module: one prompt per bundle, plan

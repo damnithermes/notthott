@@ -1267,7 +1267,7 @@ def attack(name: str) -> int:
     """Run one recorded attack against the rule it was written to break.
 
     Exit 1 when the attack still gets through, 0 when the rule holds. The
-    command is in the pull request's `Skill-use: adversarial` block, so the
+    command is in the pull request's attack block, so the
     claim is re-measured rather than read.
     """
     if name not in ATTACKS:
