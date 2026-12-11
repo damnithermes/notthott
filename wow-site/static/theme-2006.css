@@ -115,6 +115,21 @@ footer.site a.source:hover, footer.site a.source:focus { text-decoration: underl
 
 input, textarea, button, select { font: inherit; color: inherit; }
 
+/* §6: interaction reads the modern knob; the era sheets still own its paint.
+   Keep the target floor independent of the fixed-density type and padding.
+   The close button names its element because the layer otherwise inherits its
+   radius from a potentially square parent. */
+button, .btn, input, select, textarea, dialog, [role="button"], button.btn-close {
+  border-radius: var(--nt-radius);
+  min-block-size: var(--nt-hit);
+}
+
+/* Structure is not a control. Do not feed Bootstrap's modern radius into era
+   cards, notices or the banner-and-hairline comment block. */
+table, th, td, .card, .comments, .comment, .banner, .notice, .alert {
+  border-radius: 0;
+}
+
 input[type="search"], input[type="text"], input[type="file"], textarea, select {
   width: 100%;
   max-width: 100%;
@@ -142,9 +157,11 @@ button:active, button[type="submit"]:active,
 input[type="submit"]:active, input[type="button"]:active { background: var(--nt-btn-active); }
 
 a:focus-visible, button:focus-visible, input:focus-visible,
-textarea:focus-visible, select:focus-visible {
-  outline: 2px solid var(--link);
-  outline-offset: 1px;
+textarea:focus-visible, select:focus-visible, summary:focus-visible,
+dialog:focus-visible, [tabindex]:focus-visible, [role="button"]:focus-visible {
+  outline: var(--nt-focus-width) solid var(--nt-focus);
+  outline-offset: var(--nt-focus-offset);
+  box-shadow: none;
 }
 
 form.search { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 14px; }
