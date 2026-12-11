@@ -42,6 +42,14 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_FIXTURES = ROOT / "testing" / "fixtures" / "addon"
 DEFAULT_ADDON = ROOT / "wow-character" / "router" / "notthott" / "Notthott"
 CASES = ("case1_all_present.json", "case2_nil_field.json", "case3_absent_api.json")
+PROBE_FILES = ("probe.lua",)
+# What this harness's answer is bound to: the stubs it invents the inputs from,
+# and the addon files whose arithmetic it exercises. A changed stub is a
+# different claim, so the binding is declared, not inferred.
+BINDINGS = {
+    "fixtures": "testing/fixtures/addon/",
+    "addon": "wow-character/router/notthott/Notthott/",
+}
 # The addon files the driver loads; the arithmetic they contain is the subject.
 ADDON_FILES = ("Compat.lua", "TraitTree.lua", "LegacyDiscovery.lua", "Sections/Legacy.lua")
 MISSING = object()
@@ -423,7 +431,24 @@ def absent_not_zero(fx: dict, expected: dict, got: dict, failures: list) -> list
 
 
 # ------------------------------------------------------------------- case runner
-def run_cases(fixtures_dir: Path, addon_dir: Path) -> int:
+
+# The probes are run in-game, where a mutating call would change the player's
+# talents or points. The harness refuses a probe that mutates before it runs it:
+# every C_Traits call in a probe must be a getter, and the same rule covers the
+# frame calls the exploration probe makes.
+MUTATORS = re.compile(
+    r"\bC_Traits\s*\.\s*(?!Get|Is|Has|Are|Can)[A-Z]\w*"
+    r"|\bC_MapExplorationInfo\s*\.\s*(?!Get|Is|Has|Are|Can)[A-Z]\w*"
+    r"|\bSetCVar\s*\(|\bPickup\w*\s*\("
+)
+
+
+def read_only_findings(source: str, path: str) -> list[str]:
+    return [f"{path}:{source.count(chr(10), 0, m.start()) + 1}: mutating call {m.group(0)!r}"
+            for m in MUTATORS.finditer(source)]
+
+
+def run_cases(fixtures_dir: Path, addon_dir: Path, cases=None) -> int:
     lua, description, refusals = lua_interpreter()
     print(f"LUA {description}")
     for refusal in refusals:
@@ -434,7 +459,13 @@ def run_cases(fixtures_dir: Path, addon_dir: Path) -> int:
             raise HarnessError(f"addon file missing: {addon_dir / rel}")
     results = []
     failures = []
-    for number, name in enumerate(CASES, 1):
+    for rel in PROBE_FILES:
+        probe_path = fixtures_dir / rel
+        if probe_path.is_file():
+            for finding in read_only_findings(probe_path.read_text(encoding="utf-8"), rel):
+                failures.append(finding)
+                print(f"FAIL {finding}")
+    for number, name in enumerate(cases or CASES, 1):
         fixture_path = fixtures_dir / name
         if not fixture_path.is_file():
             failures.append(f"fixture missing: {name}")
@@ -562,12 +593,45 @@ def self_test() -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description="Notthott.bot Addon stubbed-client arithmetic harness")
     ap.add_argument("--self-test", action="store_true", help="plant defects and require each to fail")
+    ap.add_argument("--header", action="store_true", help="print what this harness reads and refuses, then exit")
+    ap.add_argument("--check-bindings", action="store_true", help="verify every path the header names exists")
+    ap.add_argument("--replay", default=None, help="run one fixture file, the way a replay names its case")
     ap.add_argument("--fixtures-dir", default=str(DEFAULT_FIXTURES), help="override the fixture directory")
     ap.add_argument("--addon-dir", default=str(DEFAULT_ADDON), help="override the addon directory (read-only)")
     args = ap.parse_args()
+    if args.check_bindings:
+        root = Path(__file__).resolve().parent.parent
+        missing = [p for p in ("testing/fixtures/addon",
+                               "wow-character/router/notthott/Notthott/LegacyDiscovery.lua")
+                   if not (root / p).exists()]
+        if missing:
+            print("FAIL bindings: " + ", ".join(missing))
+            return 1
+        print("PASS bindings: fixtures and addon sources resolve")
+        return 0
+    if args.header:
+        import json as _json
+        print(_json.dumps({
+            "script": "testing/addon_harness.py",
+            "content_checked_at": "2026-12-10",
+            "source": "wow-character/router/notthott/Notthott/LegacyDiscovery.lua",
+            "reads": {
+                "fixtures": {"path": "testing/fixtures/addon/", "varies": False,
+                             "why": "the stubbed C_Traits answers are the inputs"},
+                "addon": {"path": "wow-character/router/notthott/Notthott/", "varies": False,
+                          "why": "the real addon files are loaded, read-only"},
+            },
+            "writes": [],
+        }, indent=2))
+        return 0
     if args.self_test:
         return self_test()
     try:
+        if args.replay:
+            fixture = Path(args.replay)
+            if not fixture.is_file():
+                raise HarnessError(f"replay fixture missing: {fixture}")
+            return run_cases(fixture.parent, Path(args.addon_dir), (fixture.name,))
         return run_cases(Path(args.fixtures_dir), Path(args.addon_dir))
     except (HarnessError, OSError) as exc:
         print(f"FAIL {exc}")
