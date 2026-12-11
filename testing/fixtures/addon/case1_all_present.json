@@ -1,0 +1,68 @@
+{
+  "case": "all-present",
+  "absent_paths": [],
+  "globals": {
+    "Enum": {
+      "TraitConfigType": {
+        "Invalid": 0,
+        "Combat": 1,
+        "Profession": 2,
+        "Generic": 3,
+        "CamelotCombat": 4
+      },
+      "TraitSystemID": { "Legacy": 5 }
+    },
+    "UnitName": { "returns": "Elan" },
+    "C_Traits": {
+      "GetConfigsByType": { "3": [7] },
+      "GetConfigInfo": {
+        "7": { "type": 3, "name": "Legacy", "treeIDs": [1187, 1188] }
+      },
+      "GetTreeNodes": {
+        "1187": [110284, 110285, 110286],
+        "1188": [110290, 110291]
+      },
+      "GetNodeInfo": {
+        "110284": { "activeRank": 1, "maxRanks": 1 },
+        "110285": { "activeRank": 0, "maxRanks": 1 },
+        "110286": { "activeRank": 2, "maxRanks": 3 },
+        "110290": { "activeRank": 1, "maxRanks": 1 },
+        "110291": { "activeRank": 0, "maxRanks": 1 }
+      },
+      "GetTreeCurrencyInfo": {
+        "1187": [
+          { "traitCurrencyID": 4225, "quantity": 7, "spent": 3, "maxQuantity": 18 }
+        ],
+        "1188": [
+          { "traitCurrencyID": 4225, "quantity": 7, "spent": 1, "maxQuantity": 18 }
+        ]
+      }
+    },
+    "C_MapExplorationInfo": {
+      "GetExploredMapTextures": {
+        "1411": [
+          { "textureWidth": 160, "textureHeight": 210, "offsetX": 382, "offsetY": 281 },
+          { "textureWidth": 315, "textureHeight": 256, "offsetX": 101, "offsetY": 247 }
+        ],
+        "1429": [
+          { "textureWidth": 190, "textureHeight": 128, "offsetX": 462, "offsetY": 323 }
+        ],
+        "1454": []
+      }
+    },
+    "LegacyTalentsFrame": { "GetObjectType": "Frame", "IsShown": true, "configID": 7 }
+  },
+  "overlay": {
+    "1411": [
+      { "w": 160, "h": 210, "x": 382, "y": 281, "areas": [101, 102] },
+      { "w": 315, "h": 256, "x": 101, "y": 247, "areas": [103] },
+      { "w": 190, "h": 128, "x": 462, "y": 323, "areas": [104] }
+    ],
+    "1429": [
+      { "w": 190, "h": 128, "x": 462, "y": 323, "areas": [201] },
+      { "w": 220, "h": 140, "x": 50, "y": 60, "areas": [202, 203] }
+    ],
+    "1454": []
+  },
+  "grid": { "resolution": 32 }
+}
