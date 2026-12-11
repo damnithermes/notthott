@@ -17,7 +17,7 @@
 
   var DEBOUNCE = 120;
   var MIN = 3;
-  var form = document.querySelector('form.search[action="/search"]');
+  var form = document.querySelector('form.search[action="/go"]');
   if (!form) return;
   var box = form.elements.q;
   if (!box || typeof window.fetch !== "function") return;

@@ -704,7 +704,7 @@ rather than inferred; it is zero.
 | card | `/item/{id}`, `/about`, `/thanks`, `/ask` | `class="comments"` | shipped |
 | dense table | `/search`, `/item/{id}`, `/quest/{id}`, `/npc/{id}`, `/plan/leveling`, `/plan/turnins`, `/plan/guide/{slug}`, `/plan`, `/flips`, `/professions`, `/flip-scan`, `/vendor-watch`, `/timeline` | `table.results` | shipped |
 | tooltip / hover card | `/item/{id}`, `/search`, `/quest/{id}` | `wow-tooltip__name` | shipped |
-| form control | `/search`, `/ask`, `/chat`, `/upload` | `form.search` | shipped |
+| form control | every surface: one shell omnibar submits to `/go`; `/` centers it in the header; `/chat` retains its conversation composer | `form.search` | shipped |
 | nav | every surface (the shell) | `nav.site__nav` | shipped |
 | dialog | `/chat` (confirm the clear) | `dialog.chat__clear-dialog` | shipped |
 | empty state | `/chat`, `/timeline`, `/search`, `/flip-scan` | `chat__empty` | shipped |

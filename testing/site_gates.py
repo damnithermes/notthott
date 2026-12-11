@@ -341,6 +341,7 @@ What this refuses:
                      names no remote host, and the page's weight is measured —
                      the hand-written four capped as before, the vendored
                      stylesheet counted and proved against the vendor manifest
+  omnibar            one shell box dispatches through the closed intent list
   shell-landmarks    the shell's `nav` landmark and `/chat`'s native `<dialog>`
                      are in the rendered bytes on every surface: one nav labelled
                      `site`, the skip link first inside it, both doors in order,
@@ -714,6 +715,54 @@ def case_search_nameless(ctx):
         _fail("search-nameless", "no nameless result", "a NULL name reached the document")
 
 
+def case_omnibar(ctx):
+    """One shell form and the existing parser's routes, through a real socket."""
+    import http.client
+    from urllib.parse import urlencode
+    server = ctx.server.make_server("127.0.0.1", 0, ctx.read_db, ctx.read_db,
+                                    quiet=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    port = server.server_address[1]
+    try:
+        routes = (
+            ("thunderfury", "/search?q=thunderfury"),
+            ("item 19019", "/item/19019"),
+            ("what next at 43", "/plan/leveling?level=43"),
+            ("where do i turn in 5538", "/plan/turnins?ids=5538"),
+            ("zzzz", "/search?q=zzzz"), ("", "/"),
+            ("what next", "/ask?q=what+next"),
+            ("a" * 241, "/search?q=" + "a" * 240),
+        )
+        for line, target in routes:
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+            conn.request("GET", "/go?" + urlencode({"q": line}))
+            response = conn.getresponse()
+            status, headers = response.status, dict(response.getheaders())
+            response.read()
+            conn.close()
+            if status != 302 or headers.get("Location") != target:
+                _fail("omnibar", f"{line!r} -> 302 {target}",
+                      f"{status} {headers}")
+        for route, value in (("/", ""), ("/search?q=thunder", "thunder"),
+                             ("/item/868", ""), ("/ask", ""),
+                             ("/prove?page=/item/868", ""),
+                             ("/ask?q=item+868", "item 868")):
+            status, _, body = _get(port, route)
+            text = body.decode("utf-8")
+            header = text.split("</header>", 1)[0]
+            if status != 200 or text.count('role="search"') != 1:
+                _fail("omnibar", f"one search form on {route}", str(status))
+            for field in ('action="/go"', 'maxlength="240"',
+                          'value="' + value + '"', 'method="get"'):
+                if field not in header:
+                    _fail("omnibar", f"shell on {route} carries {field}", header)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
 def case_search_wire(ctx):
     server = ctx.server.make_server("127.0.0.1", 0, ctx.read_db, ctx.read_db,
                                     quiet=True)
@@ -878,7 +927,7 @@ def case_search_suggest(ctx):
     page_status, _, page, _ = ctx.server.respond(
         "/search", {"q": ["thunder"]}, ctx.read_db, ctx.read_db)
     text = page.decode("utf-8")
-    if page_status != 200 or 'action="/search"' not in text or 'name="q"' not in text:
+    if page_status != 200 or 'action="/go"' not in text or 'name="q"' not in text:
         _fail("search-suggest", "the plain /search form on the page",
               f"{page_status} {text[:300]}")
     if '<script src="/static/suggest.js" defer></script>' not in text:
@@ -11024,6 +11073,7 @@ def case_shell_landmarks(ctx):
 # if the executed canaries differ. A new canary therefore has to be named here,
 # which is what turns a doc that still quotes the old number red.
 CANARY_LABELS = (
+    "omnibar canary",
     "shape-vs-host canary",
     "shape-build canary",
     "search-join canary",
@@ -11409,7 +11459,8 @@ def case_source_chips(ctx):
         _fail("source-chips", "the pinned dataset named on its own section",
               f"status {status}, labels {pinned_labels}")
     # The page title carries no chip, and the footer carries the receipt instead.
-    before_form = text[:text.find('<form class="search"')]
+    heading = re.search(r'<h1\b[^>]*>.*?</h1>', text, re.S)
+    before_form = heading.group(0) if heading else ""
     heading_chip = CHIP_LINE.search(before_form)
     if heading_chip:
         _fail("source-chips", "no chip on the page heading",
@@ -12449,9 +12500,18 @@ def _unrecognised(spec, diff):
     """The change lines this case has not declared, if any."""
     shell_link = (r'<a class="nav-link" data-prove-link '
                   r'href="/prove\?page=[^"<>]*&amp;claim=how-made">Prove It</a>')
+    # t_ebceda64: only the shell form moves; no answer/data line is declared.
+    omnibar_lines = (
+        re.escape('<div class="container">'), re.escape('</div>'),
+        r'<form class="search" action="/(search|ask|go)" method="get" role="search">',
+        r'<label class="field-label" for="(ask-q|go-q)">(Ask a question|Search or ask a question)</label>',
+        r'<input type="search" name="q" value="(thunder|thunderfury)?" placeholder="(Search items, quests, NPCs, spells and sets|what next at 43|A term runs a search, a question runs /ask)" (aria-label="Search items, quests, NPCs, spells and sets"|id="(ask-q|go-q)") minlength="[03]"( maxlength="240")? autocomplete="off">',
+        r'<button type="submit">(Search|Ask|Go)</button>',
+        re.escape('</form>'), SUGGEST_SCRIPT_LINE,
+    )
     return [line for line in _diff_changes(diff)
             if not any(re.fullmatch(pattern, line)
-                       for pattern in (*spec.allows, shell_link))]
+                       for pattern in (*spec.allows, shell_link, *omnibar_lines))]
 
 
 def bless_golden(ctx, case, confirm_diff=None):
@@ -12524,6 +12584,7 @@ CASES = (
     ("search-trap", case_search_trap),
     ("search-nameless", case_search_nameless),
     ("search-wire", case_search_wire),
+    ("omnibar", case_omnibar),
     ("search-golden", case_search_golden),
     ("search-suggest", case_search_suggest),
     ("item-golden", case_item_golden),
@@ -12906,6 +12967,14 @@ def self_test(module_dir, fixture, character_fixture=None):
         roadmap_doc = tmp / "docs" / "roadmap.md"
         roadmap_doc.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / "docs" / "roadmap.md", roadmap_doc)
+
+        module_copy = tmp / "module-omnibar-menu"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "server.py",
+               'return _redirect("/search?" + urlencode({"q": line}))',
+               'return _redirect("/ask?" + urlencode({"q": line}))')
+        code, output = _run_child(module_copy, fixture, "omnibar")
+        failures += expect_red("omnibar canary", code, output, "omnibar")
 
         # 0a. Answer a malformed document with the host's sentence: the case must
         #     go red on the diagnosis, not merely on the status code — the whole

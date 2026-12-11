@@ -1,8 +1,8 @@
 {
   "schema": "notthott-receipts/1",
   "sources": {
-    "wow-site/CAPABILITIES.md": "9d175e9b9f6f1ad091b9362782d1c1b80e23cd741455a2033f124a9801f4c111",
-    "docs/design-system.md": "5909491509fb033384142a8952e94ea30eb354d38116ed673cf7a190c89f035b"
+    "wow-site/CAPABILITIES.md": "7c20bb0989c600e2b58bfd5df391bdea0a4ec84e44b18ffc5cb6a6d69e4204b5",
+    "docs/design-system.md": "66c1487121b61adc5be59226e3573aea8bb67be852e1e9df67f2c500cb368560"
   },
   "pages": {
     "about-page": {
@@ -57,8 +57,8 @@
         "/ask?q={q}"
       ],
       "entry_points": [
-        "wow-site/ask.py",
-        "wow-site/server.py"
+        "wow-site/server.py",
+        "wow-site/ask.py"
       ],
       "module": "wow-site",
       "gates": [
