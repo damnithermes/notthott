@@ -36,6 +36,15 @@ Checks:
   consumers        every reason code is requested by a rendered page (a runtime
                    count of `absence.phrase` calls, so a code nobody asks for
                    cannot hide) and its phrase appears in the output.
+  census-verdicts  four fixture pages, one per census verdict, drawn from the
+                   census by `testing/precedence_gate.py`'s own resolver. A page
+                   whose reader finds an empty table must say the export holds
+                   the table with zero rows; a table the census does not hold
+                   names no table instead. The four sentences are distinct and
+                   each must be the sentence its verdict earns and reach a
+                   rendered page; planting a "no table" sentence on the
+                   zero-rows fixture (or a sentence naming no table on the
+                   missing-table fixture) turns the gate red by case name.
 
 Seeded pages are the committed fixture's own pages (`/item/868`,
 `/item/11726`, `/quest/868`, `/quest/100`, `/set/1`, `/spell/1022`,
@@ -132,13 +141,99 @@ def _site_gates():
     return module
 
 
+def _precedence():
+    """The census verdict resolver, loaded by path so the gate runs from any cwd."""
+    path = HERE.parent / "precedence_gate.py"
+    if str(path.parent) not in sys.path:
+        sys.path.insert(0, str(path.parent))
+    spec = importlib.util.spec_from_file_location("absence_gate_precedence", path)
+    if spec is None or spec.loader is None:
+        raise SystemExit(f"absence_gate: cannot load {path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def verdict_cases():
+    """The four verdict names, in the resolver's own order."""
+    return tuple(verdict for verdict, _ in _precedence().FIXTURE_TABLES)
+
+
+def verdict_fixtures(root):
+    """One fixture per verdict, with the sentence the census earns.
+
+    The verdict and row count are computed, never written by hand: a fixture
+    that says "zero rows" for a table the census holds with rows is a defect the
+    check below catches by case name.
+    """
+    pg = _precedence()
+    census, readers = pg.census_document(root), pg.reader_tables(root)
+    fixtures = []
+    for case, table in pg.FIXTURE_TABLES:
+        verdict, rows = pg.census_verdict(table, census, readers)
+        fixtures.append({"case": case, "table": table, "verdict": verdict,
+                         "sentence": pg.verdict_sentence(verdict, table, rows)})
+    return fixtures
+
+
+def load_verdicts(path, root):
+    """Fixtures from `--verdicts` (the self-test's plantable copy) or the census."""
+    if path is None:
+        return verdict_fixtures(root)
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(raw, list):
+        raise SystemExit("absence_gate: --verdicts must hold a JSON list")
+    return [{"case": str(row["case"]), "table": str(row["table"]),
+             "sentence": str(row["sentence"])} for row in raw]
+
+
+def check_verdicts(fixtures, root, pages):
+    """Every verdict's fixture says the sentence its census verdict earns."""
+    pg = _precedence()
+    problems = []
+    try:
+        census, readers = pg.census_document(root), pg.reader_tables(root)
+    except ValueError as exc:
+        return [f"census-verdicts: {exc}"]
+    text = "\n".join(_visible(body) for _, body, _ in pages)
+    seen = {}
+    for fixture in fixtures:
+        case, table, sentence = (fixture["case"], fixture["table"],
+                                 fixture["sentence"])
+        seen[case] = sentence
+        verdict, rows = pg.census_verdict(table, census, readers)
+        want = pg.verdict_sentence(verdict, table, rows)
+        if table not in sentence:
+            problems.append(
+                f"census-verdicts: {case} names no table; a page must say which"
+                f" table the census holds, and {verdict} requires {want!r}")
+        elif sentence != want:
+            problems.append(
+                f"census-verdicts: {case} prints {sentence!r} for {table}, but"
+                f" the census says {verdict} ({rows} rows); the page must say"
+                f" {want!r}")
+        if sentence not in text:
+            problems.append(
+                f"census-verdicts: {case} sentence {sentence!r} reached no"
+                " rendered page")
+    for case in verdict_cases():
+        if case not in seen:
+            problems.append(
+                f"census-verdicts: no fixture for {case}; all four verdicts must"
+                " be distinguishable on a rendered page")
+    if len(set(seen.values())) != len(seen):
+        problems.append("census-verdicts: two cases print the same sentence; the"
+                        " four verdicts must be distinguishable")
+    return problems
+
+
 def _visible(body):
     """The text a reader sees: no tags, no scripts, entities resolved."""
     body = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", body)
     return unescape(re.sub(r"(?s)<[^>]+>", " ", body))
 
 
-def _seed_pages(ctx, sg):
+def _seed_pages(ctx, sg, verdicts):
     """Every seeded page as `(label, html, status)`.
 
     Real fixture pages first, then documents with one fact removed, drawn by
@@ -286,6 +381,13 @@ def _seed_pages(ctx, sg):
         probe["headline"]["roi"] = None
         probe["headline"]["spend_copper"] = spend
         document(label, ctx.view.blocks("wow-auction-report/1", probe))
+
+    # Four pages whose reader met a client table: one per census verdict. The
+    # sentences are composed by `precedence_gate.py` from the census, so the
+    # zero-rows page cannot quietly become a "no table" page.
+    for entry in verdicts:
+        pages.append((f"document: census verdict {entry['case']}",
+                      entry["sentence"], 200))
     return pages
 
 
@@ -417,14 +519,15 @@ def _scan(pages, registry):
     return seen, problems, rendered
 
 
-def check(module_dir, fixture):
+def check(module_dir, fixture, verdicts=None):
     """Render the seeds, scan them, and return the result tuple."""
     sg = _site_gates()
     ctx = sg.load_context(module_dir, fixture)
+    fixtures = load_verdicts(verdicts, ROOT)
     registry = sys.modules.get("absence")
     if registry is None:
         return (["seed: the site modules imported no `absence` module"], [], {},
-                set(), sg, ctx)
+                set(), sg, ctx, fixtures)
     problems = _registry_problems(registry)
 
     calls = collections.Counter()
@@ -436,12 +539,13 @@ def check(module_dir, fixture):
 
     registry.phrase = counting
     try:
-        pages = sg._with_fixture_home(_seed_pages, ctx, sg)
+        pages = sg._with_fixture_home(_seed_pages, ctx, sg, fixtures)
     finally:
         registry.phrase = real
 
     seen, scan_problems, rendered = _scan(pages, registry)
     problems.extend(scan_problems)
+    problems.extend(check_verdicts(fixtures, ROOT, pages))
 
     for name, _needles in SURFACE_CHECKS:
         for sentence in (getattr(registry, "SURFACES", {}) or {}).get(name, ()):
@@ -462,10 +566,10 @@ def check(module_dir, fixture):
     if not any(sum(counts.values()) for _, counts in seen):
         problems.append("rendered-phrases: no absence phrase was rendered on any "
                         "seeded page")
-    return problems, seen, registry, rendered, sg, ctx
+    return problems, seen, registry, rendered, sg, ctx, fixtures
 
 
-def _report(problems, seen, registry, rendered, as_json):
+def _report(problems, seen, registry, rendered, as_json, fixtures=()):
     phrases = getattr(registry, "PHRASES", {}) if registry else {}
     order = [code for code in getattr(registry, "REASONS", ()) if code in phrases]
     totals = collections.Counter()
@@ -485,12 +589,17 @@ def _report(problems, seen, registry, rendered, as_json):
                           "registry": {code: phrases[code] for code in order},
                           "surfaces": {name: list(entries)
                                        for name, entries in surfaces.items()},
+                          "verdicts": list(fixtures),
                           "pages": pages}, indent=1, sort_keys=True))
         return
     verb = "PASS" if not problems else "FAIL"
     print(f"{verb} absence-registry: {len(surfaces)} surfaces, "
           f"{len(order)} fallback phrases, {len(seen)} seeded pages, "
           f"{len(problems)} problem(s)")
+    if fixtures:
+        print("census verdicts (one rendered sentence per case)")
+        for entry in fixtures:
+            print(f'  {entry["case"]:<14} "{entry["sentence"]}"')
     print("surfaces")
     for name, entries in surfaces.items():
         for sentence in entries:
@@ -577,11 +686,13 @@ def self_test(module_dir, fixture):
                             root / "wow-timeline" / "data")
             return root / "wow-site"
 
-        def run(copy):
-            done = subprocess.run(
-                [sys.executable, str(HERE), "--module-dir", str(copy),
-                 "--fixture", str(fixture)],
-                capture_output=True, text=True, cwd=str(ROOT))
+        def run(copy, verdicts=None):
+            command = [sys.executable, str(HERE), "--module-dir", str(copy),
+                       "--fixture", str(fixture)]
+            if verdicts is not None:
+                command += ["--verdicts", str(verdicts)]
+            done = subprocess.run(command, capture_output=True, text=True,
+                                  cwd=str(ROOT))
             return done.returncode, done.stdout + done.stderr
 
         # 0. The control: the tree as it stands is green, so a red canary is
@@ -625,6 +736,34 @@ def self_test(module_dir, fixture):
         failures += _expect(code != 0 and "no consumer" in output
                             and "spare" in output,
                             "an entry with no consumer turns it red", code, output)
+
+        # 4. The census verdicts: plant the two shapes the zero-rows rule
+        #    exists for. Each fixture is written to scratch first, so the
+        #    planted sentence is the defect and the clean control is not the
+        #    thing being corrupted.
+        clean_verdicts = verdict_fixtures(ROOT)
+
+        def planted(case, sentence, label):
+            nonlocal failures
+            copy = copy_tree("verdict-" + label)
+            fixtures = [dict(entry) for entry in clean_verdicts]
+            next(entry for entry in fixtures
+                 if entry["case"] == case)["sentence"] = sentence
+            path = tmp / (label + ".json")
+            path.write_text(json.dumps(fixtures, indent=2), encoding="utf-8")
+            code, output = run(copy, path)
+            return _expect(code != 0 and f"census-verdicts: {case}" in output,
+                           f"a planted {label} turns it red naming {case}",
+                           code, output)
+
+        # A zero-row table printed as "no table": empty is not missing.
+        failures += planted("zero-rows",
+                            _precedence().verdict_sentence("missing-table",
+                                                          "QuestObjective"),
+                            "zero-rows-no-table")
+        # A missing table's page naming no table at all.
+        failures += planted("missing-table", "the client census holds no table",
+                            "missing-table-no-name")
     if failures:
         print(f"FAIL self-test: {failures} canary/canaries not caught")
         return 1
@@ -642,6 +781,8 @@ def parse_args(argv):
     parser.add_argument("--self-test", action="store_true",
                         help="plant each defect and require the gate to catch it")
     parser.add_argument("--json", action="store_true", help="machine-readable output")
+    parser.add_argument("--verdicts", metavar="FIXTURES.json",
+                        help="override the census verdict fixtures (self-test)")
     return parser.parse_args(argv)
 
 
@@ -658,12 +799,13 @@ def main(argv=None):
     if args.self_test:
         return self_test(module_dir, fixture)
     try:
-        problems, seen, registry, rendered, _sg, _ctx = check(module_dir, fixture)
+        problems, seen, registry, rendered, _sg, _ctx, fixtures = check(
+            module_dir, fixture, args.verdicts)
     except Exception:
         import traceback
         traceback.print_exc()
         return 1
-    _report(problems, seen, registry, rendered, args.json)
+    _report(problems, seen, registry, rendered, args.json, fixtures)
     return 0 if not problems else 1
 
 
