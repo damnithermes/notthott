@@ -58,7 +58,8 @@ Usage:
     loot_vendor_diff.py --self-test
     loot_vendor_diff.py --replay testing/fixtures/loot-vendor/expected.json
     loot_vendor_diff.py --check-bindings
-    loot_vendor_diff.py --header
+    loot_vendor_diff.py --header          # the committed stock artifact's pin; no dump needed
+    loot_vendor_diff.py --dump <world.sql> --header
 
 `--export` writes `<root>/wow-sync/databases/server-loot/<dump stem>-<sha256[:12]>/`
 with `document.json` and `source.json`. Neither carries a clock, so re-reading one
@@ -1066,6 +1067,35 @@ def check_stock(document, path):
     return len(actual)
 
 
+def artifact_header(path):
+    """The committed stock artifact's own pin, read without the world dump.
+
+    `--header` is the proof gate's provenance command, and CI has no 15 GB dump,
+    so what it can honestly show is which dump and KB the committed pairs were
+    rebuilt from, pinned by sha256 — the same pin `--stock-check` compares a
+    rebuild against.
+    """
+    path = Path(path)
+    if not path.is_file():
+        raise Refused("stock_missing", f"{path} is not in the tree")
+    document = json.loads(path.read_text(encoding="utf-8"))
+    source = document.get("source") or {}
+    dump = source.get("dump") or {}
+    kb = source.get("kb") or {}
+    return {
+        "header": {
+            "source": (f"the committed stock artifact {path.name}, rebuilt "
+                       f"from the world dump {dump.get('file')} "
+                       f"({dump.get('sha256')}) against {kb.get('file')} "
+                       f"({kb.get('sha256')})"),
+            "build": source.get("build"),
+            "content_checked_at": source.get("content_checked_at"),
+            "tables": document.get("tables"),
+            "unlocated": document.get("unlocated"),
+        }
+    }
+
+
 # --- export ------------------------------------------------------------------
 
 def export_dir(dump_path):
@@ -1462,6 +1492,19 @@ def main(argv=None):
         except Refused as exc:
             print(f"BINDINGS FAIL {exc.code}: {exc.detail}", file=sys.stderr)
             return 2
+
+    if args.header and not args.dump:
+        path = (Path(args.stock_check) if args.stock_check
+                else ROOT / "wow-site/data/vendor-stock.json")
+        try:
+            print(json.dumps(artifact_header(path), indent=2))
+        except Refused as exc:
+            print(f"REFUSED {exc.code}: {exc.detail}", file=sys.stderr)
+            return 2
+        except (OSError, ValueError) as exc:
+            print(f"REFUSED stock_unreadable: {exc}", file=sys.stderr)
+            return 2
+        return 0
 
     if args.stock_export or args.stock_check:
         if not args.dump:
