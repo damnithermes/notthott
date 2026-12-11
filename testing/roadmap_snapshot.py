@@ -379,18 +379,57 @@ def resolve(root):
     return root / DOC, root / MATRIX, root / SNAPSHOT
 
 
-def write(root, now, board_db=None):
+def _emit(root, rows, generated_at):
+    """Build the document from `rows` and write it. The one writer both modes share."""
     doc_path, matrix_path, snapshot_path = resolve(root)
-    generated_at = now or datetime.now().astimezone().isoformat(timespec="seconds")
-    document = build(_read(doc_path), _read(matrix_path), read_board(board_path(board_db)),
+    document = build(_read(doc_path), _read(matrix_path), rows,
                      generated_at=generated_at, source_sha=git_source_sha(root))
     snapshot_path.parent.mkdir(parents=True, exist_ok=True)
     snapshot_path.write_text(snapshot_text(document), encoding="utf-8", newline="")
+    return snapshot_path, document
+
+
+def write(root, now, board_db=None):
+    generated_at = now or datetime.now().astimezone().isoformat(timespec="seconds")
+    snapshot_path, document = _emit(root, read_board(board_path(board_db)), generated_at)
     print(f"wrote {snapshot_path} ({len(document['items'])} items, "
           f"board {document['board']['board']}@"
           f"{document['board']['fingerprint'][:12]}, "
           f"source {document['source_sha'][:9]})")
     return 0
+
+
+def committed_fingerprint(root):
+    """The board fingerprint the committed snapshot carries, or None if unreadable."""
+    try:
+        document = json.loads((Path(root) / SNAPSHOT).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    board = document.get("board") if isinstance(document, dict) else None
+    return board.get("fingerprint") if isinstance(board, dict) else None
+
+
+def refresh(root, board_db=None, now=None):
+    """Rewrite the snapshot only when the board no longer hashes to it.
+
+    The board is mutable host state and this file is a snapshot of it, so the
+    loop that moves the board calls this after the move; a human's memory is
+    not a runner. An unchanged board is not a reason to write: `generated_at`
+    is a clock, and a rewrite per tick would churn a committed artefact with no
+    change behind it.
+
+    Silent on purpose — the caller that owns the loop reports the result, and
+    one of its modes emits JSON. Returns `(changed, before, after)`; raises
+    what `write` raises, so the caller can name the stale file.
+    """
+    rows = read_board(board_path(board_db))
+    after = fingerprint(rows)
+    before = committed_fingerprint(root)
+    if before == after:
+        return False, before, after
+    generated_at = now or datetime.now().astimezone().isoformat(timespec="seconds")
+    _emit(root, rows, generated_at)
+    return True, before, after
 
 
 def check(root):
@@ -593,6 +632,16 @@ def _plant_tree(base, doc=SELF_DOC, matrix=SELF_MATRIX, board=SELF_BOARD):
             raise SystemExit(f"self-test: {' '.join(command)} failed: "
                              f"{(done.stderr or done.stdout).strip()[:200]}")
     return base
+
+
+def fixture_tree(base):
+    """A throwaway tree `--write` accepts: doc, matrix, board and a fake origin.
+
+    Public because a caller that drives the refresh hook needs the same board
+    the projection was built from, and a copy of this fixture is the only board
+    a self-test may move.
+    """
+    return _plant_tree(base)
 
 
 def _run_child(root, *args):
