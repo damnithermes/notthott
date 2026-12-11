@@ -1,5 +1,5 @@
 diff --git a/testing/gates_parity.py b/testing/gates_parity.py
-index 2939f3bc..40f2318e 100644
+index 2939f3b..e32069f 100644
 --- a/testing/gates_parity.py
 +++ b/testing/gates_parity.py
 @@ -1,34 +1,39 @@
@@ -73,7 +73,7 @@ index 2939f3bc..40f2318e 100644
  
  # A step may be renamed only through an explicit, dated permit. The frozen
  # pre-refactor snapshot stays frozen: the permit is the visible record of a
-@@ -50,27 +58,214 @@ RENAMES = {
+@@ -50,27 +58,219 @@ RENAMES = {
          "lane now reports a delta and proves the mechanism"),
  }
  
@@ -96,6 +96,10 @@ index 2939f3bc..40f2318e 100644
 +        "2026-12-10: CI hardening PR #365 — the item-sweep lane was wired to "
 +        "the addon and given its own pipeline step; it is a permitted addition "
 +        "to the frozen 57-step fixture, not a dropped legacy lane"),
++    "exploration-capture-names-rects-or-refuses-completeness": (
++        "2026-12-11: card t_6a863080 — the exploration capture lane was added "
++        "to the registry with no ci.yml step (the pinned highway --full witness "
++        "runs the registry), so it is a permitted addition to the frozen fixture"),
 +}
 +
 +# The grouped / witness commands, pinned command for command. The shared receipt
@@ -121,7 +125,8 @@ index 2939f3bc..40f2318e 100644
 +# really runs in CI. `hardened_problems` refuses a hardened workflow that drops
 +# the witness, so this exemption is fail-closed and visible rather than silent.
 +COMMIT_IDENTITY_LANE = "commit-identity-no-trailer-credits-an-address-we-do-not-own"
-+WITNESS_LANES = frozenset({COMMIT_IDENTITY_LANE})
++EXPLORATION_LANE = "exploration-capture-names-rects-or-refuses-completeness"
++WITNESS_LANES = frozenset({COMMIT_IDENTITY_LANE, EXPLORATION_LANE})
 +
  LANE_STATUSES = {"pass", "cached", "skip", "fail", "timeout", "crash"}
 +NOOP_RUN_RE = re.compile(r"^(?:echo\b|true\b|:)(?:\s|$)")
@@ -297,7 +302,7 @@ index 2939f3bc..40f2318e 100644
      for j in range(i, len(text)):
          if text[j] == "(":
              depth += 1
-@@ -78,19 +273,70 @@ def check_permit_names():
+@@ -78,19 +278,70 @@ def check_permit_names():
              depth -= 1
              if depth == 0:
                  break
@@ -373,7 +378,7 @@ index 2939f3bc..40f2318e 100644
          return "grouped"
      return "unknown"
  
-@@ -101,8 +347,12 @@ def registry_problems(old):
+@@ -101,8 +352,12 @@ def registry_problems(old):
      Returns (problems, notes, lanes, by_name)."""
      problems, notes = [], []
      lanes = {l["id"]: l for l in gates.ALL}
@@ -388,7 +393,7 @@ index 2939f3bc..40f2318e 100644
  
      by_name = {l["name"]: l for l in gates.ALL}
      if len(by_name) != len(gates.ALL):
-@@ -132,6 +382,12 @@ def registry_problems(old):
+@@ -132,6 +387,12 @@ def registry_problems(old):
          want_id = ci_steps.unique_ids(old)[old.index(s)]
          if l["id"] != want_id and not permit:
              problems.append(f"lane id renamed (orphans census/permit keys): {l['id']} != {want_id}")
@@ -401,7 +406,7 @@ index 2939f3bc..40f2318e 100644
      for l in gates.ALL:
          if l["name"] not in {s["name"] for s in old} and l["id"] not in permitted_new_ids:
              problems.append(f"lane has no CI step: {l['id']}")
-@@ -178,6 +434,150 @@ def grouped_problems(new):
+@@ -178,6 +439,150 @@ def grouped_problems(new):
      return problems
  
  
@@ -552,7 +557,7 @@ index 2939f3bc..40f2318e 100644
  def receipt_problems(doc, require_execution=None):
      """The run's own JSON, against the registry, in both directions.
  
-@@ -236,13 +636,114 @@ def _fake_receipt(ids, **overrides):
+@@ -236,13 +641,114 @@ def _fake_receipt(ids, **overrides):
      return doc
  
  
@@ -669,7 +674,7 @@ index 2939f3bc..40f2318e 100644
      checks.append(("a receipt carrying exactly the registry is green",
                     receipt_problems(_fake_receipt(want), require_execution=True) == []))
  
-@@ -286,7 +787,193 @@ def self_test():
+@@ -286,7 +792,194 @@ def self_test():
      p = receipt_problems(_fake_receipt(want, header={"source": "elsewhere"}), require_execution=True)
      checks.append(("a receipt from another source is refused", any("source" in x for x in p)))
  
@@ -802,8 +807,9 @@ index 2939f3bc..40f2318e 100644
 +    if landed and f"run: {WITNESS_RUN}\n" in landed:
 +        no_witness = landed.replace(f"run: {WITNESS_RUN}\n", "run: echo no-witness\n")
 +        p = hardened_problems(parse_workflow_jobs(no_witness), no_witness)
-+        checks.append(("hardened shape without the highway witness refuses witness-only lanes",
-+                       any("witness" in x and COMMIT_IDENTITY_LANE in x for x in p)))
++        for witness_lane in sorted(WITNESS_LANES):
++            checks.append((f"hardened shape without the highway witness refuses {witness_lane}",
++                           any("witness" in x and witness_lane in x for x in p)))
 +
 +    return [f"parity self-test: {name}" for name, passed in checks if not passed]
 +
@@ -864,7 +870,7 @@ index 2939f3bc..40f2318e 100644
  
  
  def main(argv=None):
-@@ -294,14 +981,18 @@ def main(argv=None):
+@@ -294,14 +987,18 @@ def main(argv=None):
      never inherit the caller's own command line."""
      p = argparse.ArgumentParser(description="the pipeline/registry gate")
      p.add_argument("--receipt", metavar="PATH",
@@ -886,7 +892,7 @@ index 2939f3bc..40f2318e 100644
          for f in failures:
              print(f"  FAIL  {f}")
          print("VERDICT:", "RED" if failures else "GREEN")
-@@ -309,39 +1000,53 @@ def main(argv=None):
+@@ -309,39 +1006,53 @@ def main(argv=None):
  
      problems = []
      old = ci_steps.old_steps()
@@ -960,7 +966,7 @@ index 2939f3bc..40f2318e 100644
  
      if args.receipt:
          try:
-@@ -359,12 +1064,21 @@ def main(argv=None):
+@@ -359,12 +1070,21 @@ def main(argv=None):
          return 1
      for n in notes:
          print(f"  note: {n}")
