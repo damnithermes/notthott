@@ -270,9 +270,13 @@ What this refuses:
   flips-refusals     a refused margin request is the engine's named code on a
                      409, never a table of unpriced crafts
   flip-scan-page     /flip-scan draws its matches and the floor it applied; an
-                     empty screen says the filter found nothing
+                     empty screen says the filter found nothing; the same page
+                     carries the vendor section over one snapshot, and the
+                     /vendor-watch alias answers its bytes
   vendor-watch-page  /vendor-watch draws the flips with the vendor source and
-                     its own age; an undated price file is a named refusal
+                     its own age; one section refusing by name (an undated
+                     price file, a missing flip engine) leaves the other
+                     section drawn at 200, and 409 is for both refusing
   provenance-agreement a page cannot state a stamp and deny it: on every page
                      whose own copy carries a snapshot, build or fetch stamp,
                      no provenance detail on that page may say the same stamp
