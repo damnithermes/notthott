@@ -448,6 +448,20 @@ def read_only_findings(source: str, path: str) -> list[str]:
             for m in MUTATORS.finditer(source)]
 
 
+def header() -> int:
+    """The provenance of this harness's answer, as a JSON document."""
+    import json as _json
+    print(_json.dumps({
+        "source": ("testing/fixtures/addon: three hand-written stubs of the C_Traits "
+                   "answers and the real addon files under "
+                   "wow-character/router/notthott/Notthott; no client capture"),
+        "build": "no client build: the fixtures are invented, not read",
+        "generated_at": "2026-12-10",
+        "content_checked_at": "2026-12-10",
+    }, indent=2))
+    return 0
+
+
 def run_cases(fixtures_dir: Path, addon_dir: Path, cases=None) -> int:
     lua, description, refusals = lua_interpreter()
     print(f"LUA {description}")
@@ -610,20 +624,7 @@ def main() -> int:
         print("PASS bindings: fixtures and addon sources resolve")
         return 0
     if args.header:
-        import json as _json
-        print(_json.dumps({
-            "script": "testing/addon_harness.py",
-            "content_checked_at": "2026-12-10",
-            "source": "wow-character/router/notthott/Notthott/LegacyDiscovery.lua",
-            "reads": {
-                "fixtures": {"path": "testing/fixtures/addon/", "varies": False,
-                             "why": "the stubbed C_Traits answers are the inputs"},
-                "addon": {"path": "wow-character/router/notthott/Notthott/", "varies": False,
-                          "why": "the real addon files are loaded, read-only"},
-            },
-            "writes": [],
-        }, indent=2))
-        return 0
+        return header()
     if args.self_test:
         return self_test()
     try:
