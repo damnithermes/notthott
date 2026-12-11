@@ -644,14 +644,18 @@ def _receipt(receipt):
 
 def _footer(block, out):
     out.append('<footer class="site">')
-    release = block.get("release") or {}
-    if release.get("line"):
-        out.append('<p class="release">' + _esc(release["line"]) + '</p>')
-    receipt = block.get("receipt")
-    if receipt:
-        receipt_html = _receipt(receipt)
-        if receipt_html:
-            out.append(receipt_html)
+    # A quiet front-door footer draws only the lines it was given. The
+    # projected receipt and release identity are the proof pages' job, so the
+    # renderer refuses them here even if an annotator ever attaches one.
+    if not block.get("quiet"):
+        release = block.get("release") or {}
+        if release.get("line"):
+            out.append('<p class="release">' + _esc(release["line"]) + '</p>')
+        receipt = block.get("receipt")
+        if receipt:
+            receipt_html = _receipt(receipt)
+            if receipt_html:
+                out.append(receipt_html)
     for line in block.get("lines") or []:
         if isinstance(line, dict):
             text = line.get("text")
