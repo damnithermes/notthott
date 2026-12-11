@@ -316,13 +316,30 @@ def landed_card_ids() -> set[str]:
     return set(re.findall(r"\bt_[0-9a-f]{8}\b", text))
 
 
+def main_trees() -> set[str]:
+    """Every tree commit reachable from origin/main.
+
+    A squash or a merge rewrites the branch commit, so the hash never survives to
+    main; the tree does. Content identical to something main carries has landed
+    whatever its commit hash says.
+    """
+    out = subprocess.run(["git", "-C", str(REPO), "log", "origin/main", "--format=%T"],
+                         capture_output=True, text=True).stdout
+    return set(out.split())
+
+
 def commit_claims(cards: list[dict]) -> dict[str, str]:
-    """Map each sha a summary cites to 'on-main', 'landed-elsewhere' or 'local-only'.
+    """Map each sha a summary cites to 'on-main', 'landed-elsewhere',
+    'landed-on-main-tree' or 'local-only'.
 
     This repo squash-merges, so a branch commit is never an ancestor of main even
-    when its work landed. Exact subject equality against main's history is what
-    separates "squashed in" from "never pushed"; merge commits are skipped
-    because a sync merge says nothing about where the work went.
+    when its work landed. Exact subject equality against main's history is one
+    way to see "squashed in"; tree equality is the other, and the only one that
+    catches a merge that kept the gated head's tree byte-for-byte. Merge commits
+    are skipped because a sync merge says nothing about where the work went.
+
+    Residual: a local revert whose tree matches an older main tree reads as
+    landed, though the work it reverts is gone at main's head.
     """
     shas = set()
     for card in cards:
@@ -333,6 +350,7 @@ def commit_claims(cards: list[dict]) -> dict[str, str]:
         ["git", "-C", str(REPO), "log", "origin/main", "--format=%s"],
         capture_output=True, text=True).stdout.splitlines()}
     verdict = {}
+    trees = None
     for sha in shas:
         if subprocess.run(["git", "-C", str(REPO), "cat-file", "-e", sha + "^{commit}"],
                           capture_output=True).returncode != 0:
@@ -349,7 +367,14 @@ def commit_claims(cards: list[dict]) -> dict[str, str]:
             continue
         subject = subprocess.run(["git", "-C", str(REPO), "log", "-1", "--format=%s", sha],
                                  capture_output=True, text=True).stdout.strip()
-        verdict[sha] = "landed-elsewhere" if subject and subject in main_subjects else "local-only"
+        if subject and subject in main_subjects:
+            verdict[sha] = "landed-elsewhere"
+            continue
+        tree = subprocess.run(["git", "-C", str(REPO), "rev-parse", sha + "^{tree}"],
+                              capture_output=True, text=True).stdout.strip()
+        if trees is None:
+            trees = main_trees()
+        verdict[sha] = "landed-on-main-tree" if tree and tree in trees else "local-only"
     return verdict
 
 
@@ -483,6 +508,10 @@ def self_test() -> int:
           run([{"id": "t_c", "status": "done", "assignee": "default", "completed_at": 99_000.0,
                 "summary": "landed as abc12345 on main"}],
               commits={"abc12345": "on-main"}) == [])
+    check("a done card citing a head whose tree landed keeps quiet",
+          run([{"id": "t_c", "status": "done", "assignee": "default", "completed_at": 99_000.0,
+                "summary": "head=abc12345, tree identical to the merge on main"}],
+              commits={"abc12345": "landed-on-main-tree"}) == [])
     check("a done card named by a commit on main is silent even when it cites its branch head",
           run([{"id": "t_c", "status": "done", "assignee": "default", "completed_at": 99_000.0,
                 "summary": "head=abc12345 merge=def67890"}],
