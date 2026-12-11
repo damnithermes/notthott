@@ -252,9 +252,11 @@ a removed unit is visible instead of silently dangling.
 The service runs from a **dedicated worktree pinned to origin/main**, not from the
 primary checkout, because the primary checkout is often sitting on some branch
 and an alarm that runs whatever branch is checked out can be switched off by
-accident. The tick refreshes that worktree on every run (`git -C ~/notthott-main
-reset --hard origin/main`, the same origin/main the tick itself extracts from), so
-the watchdog and the loop it watches run the same commit.
+accident. The unit's own `ExecStartPre` fetches and resets that worktree to
+origin/main on every tick (`git -C ~/notthott-main reset --hard origin/main`,
+the same origin/main the tick itself extracts from), so the watchdog and the loop
+it watches run the same commit. A fetch failure is tolerated on purpose: the
+assess still runs against the tree it has.
 
 ```bash
 git -C ~/notthott worktree add -q --detach ~/notthott-main origin/main

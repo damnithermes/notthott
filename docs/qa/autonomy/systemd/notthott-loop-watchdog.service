@@ -10,11 +10,19 @@ Type=oneshot
 Environment=HOME=%h
 Environment=NOTTHOTT_HOME=%h/notthott-main
 Environment=PATH=%h/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-# A dedicated worktree pinned to origin/main, refreshed by the tick. The primary
-# checkout is often sitting on some branch, and an alarm that runs whatever
-# branch is checked out is an alarm that can be switched off by accident: a
-# branch without this file makes the unit fail on every tick, which is silent in
-# exactly the way this watchdog exists to prevent.
+# A dedicated worktree pinned to origin/main. The primary checkout is often
+# sitting on some branch, and an alarm that runs whatever branch is checked out
+# is an alarm that can be switched off by accident: a branch without this file
+# makes the unit fail on every tick, which is silent in exactly the way this
+# watchdog exists to prevent.
+#
+# The worktree follows origin/main before every assess. An alarm running stale
+# code reports defects that were fixed and misses the ones that were not: this
+# unit once assessed a tree two commits behind, so a repaired false positive kept
+# firing. A failed fetch is tolerated (leading `-`) so an offline host still
+# assesses the tree it has; a dead alarm would be the worse failure.
+ExecStartPre=-/usr/bin/git -C %h/notthott-main fetch --quiet --prune origin
+ExecStartPre=-/usr/bin/git -C %h/notthott-main reset --hard --quiet origin/main
 #
 # --assess completes and exits 0 whether or not it found anything; it exits 1
 # only when the watchdog itself could not complete or the alert could not be
