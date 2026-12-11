@@ -101,7 +101,13 @@ DATA_CUTOFF = 1796523294
 # row whose terms change is edited rather than appended. Until the append-only
 # rule is written down where contributors read it, declaring it is a genuine
 # collision.
-SHARED_APPEND_ONLY = frozenset({"CHANGELOG.md"})
+# One fragment file per card, so two branches touching `changelog.d/` write
+# different files and never conflict. `CHANGELOG.md` is folded at release and
+# is kept for the older cards that still name it. The golden directory is the
+# same shape: one file per page, each blessed through site_gates --bless, and
+# two cards blessing different pages do not touch the same bytes.
+SHARED_APPEND_ONLY = frozenset({"CHANGELOG.md", "changelog.d",
+                                   "testing/fixtures/chat-read-model/golden"})
 
 # A card that claims a merge has to quote the evidence `testing/merge_pr.py`
 # printed. `AGENTS.md` makes that script the only merge path: `gh pr merge`
