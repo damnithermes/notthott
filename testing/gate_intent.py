@@ -103,7 +103,7 @@ def assess(lanes, rows, root, discover=True):
 def workflow_gates(root):
     """Only the signed-set supplement; do not pretend it is in LANES."""
     text = (root / ".github/workflows/ci.yml").read_text()
-    return [{"id": "signed_set_check", "cmd": "python3 testing/signed_set_check.py --check"}] if re.search(
+    return [{"id": "signed_set_check", "cmd": "python3 testing/signed_set_check.py --check .github/workflows/ci.yml docs/intent/ci-rebuild/ruleset.json"}] if re.search(
         r"\bpython3?\s+testing/signed_set_check\.py\s+--check\b", text) else []
 
 
