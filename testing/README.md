@@ -44,9 +44,12 @@ python3 testing/roadmap_gate.py --check-board
 ```
 
 The owner runs the refresh, or the integration card does before it merges a
-branch that carries the snapshot. It is deliberately not a cron job: a recurring
-job is the owner's to grant through `hermes cron`, and a card that arms one is
-owning a control plane nobody asked it to.
+branch that carries the snapshot. The hourly census also does it: a run that
+created a card refreshes the projection in that same run, after the board write,
+and a refresh it cannot complete exits 3 naming `wow-site/data/roadmap.json`
+rather than reporting a green hour over a stale projection. A run that created
+no card writes nothing at all — no rewrite with a fresh `generated_at` — so the
+hook is not a churn source.
 
 `--check` is the CI half: it rebuilds everything the doc and the matrix decide
 and refuses a stale `doc_sha256`, an item out of doc order, a bullet that is not
@@ -59,7 +62,8 @@ status the public mapping reaches (`running`/`review` → `building`,
 `ready`/`todo`/`scheduled` → `next`, `blocked` → `next` with the fixed note
 `waiting on data or a decision`, `triage` → `considering`), and the board's rows
 must still hash to the snapshot's fingerprint. A board edit makes the snapshot
-stale by design; regenerate it. On a machine with no board database this exits 2
+stale by design, and the loop that makes the edit refreshes it; regenerate it by
+hand only outside that loop. On a machine with no board database this exits 2
 with `board database not found at <path>`, never 0.
 
 The board is read with sqlite3, read-only, from `$HERMES_KANBAN_DB` (or

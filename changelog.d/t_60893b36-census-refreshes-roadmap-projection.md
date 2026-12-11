@@ -1,0 +1,3 @@
+### Fixed
+
+- **The census refreshes the roadmap projection in the run that moves the board.** `wow-site/data/roadmap.json` is a snapshot of a mutable board, so `roadmap_gate.py --check-board` went red minutes after every census filing until a human remembered `roadmap_snapshot.py --write` — seen twice in one hour on 2026-12-10. A census run that creates a card now refreshes the projection after the board write, in the same run, and reports the digest movement in the census report. A refresh it cannot complete exits 3 naming the stale file instead of reporting a green hour; a run that creates no card writes nothing, so the hook adds no churn. The write lands in the working checkout rather than the deploy extract, which `git archive` replaces on the next tick.

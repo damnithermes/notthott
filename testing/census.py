@@ -42,8 +42,15 @@ the rest of the night's defects still file. An empty collector set files the
 same way, because "nothing ran" is not "checked and clean". Only `Exception`
 is caught: `KeyboardInterrupt` and `SystemExit` reach the process.
 
+The board is mutable host state and `wow-site/data/roadmap.json` is a committed
+snapshot of it, so the loop that moves the board refreshes the projection in
+the same run, after the write. A card created and a projection left stale is a
+gate nobody is told about: a refresh that fails exits 3 naming the file, and a
+run that created no card does not touch it at all.
+
 Exit codes: 0 clean, 1 findings filed (or found, for --tree), 2 usage, 3 could
-not run (no server, no gh auth, an unreadable config). A collector that raises
+not run (no server, no gh auth, an unreadable config, or a board move it could
+not project). A collector that raises
 is filed like any other finding and the run continues; only a census that
 could not run at all is exit 3. A report-only `--live` run exits 0: nothing
 was filed, so there is nothing for the scheduler to deliver. Cron treats a
@@ -94,6 +101,7 @@ DEFAULT_BOARD = "notthott"
 DEFAULT_CARD_CAP = 3
 DEFAULT_CARD_PRIORITY = 2
 GATE_CRASH = "census:gate-crash"
+PROJECTION = Path("wow-site") / "data" / "roadmap.json"
 FINGERPRINT_RE = re.compile(r"<!-- census-fingerprint: ([0-9a-f]{16}) -->")
 KEY_RE = re.compile(r"<!-- census-key: (census:.*?) -->")
 SOURCE_RE = re.compile(r"<!-- census-source: (.*?) -->")
@@ -858,7 +866,7 @@ def verify_card_keys(created, groups):
                 f"did not compute; computed: {sorted(expected)}")
 
 
-def apply(state, findings, source, healthy, args, cfg):
+def apply(state, findings, source, healthy, args, cfg) -> dict:
     """File, comment, close and create cards; return the actions and exit code."""
     actions = {"filed": [], "already_open": [], "updated": [], "closed": [],
                "cards_created": [], "card_cap_reached": [], "card_errors": []}
@@ -976,6 +984,74 @@ def apply(state, findings, source, healthy, args, cfg):
     return actions
 
 
+def projection_root(root, explicit=""):
+    """The checkout whose committed projection a board move has to refresh.
+
+    The board is host state, but the projection is a committed file. The hourly
+    census runs from the deploy extract (`git archive <pin>`, no `.git`), where
+    a write would only be thrown away by the next deploy tick, so the working
+    checkout is the target. An explicit path wins (a worker's own worktree, a
+    self-test fixture); then `$NOTTHOTT_REPO`; then the tree the census runs
+    from when it is itself a checkout; then `~/notthott`, the canonical one.
+    """
+    if explicit:
+        candidate = Path(explicit).expanduser()
+        if not (candidate / PROJECTION).is_file():
+            raise Unreadable(
+                f"--projection-root {candidate} holds no {PROJECTION}")
+        return candidate
+    candidates = []
+    env = os.environ.get("NOTTHOTT_REPO")
+    if env:
+        candidates.append(Path(env).expanduser())
+    candidates.append(Path(root))
+    candidates.append(Path.home() / "notthott")
+    looked = []
+    for candidate in candidates:
+        if str(candidate) in looked:
+            continue
+        looked.append(str(candidate))
+        if (candidate / ".git").exists() and (candidate / PROJECTION).is_file():
+            return candidate
+    raise Unreadable(
+        f"the board moved but no checkout holding {PROJECTION} was found "
+        f"(looked in {', '.join(looked)}); the projection is stale and needs "
+        f"`python3 testing/roadmap_snapshot.py --write`")
+
+
+def board_database(args, cfg):
+    """The database this run's cards went into: --board-db, the env, else the slug's."""
+    explicit = getattr(args, "board_db", "") or os.environ.get("HERMES_KANBAN_DB")
+    if explicit:
+        return str(Path(explicit).expanduser())
+    return str(Path.home() / ".hermes" / "kanban" / "boards" / cfg.board / "kanban.db")
+
+
+def refresh_projection(args, cfg, actions):
+    """Refresh the projection the cards this run created just made stale.
+
+    Only a created card moves the board: a refused card and the daily cap write
+    nothing, and neither gets here. The refresh compares the board's hash with
+    the committed one, so a run whose board already matches is a no-op rather
+    than a rewrite with a new `generated_at`. A failure is the census's own —
+    the caller exits 3 naming the file — never a green run over a projection
+    that no longer matches the board it shows.
+    """
+    import roadmap_snapshot
+
+    root = projection_root(Path(args.root), getattr(args, "projection_root", "") or "")
+    path = root / PROJECTION
+    try:
+        changed, before, after = roadmap_snapshot.refresh(
+            root, board_database(args, cfg))
+    except (roadmap_snapshot.RoadmapError, OSError) as exc:
+        raise Unreadable(
+            f"the census created {len(actions['cards_created'])} card(s) but "
+            f"{path} is stale and could not be refreshed: {exc}") from exc
+    return {"path": str(path), "root": str(root), "changed": changed,
+            "before": before or "", "after": after}
+
+
 def _days_old(stamp):
     try:
         moment = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(
@@ -1011,6 +1087,12 @@ def human_report(mode, source, findings, healthy, actions, notes, crashed=False)
     for row in actions.get("card_errors", []):
         lines.append(f"  card refused: #{row['issue']} ({row['key']}) — "
                      f"{row['detail']}")
+    projection = actions.get("projection")
+    if projection:
+        movement = "refreshed" if projection["changed"] else "already current"
+        lines.append(f"  projection: {projection['path']} {movement} "
+                     f"({projection['before'][:12] or 'none'} -> "
+                     f"{projection['after'][:12]})")
     if not healthy:
         if crashed:
             lines.append("  a collector crashed; its census:gate-crash finding "
@@ -1124,6 +1206,20 @@ if "create" in args:
             "idempotency_key": key, "title": args[-1],
             "body": sys.stdin.read() if "--body-file" in args else ""}
     data["cards"].append(card); store.write_text(json.dumps(data, indent=2))
+    # The real CLI writes the card into the board database; a fake that only
+    # wrote a JSON store could never move a fingerprint, and the refresh hook
+    # is exactly what reads it.
+    board_db = os.environ.get("CENSUS_FAKE_HERMES_BOARD_DB", "")
+    if board_db:
+        import sqlite3
+        connection = sqlite3.connect(board_db)
+        try:
+            connection.execute(
+                "INSERT OR REPLACE INTO tasks (id, status, title) VALUES (?, ?, ?)",
+                (card["id"], "ready", card["title"]))
+            connection.commit()
+        finally:
+            connection.close()
     print(json.dumps({"id": card["id"]})); sys.exit(0)
 sys.exit(f"fake hermes: unhandled {args}")
 '''
@@ -1152,7 +1248,7 @@ def self_test():
     failures = 0
     canaries = []
 
-    def check(label, condition, detail=""):
+    def check(label, condition, detail=None):
         nonlocal failures
         canaries.append(label)
         if condition:
@@ -1484,6 +1580,18 @@ def self_test():
             check("nothing from the crashed run is closed",
                   all(row["state"] == "open" for row in store), str(store))
 
+        # The projection hook's fixtures: a real sqlite board behind the fake
+        # CLI, so a created card moves a fingerprint the way the live board
+        # does, and a throwaway checkout that holds the projection.
+        import roadmap_snapshot
+        projection = roadmap_snapshot.fixture_tree(tmp / "projection")
+        projection_db = projection / "board.db"
+        projection_file = projection / "wow-site" / "data" / "roadmap.json"
+        quiet = io.StringIO()
+        with contextlib.redirect_stdout(quiet):
+            roadmap_snapshot.write(projection, roadmap_snapshot.FIXED_NOW,
+                                   str(projection_db))
+
         # The same crash through the real entry point must file, not exit 3.
         Path(os.environ["CENSUS_FAKE_GH_STORE"]).write_text(
             json.dumps({"next": 2000, "issues": []}))
@@ -1495,7 +1603,9 @@ def self_test():
                                "--file-issues", "--close-fixed",
                                "--state", str(tmp / "cli-state.json"),
                                "--gh", str(gh), "--hermes", str(hermes),
-                               "--root", str(tmp)])
+                               "--root", str(tmp),
+                               "--projection-root", str(projection),
+                               "--board-db", str(projection_db)])
         cli_report = cli_stdout.getvalue()
         cli_store = issues()
         check("the real entry point files a crash instead of exiting 3",
@@ -1505,6 +1615,111 @@ def self_test():
         check("the real entry point filed the crash",
               any("census:gate-crash:link_findings" in row["body"]
                   for row in cli_store), str(cli_store))
+
+        # --------------------------- a created card refreshes the projection
+        # The board is host state and `wow-site/data/roadmap.json` is a snapshot
+        # of it: a run that creates a card has to refresh it in the same run, or
+        # `--check-board` is red until somebody remembers `--write`.
+        Path(os.environ["CENSUS_FAKE_GH_STORE"]).write_text(
+            json.dumps({"next": 3000, "issues": []}))
+        before_fingerprint = roadmap_snapshot.committed_fingerprint(projection)
+        before_bytes = projection_file.read_bytes()
+        landed = Finding("link:roadmap-routes", "/roadmap",
+                         "/roadmap answers 404", klass="404")
+        os.environ["CENSUS_FAKE_HERMES_BOARD_DB"] = str(projection_db)
+        hook_out = io.StringIO()
+        with patched(reachable=reachable_ok,
+                     link_findings=lambda base, root: [landed],
+                     refusal_findings=none, read_findings=none):
+            with contextlib.redirect_stdout(hook_out):
+                hook_rc = main(["--live", "http://fixture.invalid",
+                                "--file-issues", "--close-fixed",
+                                "--state", str(tmp / "hook-state.json"),
+                                "--gh", str(gh), "--hermes", str(hermes),
+                                "--root", str(tmp),
+                                "--projection-root", str(projection),
+                                "--board-db", str(projection_db)])
+        os.environ.pop("CENSUS_FAKE_HERMES_BOARD_DB", None)
+        after_fingerprint = roadmap_snapshot.committed_fingerprint(projection)
+        after_bytes = projection_file.read_bytes()
+        check("a card created by the entry point moves the board's digest",
+              hook_rc == 1 and before_fingerprint != after_fingerprint,
+              f"rc={hook_rc} {before_fingerprint} -> {after_fingerprint}")
+        check("the run refreshed the projection in the same run",
+              after_bytes != before_bytes
+              and "projection: " in hook_out.getvalue()
+              and "refreshed" in hook_out.getvalue(),
+              hook_out.getvalue()[-400:])
+
+        gate = subprocess.run(
+            [sys.executable, str(TESTING / "roadmap_gate.py"),
+             "--root", str(projection), "--check-board",
+             "--board-db", str(projection_db)],
+            capture_output=True, text=True)
+        check("--check-board passes on the board the census just touched",
+              gate.returncode == 0 and "PASS board-fingerprint" in gate.stdout,
+              f"rc={gate.returncode} {(gate.stdout + gate.stderr)[-400:]}")
+        snapshot_check = subprocess.run(
+            [sys.executable, str(TESTING / "roadmap_snapshot.py"),
+             "--root", str(projection), "--check"],
+            capture_output=True, text=True)
+        check("--check is green without anybody running --write",
+              snapshot_check.returncode == 0
+              and "PASS - the snapshot matches a rebuild" in snapshot_check.stdout,
+              f"rc={snapshot_check.returncode} "
+              f"{(snapshot_check.stdout + snapshot_check.stderr)[-400:]}")
+
+        # The churn guard: a run that creates no card leaves the file alone, so
+        # an hourly loop is not a rewrite with a fresh `generated_at`.
+        churn_out = io.StringIO()
+        with patched(reachable=reachable_ok,
+                     link_findings=lambda base, root: [landed],
+                     refusal_findings=none, read_findings=none):
+            with contextlib.redirect_stdout(churn_out):
+                churn_rc = main(["--live", "http://fixture.invalid",
+                                 "--file-issues", "--close-fixed",
+                                 "--state", str(tmp / "hook-state.json"),
+                                 "--gh", str(gh), "--hermes", str(hermes),
+                                 "--root", str(tmp),
+                                 "--projection-root", str(projection),
+                                 "--board-db", str(projection_db)])
+        check("a run that creates no card rewrites nothing",
+              churn_rc == 0 and projection_file.read_bytes() == after_bytes
+              and "projection: " not in churn_out.getvalue(),
+              f"rc={churn_rc} {churn_out.getvalue()[-300:]}")
+
+        # A projection that cannot be refreshed fails the run by name, never a
+        # green run over a board it no longer shows.
+        broken = roadmap_snapshot.fixture_tree(tmp / "broken")
+        broken_db = broken / "board.db"
+        with contextlib.redirect_stdout(quiet):
+            roadmap_snapshot.write(broken, roadmap_snapshot.FIXED_NOW,
+                                   str(broken_db))
+        (broken / "docs" / "roadmap.md").unlink()
+        Path(os.environ["CENSUS_FAKE_GH_STORE"]).write_text(
+            json.dumps({"next": 4000, "issues": []}))
+        os.environ["CENSUS_FAKE_HERMES_BOARD_DB"] = str(broken_db)
+        broken_out = io.StringIO()
+        with patched(reachable=reachable_ok,
+                     link_findings=lambda base, root: [
+                         Finding("link:roadmap-routes", "/roadmap",
+                                 "/roadmap answers 500", klass="500")],
+                     refusal_findings=none, read_findings=none):
+            with contextlib.redirect_stdout(broken_out):
+                broken_rc = main(["--live", "http://fixture.invalid",
+                                  "--file-issues", "--close-fixed",
+                                  "--state", str(tmp / "broken-state.json"),
+                                  "--gh", str(gh), "--hermes", str(hermes),
+                                  "--root", str(tmp),
+                                  "--projection-root", str(broken),
+                                  "--board-db", str(broken_db)])
+        os.environ.pop("CENSUS_FAKE_HERMES_BOARD_DB", None)
+        check("a stale projection that cannot be refreshed is exit 3",
+              broken_rc == 3, f"rc={broken_rc} {broken_out.getvalue()[-300:]}")
+        check("the failure names the stale file",
+              "wow-site/data/roadmap.json" in broken_out.getvalue()
+              and "could not be refreshed" in broken_out.getvalue(),
+              broken_out.getvalue()[-400:])
 
         with patched(reachable=reachable_ok, link_findings=boom,
                      refusal_findings=none, read_findings=none):
@@ -1647,6 +1862,14 @@ def parse_args(argv=None):
     parser.add_argument("--gh", default=os.environ.get("NOTTHOTT_CENSUS_GH", "gh"))
     parser.add_argument("--hermes", default=os.environ.get("NOTTHOTT_CENSUS_HERMES",
                                                           "hermes"))
+    parser.add_argument("--projection-root", default="",
+                        help="the checkout whose wow-site/data/roadmap.json a "
+                             "board move refreshes (default: $NOTTHOTT_REPO, "
+                             "then this tree, then ~/notthott)")
+    parser.add_argument("--board-db", default="",
+                        help="the board database the projection is refreshed "
+                             "against (default: $HERMES_KANBAN_DB, else the "
+                             "board slug's path under ~/.hermes/kanban/boards)")
     parser.add_argument("--run-id", help=argparse.SUPPRESS)
     return parser.parse_args(argv)
 
@@ -1685,6 +1908,8 @@ def main(argv=None):
         if args.file_issues or args.close_fixed:
             actions = apply(state, findings, source, healthy, args, cfg)
             state.save()
+            if actions.get("cards_created"):
+                actions["projection"] = refresh_projection(args, cfg, actions)
         else:
             state.document["last_run"] = args.run_id
             state.save()
