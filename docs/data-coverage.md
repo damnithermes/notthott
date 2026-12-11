@@ -90,6 +90,7 @@ can read the client and get most of its answer elsewhere.
 | about | prose | no data | no data | One page of fixed prose from the site's own content. |
 | thanks | prose | no data | no data | Credits are a committed list; nothing is looked up. |
 | how | prose + code | no data | no data | The page describes the pipeline the code runs; it reads no dataset of its own. |
+| prove | capability receipts | no data | no data | The page reads the committed construction receipts (`wow-site/data/receipts.json`, projected from `wow-site/CAPABILITIES.md` and `docs/design-system.md`), not game data. The client holds nothing about how a page is assembled, and the page claims construction only, never an individual game value. |
 | gaps | gap ledger | no data | no data | The page reads the committed gap mirror and the board, not a client table. |
 | stats | read-model | no data | no data | Counts live from the read model at its `read_model_meta.built_at` stamp: totals over `r_items`, `r_quests`, `r_npcs`, `r_spells`, `r_sets`, plus `r_items.quality`, `r_items.item_class`, `r_items.sell_price_copper`, `r_items.starts_quest` coverage and `r_sets.profession`; no client table is read. |
 | roadmap | prose + board | no data | no data | The roadmap is the capability matrix and the board's card states. |
