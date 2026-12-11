@@ -9,7 +9,7 @@
       "name": "notthott",
       "label": "addon fork",
       "fork": true,
-      "version": "0.28.0",
+      "version": "0.28.1",
       "licence": "GPL-3.0",
       "upstream": "https://github.com/Piekario/wow-mcp",
       "upstream_base": {
@@ -25,7 +25,11 @@
         },
         {
           "path": "wow-character/router/notthott/DUMP-FORMAT.md",
-          "sha256": "f308fa89411f53d7f07052388b16be5118f2affa9e531db66070bbd1c45142b3"
+          "sha256": "dededc610badfcfb524606002ca5834148fbf482194f0b23c55c69a9c9e866eb"
+        },
+        {
+          "path": "wow-character/router/notthott/NOTICE",
+          "sha256": "51fa3db89872d826d2f074011cc5463f9a51db95edf82827d7598a400ce1d57f"
         },
         {
           "path": "wow-character/router/notthott/Notthott/AuctionItems.lua",
@@ -58,7 +62,7 @@
         },
         {
           "path": "wow-character/router/notthott/Notthott/Core.lua",
-          "sha256": "a8ef03b98c0ed22207f8c2efb9955b0a26c1d6f3a04639d05a35fb3f101569eb",
+          "sha256": "53f4dfe0dce77a5278529188b882af609ce9262c1186e99630c212c7f3a9542e",
           "base_sha256": "b059105e02edb3766ae592d72bfac9536f0c2441f9a74ec148c3531d858405fb"
         },
         {
@@ -68,13 +72,7 @@
         },
         {
           "path": "wow-character/router/notthott/Notthott/Export.lua",
-          "sha256": "d32151763d8e85105e63d71273dbdc9e92aff086d6e9b14451b5097b180bfbd5"
-        },
-        {
-          "path": "wow-character/router/notthott/Notthott/Notthott.toc",
-          "sha256": "013b40cc92d2ffb8cd853bf92ae85087eef09fe4b0a13b2717fa7ee7e7931710",
-          "base_sha256": "61e6b61279dffc6733d846ffce15d7a3f3ccef68e99a0f696f9c671c0124cf43",
-          "base_path": "WowMcp.toc"
+          "sha256": "75b2de4ce3b5ee6ae896d8e73430a0de6c994c837819c1f22489fa5bdc6fe49f"
         },
         {
           "path": "wow-character/router/notthott/Notthott/Items.lua",
@@ -105,6 +103,24 @@
           "path": "wow-character/router/notthott/Notthott/MinimapButton.lua",
           "sha256": "ca4b4224be6167a3ea273c42e707e156e9fb664ce33710ce776096b4470d83e9",
           "base_sha256": "398142a33ee2b4c137d05ae741f764755b5ea176e6531d16e56d4195afab0dd0"
+        },
+        {
+          "path": "wow-character/router/notthott/Notthott/Notthott.toc",
+          "sha256": "b2dbc9e5760dbd7688c71e23c8d7d9d20881095e55d6ea845529909d94bd8213",
+          "base_sha256": "61e6b61279dffc6733d846ffce15d7a3f3ccef68e99a0f696f9c671c0124cf43",
+          "base_path": "WowMcp.toc"
+        },
+        {
+          "path": "wow-character/router/notthott/Notthott/ObservedIds.lua",
+          "sha256": "da0d49c7745eec03d23200d0b75bb65303573d75f84cd236b4ecced7e91a2e2b"
+        },
+        {
+          "path": "wow-character/router/notthott/Notthott/ObservedQuestXp.lua",
+          "sha256": "c75ad1928db14e17da59e4954b595101bc363298263b3564cd686cfceb8e4822"
+        },
+        {
+          "path": "wow-character/router/notthott/Notthott/ObservedXp.lua",
+          "sha256": "b751f9b717d546a169dcb96454f6d6a1db59eb6317dec96962a1e8c25ef736ce"
         },
         {
           "path": "wow-character/router/notthott/Notthott/Options.lua",
@@ -226,6 +242,10 @@
           "base_sha256": "9031e20d794876ae80597e938f2663ca103a2cafd9471cd0f7f0189333bf5925"
         },
         {
+          "path": "wow-character/router/notthott/Notthott/Sections/ItemSweep.lua",
+          "sha256": "28c2d80512fd2ac0b0b5431ea31333ab968fdb1dbf62b4f6af798927ba30cf59"
+        },
+        {
           "path": "wow-character/router/notthott/Notthott/Sections/Legacy.lua",
           "sha256": "4853f9e4b00b4add10283d2fa19f0bc2feaea919d672225b5fb0360d5adceb5f",
           "base_sha256": "4853f9e4b00b4add10283d2fa19f0bc2feaea919d672225b5fb0360d5adceb5f"
@@ -249,6 +269,10 @@
           "path": "wow-character/router/notthott/Notthott/Sections/Note.lua",
           "sha256": "26fba6c764be3f6020249300570d9bc44501f44315b0e6580b16408a43bb29f1",
           "base_sha256": "26fba6c764be3f6020249300570d9bc44501f44315b0e6580b16408a43bb29f1"
+        },
+        {
+          "path": "wow-character/router/notthott/Notthott/Sections/Observed.lua",
+          "sha256": "940f9025d2dfeff6590bc3e967034ca0bf8332d720fa09076e0a6d3cb29f059c"
         },
         {
           "path": "wow-character/router/notthott/Notthott/Sections/Pet.lua",
@@ -336,10 +360,6 @@
           "base_sha256": "6f1fa253265c31b51a2772890b4b0d8ffc9e4945d7e0448a46b72b7492277ca6"
         },
         {
-          "path": "wow-character/router/notthott/Notthott/Sections/ItemSweep.lua",
-          "sha256": "28c2d80512fd2ac0b0b5431ea31333ab968fdb1dbf62b4f6af798927ba30cf59"
-        },
-        {
           "path": "wow-character/router/notthott/Notthott/SpawnData.lua",
           "sha256": "8cb55aa6b0e996e9f8d718ec4617fd18863fa8d230e1eeba49dfbe13023f9b2a"
         },
@@ -384,10 +404,6 @@
           "path": "wow-character/router/notthott/Notthott/WowMcp.lua",
           "sha256": "18728b4542fd37f64b3728d4d2a2f138742d6a954eee802dc14b66ed929dc80e",
           "base_sha256": "9aaf83cf096eea66981d82e84ea6e7dec7874ac4cebd40d597fa44eb67f5ea11"
-        },
-        {
-          "path": "wow-character/router/notthott/NOTICE",
-          "sha256": "51fa3db89872d826d2f074011cc5463f9a51db95edf82827d7598a400ce1d57f"
         },
         {
           "path": "wow-character/router/notthott/README.md",

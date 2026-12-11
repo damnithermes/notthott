@@ -1,0 +1,37 @@
+{
+  "case": "three kills, one turn-in, one group kill",
+  "clock": 1796271377,
+  "state0": {
+    "group": 0,
+    "playerLevel": 58,
+    "zone": "Blackrock Depths",
+    "subzone": "Shadowforge City",
+    "targetLevel": 58,
+    "instanceID": 230,
+    "instanceType": "party",
+    "guid": "Creature-0-1-0-230-101-0000ABCD",
+    "canAttack": true,
+    "classification": "elite"
+  },
+  "events": [
+    {"event": "PLAYER_LOGIN", "advance": 1},
+    {"event": "PLAYER_TARGET_CHANGED", "advance": 1},
+
+    {"state": {"guid": "", "targetLevel": 0, "canAttack": false}, "event": "PLAYER_TARGET_CHANGED", "advance": 1},
+    {"event": "CHAT_MSG_COMBAT_XP_GAIN", "args": ["Kobold dies, you gain 340 experience."], "advance": 1},
+
+    {"state": {"canAttack": true, "guid": "Creature-0-1-0-230-202-0000EF01", "targetLevel": 59, "classification": "normal"}, "event": "PLAYER_TARGET_CHANGED", "advance": 1},
+    {"event": "CHAT_MSG_COMBAT_XP_GAIN", "args": ["Anger'rel dies, you gain 410 experience."], "advance": 1},
+
+    {"event": "QUEST_TURNED_IN", "args": [8464, 6386, 0], "advance": 1},
+    {"event": "CHAT_MSG_COMBAT_XP_GAIN", "args": ["You gain 6386 experience."], "advance": 1},
+
+    {"state": {"playerLevel": 59}, "event": "CHAT_MSG_COMBAT_XP_GAIN", "args": ["Lord Incendius dies, you gain 380 experience."], "advance": 1},
+
+    {"state": {"group": 5, "guid": "Creature-0-1-0-230-303-0000AB12", "targetLevel": 60, "classification": "elite"}, "event": "PLAYER_TARGET_CHANGED", "advance": 1},
+    {"event": "CHAT_MSG_COMBAT_XP_GAIN", "args": ["Pyromancer Loregrain dies, you gain 500 experience."], "advance": 1},
+
+    {"event": "LOOT_READY", "advance": 1},
+    {"event": "CHAT_MSG_LOOT", "args": ["You receive loot: |cff9d9d9d|Hitem:287025:0:0:0|h[Forever Custom]|h|r."], "advance": 1}
+  ]
+}
