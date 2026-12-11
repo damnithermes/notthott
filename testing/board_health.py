@@ -16,7 +16,10 @@ distinct ways, and on 2026-12-11 all three were live at once:
                         A commit can exist locally and never be pushed; a later
                         branch can delete a file another card added. `done` in
                         the board is a claim about the repository, and this is
-                        the check that makes the claim mean it.
+                        the check that makes the claim mean it. Two states are
+                        not claims: a card that a landed commit names by id
+                        (the squash merge is the landing), and a card whose
+                        summary says `no code change` (it landed nothing).
 
 Read-only, always. This module starts nothing, dispatches nothing and writes
 nothing but its own output: it is the reading half of the watchdog, not a second
@@ -34,6 +37,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
@@ -79,7 +83,69 @@ def gather(db: Path, now: float) -> dict:
               "created_at": r[4], "completed_at": r[5], "run_id": r[6],
               "run_status": r[7], "summary": r[8] or ""} for r in rows]
     return {"db_present": True, "cards": cards, "profiles": profiles_on_disk(),
-            "now": now, "commits": commit_claims(cards)}
+            "now": now, "commits": commit_claims(cards),
+            "open_parents": open_parents(sqlite3.connect(f"file:{db}?mode=ro", uri=True)),
+            "limits": dispatch_limits()}
+
+
+def dispatch_limits(config: Path | None = None) -> dict:
+    """The dispatcher's concurrency caps, read from the operator's config.
+
+    A queue that is full is not a lie. Without these numbers the reader cannot
+    tell "the dispatcher never picked it up" from "every slot is busy", and it
+    paged on the second case. An unreadable config yields no limits, which keeps
+    the finding rather than hiding it.
+    """
+    path = config or Path.home() / ".hermes" / "config.yaml"
+    limits: dict = {}
+    try:
+        in_kanban = False
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            if line.startswith("kanban:"):
+                in_kanban = True
+                continue
+            if in_kanban and line and not line[0].isspace():
+                break
+            if in_kanban:
+                key, _, value = line.strip().partition(":")
+                if key == "max_in_progress":
+                    limits["total"] = int(value.strip())
+                elif key == "max_in_progress_per_profile":
+                    limits["per_profile"] = int(value.strip())
+    except (OSError, ValueError):
+        return {}
+    return limits
+
+
+def open_parents(connection: sqlite3.Connection) -> dict[str, list[str]]:
+    """Child id -> open parent ids.
+
+    A todo card waiting on an unfinished parent is a dependency queue doing its
+    job, not a stranding: the dispatcher will promote it when the parent closes.
+    """
+    try:
+        rows = connection.execute(
+            """select l.child_id, l.parent_id, p.status
+                 from task_links l join tasks p on p.id = l.parent_id""").fetchall()
+    finally:
+        connection.close()
+    blocked: dict[str, list[str]] = {}
+    for child_id, parent_id, status in rows:
+        if status not in TERMINAL:
+            blocked.setdefault(child_id, []).append(parent_id)
+    return blocked
+
+
+def landed_card_ids() -> set[str]:
+    """Card ids named in a commit subject on origin/main.
+
+    This repo squash-merges, so the merge commit carries the card id and the
+    branch commit is not an ancestor. A card named on main has landed even when
+    the summary also cites the branch head that the squash replaced.
+    """
+    text = subprocess.run(["git", "-C", str(REPO), "log", "origin/main", "--format=%s"],
+                          capture_output=True, text=True).stdout
+    return set(re.findall(r"\bt_[0-9a-f]{8}\b", text))
 
 
 def commit_claims(cards: list[dict]) -> dict[str, str]:
@@ -90,7 +156,6 @@ def commit_claims(cards: list[dict]) -> dict[str, str]:
     separates "squashed in" from "never pushed"; merge commits are skipped
     because a sync merge says nothing about where the work went.
     """
-    import re
     shas = set()
     for card in cards:
         shas |= set(re.findall(r"\b([0-9a-f]{8,40})\b", card.get("summary") or ""))
@@ -132,6 +197,19 @@ def find(evidence: dict) -> list[dict]:
     now = evidence.get("now") or 0.0
     profiles = evidence.get("profiles") or {"default"}
     commits = evidence.get("commits") or {}
+    open_parents = evidence.get("open_parents") or {}
+    limits = evidence.get("limits") or {}
+    landed_ids = evidence.get("landed_ids")
+    if landed_ids is None:
+        landed_ids = landed_card_ids()
+    running = [c for c in evidence.get("cards", []) if c.get("status") == "running"]
+
+    def queue_full(assignee: str) -> bool:
+        if limits.get("total") and len(running) >= limits["total"]:
+            return True
+        cap = limits.get("per_profile")
+        return bool(cap) and sum(1 for c in running if c.get("assignee") == assignee) >= cap
+
     found: list[dict] = []
 
     for card in evidence.get("cards", []):
@@ -148,7 +226,9 @@ def find(evidence: dict) -> list[dict]:
                     "detail": f"{card['id']} ({status}) is assigned to {assignee!r}, which is not a "
                               f"profile on this host; the dispatcher skips it as a terminal lane"})
 
-            if status in {"todo", "ready"} and card.get("run_status") != "running":
+            if (status in {"todo", "ready"} and card.get("run_status") != "running"
+                    and not open_parents.get(card["id"])
+                    and not queue_full(card.get("assignee") or "")):
                 age = now - float(card.get("created_at") or now)
                 if age > STRAND_SECONDS:
                     found.append({
@@ -157,10 +237,15 @@ def find(evidence: dict) -> list[dict]:
                                   f"live run"})
 
         if status == "done" and card.get("completed_at"):
+            summary = card.get("summary") or ""
+            if card["id"] in landed_ids:
+                continue  # a commit on main names this card: the squash merge is the landing
+            if re.search(r"\bno code change\b", summary, re.IGNORECASE):
+                continue  # a card that landed nothing makes no landing claim
             age = now - float(card["completed_at"])
             if age <= UNLANDED_WINDOW_SECONDS:
                 for sha, verdict in commits.items():
-                    if verdict != "local-only" or sha not in (card.get("summary") or ""):
+                    if verdict != "local-only" or sha not in summary:
                         continue
                     found.append({
                         "name": "board-done-unlanded", "key": f"board-done-unlanded|{card['id']}|{sha}",
@@ -179,7 +264,8 @@ def self_test() -> int:
             print(f"SELFTEST FAIL - {name}" + (f": {detail}" if detail else ""))
 
     base = {"db_present": True, "profiles": {"default"}, "now": 100_000.0,
-            "commits": {}, "cards": []}
+            "commits": {}, "cards": [], "open_parents": {}, "landed_ids": set(),
+            "limits": {}}
 
     def run(cards, **over):
         evidence = dict(base, cards=cards, **over)
@@ -195,6 +281,16 @@ def self_test() -> int:
     check("a card stranded past the limit with no live run is named",
           run([{"id": "t_b", "status": "ready", "assignee": "default",
                 "created_at": 90_000.0, "run_status": None}]) == ["board-stranded"])
+    check("a card waiting on an open parent is not stranded",
+          run([{"id": "t_b", "status": "todo", "assignee": "default",
+                "created_at": 90_000.0, "run_status": None}],
+              open_parents={"t_b": ["t_parent"]}) == [])
+    check("a card waiting behind a full queue is not stranded",
+          run([{"id": "t_b", "status": "ready", "assignee": "default",
+                "created_at": 90_000.0, "run_status": None},
+               {"id": "t_r1", "status": "running", "assignee": "default"},
+               {"id": "t_r2", "status": "running", "assignee": "default"}],
+              limits={"total": 2, "per_profile": 2}) == [])
     check("a card with a live run is not stranded",
           run([{"id": "t_b", "status": "ready", "assignee": "default",
                 "created_at": 90_000.0, "run_status": "running"}]) == [])
@@ -209,6 +305,14 @@ def self_test() -> int:
           run([{"id": "t_c", "status": "done", "assignee": "default", "completed_at": 99_000.0,
                 "summary": "landed as abc12345 on main"}],
               commits={"abc12345": "on-main"}) == [])
+    check("a done card named by a commit on main is silent even when it cites its branch head",
+          run([{"id": "t_c", "status": "done", "assignee": "default", "completed_at": 99_000.0,
+                "summary": "head=abc12345 merge=def67890"}],
+              commits={"abc12345": "local-only"}, landed_ids={"t_c"}) == [])
+    check("a done card that declares no code change makes no landing claim",
+          run([{"id": "t_c", "status": "done", "assignee": "default", "completed_at": 99_000.0,
+                "summary": "Closed as superseded, no code change; def67890 removed the row"}],
+              commits={"def67890": "local-only"}) == [])
     check("a done card outside the window is not re-litigated",
           run([{"id": "t_c", "status": "done", "assignee": "default",
                 "completed_at": -300_000.0, "summary": "abc12345"}],
@@ -219,8 +323,10 @@ def self_test() -> int:
     if failures:
         print(f"FAIL - {failures} self-test failure(s)")
         return 1
-    print("PASS - clean board silent, all three lies named, and the three "
-          "near-misses stay quiet")
+    print("PASS - clean board silent, all three lies named, and the near-misses "
+          "stay quiet: real profile, live run, young card, dependency-gated card, "
+          "landed commit, card named on main, declared no code change, "
+          "out-of-window card, absent database")
     return 0
 
 
