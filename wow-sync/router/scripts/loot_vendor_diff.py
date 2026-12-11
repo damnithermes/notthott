@@ -897,6 +897,85 @@ def summarise(doc):
             f" verdict {doc['verdict']}")
 
 
+# --- recorded absence searches -----------------------------------------------
+
+def absence_document(dump_path, kb_path, items=None):
+    """Search every held loot table plus vendor stock and the KB source index.
+
+    This is deliberately separate from the pair-diff examples/limit: absence
+    cannot be inferred from a truncated diff. The zero-source class is selected
+    from the KB, with 273112 retained as the original audited claim.
+    """
+    dump_path, kb_path = Path(dump_path), Path(kb_path)
+    if not dump_path.is_file() or not kb_path.is_file():
+        raise Refused("absence_input_missing", f"{dump_path} / {kb_path}")
+    columns, current = {}, None
+    with dump_path.open(encoding="utf-8") as handle:
+        for line in handle:
+            match = re.match(r"CREATE TABLE `([^`]+)`", line)
+            if match:
+                name = match.group(1)
+                current = name if name.endswith("_loot_template") or name == "npc_vendor" else None
+                if current:
+                    columns[current] = []
+            elif current:
+                field = re.match(r"\s*`([^`]+)`", line)
+                if field:
+                    columns[current].append(field.group(1))
+                if line.startswith(")"):
+                    current = None
+    if not columns or "creature_loot_template" not in columns or "npc_vendor" not in columns:
+        raise Refused("absence_tables_missing", "loot tables and npc_vendor required")
+    for name, fields in columns.items():
+        required = "item" if name == "npc_vendor" else "Item"
+        if required not in fields:
+            raise Refused("absence_column_missing", f"{name}.{required}")
+    with tempfile.TemporaryDirectory(prefix="absence-kb-") as temporary:
+        database = _sqlite_from_sql(kb_path, temporary) if kb_path.suffix == ".sql" else kb_path
+        with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as conn:
+            chosen = (sorted(set(int(item) for item in items)) if items is not None else
+                      sorted({273112} | {row[0] for row in conn.execute(
+                          "SELECT id FROM items WHERE NOT EXISTS "
+                          "(SELECT 1 FROM item_sources WHERE item_id=items.id)")}))
+            wanted = set(chosen)
+            kb_hits = Counter()
+            total = 0
+            for item, in conn.execute("SELECT item_id FROM item_sources"):
+                total += 1
+                if item in wanted:
+                    kb_hits[item] += 1
+    dump_pin, kb_pin = sha256(dump_path), sha256(kb_path)
+    sources = [{"source": "kb.item_sources", "pin": kb_pin,
+                "query": "SELECT count(*) FROM item_sources WHERE item_id=:item",
+                "rows": total, "hits": {str(k): v for k, v in sorted(kb_hits.items())},
+                "verdict": "held and read" if total else "held with zero rows"}]
+    counts = Counter()
+    hits = {name: Counter() for name in columns}
+    markers = {f"INSERT INTO `{name}` VALUES": name for name in columns}
+    for name, statement in statements(dump_path, markers):
+        column = "item" if name == "npc_vendor" else "Item"
+        if column not in columns[name]:
+            raise Refused("absence_column_missing", f"{name}.{column}")
+        position = columns[name].index(column)
+        for row in tuples(statement, 0):
+            counts[name] += 1
+            item = int(row[position])
+            if item in wanted:
+                hits[name][item] += 1
+    for name in sorted(columns):
+        column = "item" if name == "npc_vendor" else "Item"
+        sources.append({"source": name, "pin": dump_pin,
+                        "query": f"SELECT count(*) FROM {name} WHERE {column}=:item",
+                        "rows": counts[name],
+                        "hits": {str(k): v for k, v in sorted(hits[name].items())},
+                        "verdict": "held and read" if counts[name] else "held with zero rows"})
+    return {"schema": "notthott-absence-search/1", "items": chosen,
+            "sources": sources, "tables": dict(counts),
+            "header": {"dump": {"sha256": dump_pin, "file": dump_path.name},
+                       "kb": {"sha256": kb_pin, "file": kb_path.name},
+                       "build": "1.60.1.71139", "content_checked_at": dump_pin}}
+
+
 # --- export ------------------------------------------------------------------
 
 def export_dir(dump_path):
@@ -1249,6 +1328,8 @@ def self_test():
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Diff Forever drops and vendor stock against the KB.")
+    parser.add_argument("--absence", action="store_true",
+                        help="record searches for all KB items with no source row")
     parser.add_argument("--dump", help="the unpacked world dump (.sql)")
     parser.add_argument("--kb", default=str(KB_DEFAULT),
                         help="the KB database, or a .sql script of its tables")
@@ -1291,7 +1372,8 @@ def main(argv=None):
     if not args.dump:
         parser.error("--dump is required")
     try:
-        document = build_document(args.dump, args.kb, limit=args.limit)
+        document = (absence_document(args.dump, args.kb) if args.absence else
+                    build_document(args.dump, args.kb, limit=args.limit))
     except Refused as exc:
         if args.document:
             print(json.dumps({"ok": False, "refused": exc.code,
@@ -1305,7 +1387,7 @@ def main(argv=None):
         return 0
     if args.export:
         root = Path(args.root) if args.root else EXPORT_ROOT
-        directory = root / export_dir(args.dump).name
+        directory = root / (export_dir(args.dump).name + ("-absence" if args.absence else ""))
         if args.check:
             try:
                 size = check_export(document, directory)
@@ -1316,6 +1398,13 @@ def main(argv=None):
         else:
             write_export(document, directory)
             print(f"EXPORT OK {directory}")
+    if args.absence:
+        if args.document:
+            print(json.dumps(document, indent=2, sort_keys=True))
+        else:
+            print(f"ABSENCE OK {len(document['items'])} items, "
+                  f"{len(document['sources'])} pinned searches")
+        return 0
     if args.report:
         page = Path(args.report)
         page.parent.mkdir(parents=True, exist_ok=True)

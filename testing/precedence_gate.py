@@ -43,6 +43,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 import sys
 import tempfile
@@ -945,8 +946,229 @@ def self_test():
     return 0
 
 
+def tier_selection(root=ROOT, module=None, producer=None):
+    """Two real producers disagree; exercise ranking, the DB reader and HTML.
+
+    Completion prose is client-owned (matrix quest.completion_text). The older
+    cache answers too. Neither document-key names nor a hand-picked answer can
+    substitute for the producer's selection here.
+    """
+    import importlib.util
+    import shutil
+    import sqlite3
+    import site_gates as sg
+    root = Path(root)
+    module = Path(module or root / "wow-site")
+    producer = Path(producer or root / "wow-sync/router/scripts/quest_client_facts.py")
+    spec = importlib.util.spec_from_file_location("tier_producer", producer)
+    assert spec and spec.loader
+    engine = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(engine)
+    high, low = "CLIENT_COMPLETION_WINNER", "SNAPSHOT_COMPLETION_LOSER"
+    with tempfile.TemporaryDirectory(prefix="tier-selection-") as temporary:
+        temp = Path(temporary)
+        client, snapshot = temp / "client.json", temp / "snapshot.json"
+        client.write_text(json.dumps({"868": {"QuestDescription": "client prose",
+                                               "QuestCompletionLog": high}}))
+        snapshot.write_text(json.dumps({"meta": {"clientBuild": "1.60.1.70124"},
+                                       "quests": {"868": {"description": "older prose",
+                                                           "completionText": low}}}))
+        selected = engine.build([("snapshot", snapshot, None),
+                                 ("client", client, "1.60.1.71139")])["quests"]["868"]
+        database = temp / "read.db"
+        shutil.copyfile(root / "testing/fixtures/chat-read-model/read.db", database)
+        with sqlite3.connect(database) as conn:
+            conn.execute("UPDATE r_quest_detail SET completion_text=?, stale=?, "
+                         "facts_source=? WHERE quest_id=868",
+                         (selected.get("completion_text"),
+                          json.dumps(selected.get("stale", {})), selected["source"]))
+        ctx = sg.load_context(module, root / "testing/fixtures/chat-read-model")
+        status, _, body, _ = ctx.server.respond("/quest/868", {}, database, database)
+        text = body.decode()
+        if status != 200 or high not in text or low in text:
+            return ["tier-selection: expected higher-tier completion only; "
+                    f"status={status} higher={high in text} lower={low in text}"]
+    return []
+
+
+def tier_selection_self_test():
+    import shutil
+    import subprocess
+    failures = 0
+    command = [sys.executable, str(Path(__file__).resolve()), "--tier-selection"]
+    clean = subprocess.run(command, capture_output=True, text=True)
+    print(clean.stdout.strip())
+    failures += clean.returncode != 0
+    with tempfile.TemporaryDirectory(prefix="tier-selection-plants-") as temporary:
+        temp = Path(temporary)
+        producer = ROOT / "wow-sync/router/scripts/quest_client_facts.py"
+        text = producer.read_text()
+        assert text.count("reverse=True)") == 1
+        planted = temp / "producer.py"
+        planted.write_text(text.replace("reverse=True)", "reverse=False)"))
+        cases = [("producer chooses lower", ["--producer", str(planted)])]
+        for name, replacement in (("both", 'str(facts["completion_text"]) + " SNAPSHOT_COMPLETION_LOSER"'),
+                                  ("neither", '"COMPLETION_SUPPRESSED"')):
+            target = temp / name
+            shutil.copytree(ROOT / "wow-site", target)
+            view = target / "view.py"
+            source = view.read_text()
+            anchor = '_quest_text(facts["completion_text"])'
+            assert source.count(anchor) == 1
+            view.write_text(source.replace(anchor, replacement))
+            cases.append((name, ["--module", str(target)]))
+        for name, extra in cases:
+            result = subprocess.run(command + extra, capture_output=True, text=True)
+            caught = result.returncode == 1 and "tier-selection:" in result.stdout
+            print(f"{'PASS' if caught else 'FAIL'} plant {name}: rc={result.returncode} "
+                  + result.stdout.strip())
+            failures += not caught
+    print(f"{'FAIL' if failures else 'PASS'} tier-selection self-test: 3 planted defects")
+    return int(bool(failures))
+
+
+def absence_evidence(root=ROOT, dump=None, kb=None, record_path=None, module=None):
+    """Recompute the committed search, then inspect every source on real HTML."""
+    import importlib.util
+    import html
+    import site_gates as sg
+    root = Path(root)
+    dump = Path(dump or os.environ.get("NOTTHOTT_WORLD_DUMP", ""))
+    kb = Path(kb or Path(os.environ.get("NOTTHOTT_CONTRACT_HOME", os.environ.get("NOTTHOTT_HOME", root))) /
+              "wow-sync/databases/recipes/wow-forever-db/wow_forever.db")
+    if not dump.is_file() or not kb.is_file():
+        print(f"UNVERIFIED absence-evidence: world dump={dump}, KB={kb}; "
+              "set NOTTHOTT_WORLD_DUMP and NOTTHOTT_HOME")
+        return 3
+    spec = importlib.util.spec_from_file_location(
+        "absence_recipe", root / "wow-sync/router/scripts/loot_vendor_diff.py")
+    assert spec and spec.loader
+    assert spec and spec.loader
+    engine = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(engine)
+    actual = engine.absence_document(dump, kb)
+    actual.pop("header", None)
+    record_path = Path(record_path or root / "wow-site/data/absence-search.json")
+    if not record_path.is_file():
+        print(f"FAIL absence-evidence: missing recorded search {record_path}")
+        return 1
+    recorded = json.loads(record_path.read_text())
+    if recorded != actual:
+        print("FAIL absence-evidence: recorded search disagrees with recipe today")
+        return 1
+    ctx = sg.load_context(Path(module or root / "wow-site"),
+                          root / "testing/fixtures/chat-read-model")
+    prior = os.environ.get("NOTTHOTT_ABSENCE_RECORD")
+    os.environ["NOTTHOTT_ABSENCE_RECORD"] = str(record_path)
+    try:
+        # Original positive claim and one generic member of the zero-source class.
+        probes = sorted({273112, recorded["items"][0]})
+        for item in probes:
+            document = {"item": {"id": item, "name": "Search evidence probe"},
+                        "sources": [], "counts": {}, "build": "1.60.1.71139"}
+            blocks = ctx.view.item_page(document)
+            # Render through the same HTML renderer as a visitor's item page.
+            page = html.unescape(ctx.html.render(blocks))
+            for source in actual["sources"]:
+                for token in (source["source"], source["query"], source["pin"], source["verdict"]):
+                    if token not in page:
+                        print(f"FAIL absence-evidence: item {item} omits {token}")
+                        return 1
+    finally:
+        if prior is None:
+            os.environ.pop("NOTTHOTT_ABSENCE_RECORD", None)
+        else:
+            os.environ["NOTTHOTT_ABSENCE_RECORD"] = prior
+    print(f"PASS absence-evidence: {len(recorded['items'])} items, "
+          f"{len(recorded['sources'])} pinned searches, {len(probes)} rendered pages")
+    return 0
+
+
+def absence_evidence_self_test():
+    import importlib.util
+    import shutil
+    import subprocess
+    spec = importlib.util.spec_from_file_location(
+        "absence_recipe", ROOT / "wow-sync/router/scripts/loot_vendor_diff.py")
+    assert spec and spec.loader
+    assert spec and spec.loader
+    engine = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(engine)
+    with tempfile.TemporaryDirectory(prefix="absence-evidence-") as temporary:
+        temp = Path(temporary)
+        dump = temp / "world.sql"
+        shutil.copyfile(ROOT / "testing/fixtures/loot-vendor/world.sql", dump)
+        kb = ROOT / "testing/fixtures/loot-vendor/kb.sql"
+        record = temp / "record.json"
+        document = engine.absence_document(dump, kb)
+        document.pop("header", None)
+        expected = {"kb.item_sources": (7, {}),
+                    "creature_loot_template": (6, {"200": 1}),
+                    "reference_loot_template": (5, {"204": 1}),
+                    "npc_vendor": (2, {})}
+        observed = {row["source"]: (row["rows"], row["hits"])
+                    for row in document["sources"]}
+        if document["items"] != [200, 204, 273112] or observed != expected:
+            print(f"FAIL absence-evidence hand-checked fixture: {observed}")
+            return 1
+        print("PASS absence-evidence: 4 hand-checked source counts and matching rows")
+        record.write_text(json.dumps(document))
+        command = [sys.executable, str(Path(__file__).resolve()), "--absence-evidence",
+                   "--dump", str(dump), "--kb", str(kb), "--record-path", str(record)]
+        clean = subprocess.run(command, capture_output=True, text=True)
+        print(clean.stdout.strip(), clean.stderr.strip())
+        if clean.returncode:
+            return 1
+        original = record.read_text()
+        planted = json.loads(original)
+        planted["sources"][0]["hits"]["273112"] = 1
+        record.write_text(json.dumps(planted))
+        red = subprocess.run(command, capture_output=True, text=True)
+        print(f"plant recorded result drift: rc={red.returncode} {red.stdout.strip()}")
+        if red.returncode != 1 or "disagrees with recipe" not in red.stdout:
+            return 1
+        record.write_text(original)
+        module = temp / "module"
+        shutil.copytree(ROOT / "wow-site", module)
+        target = module / "absence.py"
+        source = target.read_text()
+        anchor = 'for row in record["sources"]:'
+        assert source.count(anchor) == 1
+        target.write_text(source.replace(anchor, 'for row in record["sources"][:-1]:'))
+        red = subprocess.run(command + ["--module", str(module)], capture_output=True, text=True)
+        print(f"plant page drops searched source: rc={red.returncode} {red.stdout.strip()}")
+        if red.returncode != 1 or "omits" not in red.stdout:
+            return 1
+        # Query inputs, not merely the stored result, must move the recipe.
+        with dump.open("a") as handle:
+            handle.write("\nINSERT INTO `creature_loot_template` VALUES "
+                         "(99999,0,273112,1,0,1,0,1,1,'planted');\n")
+        red = subprocess.run(command, capture_output=True, text=True)
+        print(f"plant recipe result drift: rc={red.returncode} {red.stdout.strip()}")
+        if red.returncode != 1 or "disagrees with recipe" not in red.stdout:
+            return 1
+    print("PASS absence-evidence self-test: 3 planted defects caught")
+    return 0
+
+
 def main(argv=None):
     argv = list(sys.argv[1:] if argv is None else argv)
+    if "--absence-evidence" in argv:
+        if "--self-test" in argv:
+            return absence_evidence_self_test()
+        def option(flag):
+            return argv[argv.index(flag) + 1] if flag in argv else None
+        return absence_evidence(dump=option("--dump"), kb=option("--kb"),
+                                record_path=option("--record-path"), module=option("--module"))
+    if "--tier-selection" in argv:
+        if "--self-test" in argv:
+            return tier_selection_self_test()
+        def option(flag):
+            return argv[argv.index(flag) + 1] if flag in argv else None
+        findings = tier_selection(module=option("--module"), producer=option("--producer"))
+        if not findings:
+            print("PASS tier-selection: higher tier only, producer -> sqlite -> page")
+        return report(findings)
     if "--self-test" in argv:
         return self_test()
     root = ROOT

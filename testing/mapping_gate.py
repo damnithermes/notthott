@@ -686,8 +686,8 @@ def build_paths(home: Path | None = None) -> tuple[Path, Path]:
     return root / KB_REL, root / READ_REL
 
 
-def verify(inventory: Path = INVENTORY) -> int:
-    kb, read = build_paths()
+def verify(inventory: Path = INVENTORY, home=None) -> int:
+    kb, read = build_paths(home)
     if not kb.is_file() or not read.is_file():
         print(f"verify: could not run — no pinned build at {kb} / {read}",
               file=sys.stderr)
@@ -830,12 +830,20 @@ def self_test() -> int:
         failures += run(plant, fixture, inventory, "renderer-exclusion",
                         "search.npc_items inheriting source_id=0")
 
+        # Token controls own their input: the live export can stop carrying $T.
+        document = json.loads(inventory.read_text(encoding="utf-8"))
+        document["families"]["client-token"].append({
+            "key": "t", "rows": 1,
+            "sample": {"quest_id": 999999, "field": "description", "text": "$Tcanary_payload;"}})
+        token_inventory = tmp / "token-inventory.json"
+        write(document, token_inventory)
+
         # 7. A token with no handler: token-uncovered, naming the quest.
         plant = tmp / "module-notoken"
         shutil.copytree(DEFAULT_MODULE, plant)
         _plant(plant, "view.py", '                 "g": "you", "t": ""}',
                '                 "g": "you"}')
-        failures += run(plant, fixture, inventory, "token-uncovered",
+        failures += run(plant, fixture, token_inventory, "token-uncovered",
                         "a client token with no handler")
 
         # 8. The token is handled but its argument survives (the old shape: the
@@ -845,7 +853,7 @@ def self_test() -> int:
         _plant(plant, "view.py",
                '_TAGGED_TOKEN = re.compile(r"\\$[tT]([^;$]{1,40});")',
                '_TAGGED_TOKEN = re.compile(r"\\$[tT]")')
-        failures += run(plant, fixture, inventory, "token-tail",
+        failures += run(plant, fixture, token_inventory, "token-tail",
                         "a handled token leaving its argument")
 
         # 9. A ledger table with no name: the page would print the raw table
@@ -901,6 +909,36 @@ def _run_gate(module, fixture, inventory, root=None) -> tuple[int, str]:
 
 # ------------------------------------------------------------------------ cli
 
+def verify_self_test():
+    """Record independently, rederive clean, then change only a live DB row."""
+    with tempfile.TemporaryDirectory(prefix="mapping-live-") as temporary:
+        home = Path(temporary)
+        kb, read = home / KB_REL, home / READ_REL
+        kb.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(DEFAULT_FIXTURE / "read.db", kb)
+        shutil.copyfile(DEFAULT_FIXTURE / "read.db", read)
+        with sqlite3.connect(kb) as conn:
+            conn.execute("CREATE TABLE IF NOT EXISTS meta(key TEXT, value TEXT)")
+            conn.execute("INSERT INTO meta VALUES('build','1.60.1.71139')")
+        inventory = home / "record.json"
+        inventory.write_text(_dump(record(kb, read)))
+        previous = os.environ.pop("NOTTHOTT_HOME", None)
+        try:
+            if verify(inventory, home):
+                return 1
+            with sqlite3.connect(kb) as conn:
+                conn.execute("UPDATE items SET quality=7 WHERE id=868")
+            red = verify(inventory, home)
+            print(f"plant live mapping changed, recording untouched: rc={red}")
+            if red != 1:
+                return 1
+        finally:
+            if previous is not None:
+                os.environ["NOTTHOTT_HOME"] = previous
+    print("PASS mapping verify self-test: 1 live drift plant caught")
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--record", action="store_true",
@@ -926,7 +964,8 @@ def main(argv=None) -> int:
               f"{len(document['families'])} families")
         return 0
     if args.verify:
-        return verify(args.inventory)
+        return verify_self_test() if args.self_test else verify(
+            args.inventory, Path(os.environ.get("NOTTHOTT_CONTRACT_HOME", ROOT)))
     if args.self_test:
         return self_test()
 
