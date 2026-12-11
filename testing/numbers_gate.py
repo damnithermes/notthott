@@ -112,7 +112,8 @@ ITEM_AVAILABILITY = (
 CLAIMS: tuple[Claim, ...] = (
     Claim(
         id="home/read-model",
-        page="/",
+        # t_7b0e1071: the blank front door has no footer; results retain it.
+        page="/item/868",
         text="Read model: 15 items · 3 quests · 4 NPCs",
         template="Read model: {items} items · {quests} quests · {npcs} NPCs",
         queries=(

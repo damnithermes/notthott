@@ -624,6 +624,11 @@ def check_prove_links(ctx):
         parser = ProveLinkParser()
         body = result["body"]
         parser.feed(body.decode("utf-8") if isinstance(body, bytes) else body)
+        if route == "/":
+            # t_7b0e1071: the locked front door has no navigation/reveal.
+            if parser.links:
+                failures.append("/: the blank front door gained a construction link")
+            continue
         if schema == "item-tooltip":
             fragments += 1
             if parser.links:

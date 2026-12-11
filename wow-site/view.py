@@ -1539,6 +1539,7 @@ def search_results(document):
                       "Notthott — World of Warcraft: Forever Database"),
             "heading": "",
             "subhead": "",
+            "front_door": not term and not kind and not refused,
             # The box's suggestions are the one thing on this page a browser
             # draws: the script asks `/suggest` and renders rows the server
             # already ranked. Without it the form submits as it always did.
@@ -1558,6 +1559,8 @@ def search_results(document):
         blocks.append({"kind": "kinds", "label": "Search a kind",
                        "links": _kind_links(document)})
         blocks.append(_footer(document))
+        return blocks
+    if blocks[0]["front_door"]:
         return blocks
     if document.get("short"):
         blocks.append({
