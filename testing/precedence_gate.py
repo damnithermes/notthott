@@ -929,7 +929,9 @@ def self_test():
         # The doc keeps its authority: a claim with no citation is a finding,
         # never a default pass.
         case("an absence claim with no census citation", DOC,
-             lambda t: t.replace("`census:QuestObjective`", "`QuestObjective`", 1),
+             lambda t: t.replace(
+                 "## Tie-break rules",
+                 "The export holds no `ItemSet` table.\n\n## Tie-break rules", 1),
              "census-uncited")
 
     print("verdict sentences (census fixtures)")

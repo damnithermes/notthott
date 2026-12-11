@@ -52,6 +52,53 @@ is a recorded tier-2 override inside the tier-1 field, and the row's note must s
 so. `AGENTS.md` states the same order from the other side: a hotfix first, then the
 installed game file.
 
+## Absence claims against the census
+
+The ladder is the authority on which tier owns a field;
+`wow-sync/databases/polestar/data/sources/client-tables/index.json` is the
+authority on what the pinned export holds. A sentence that says the export
+lacks a table states a fact about the census, so it carries a citation
+`census:<Table>` — the exact table name as the census spells it — and one of
+four verdicts. `precedence_gate.py` rule 4 resolves each citation against that
+index, and a claim with no citation is a finding rather than a default pass:
+
+- `missing-table`: the client census holds no such table. Naming no table is the
+  honest answer only here.
+- `zero-rows`: the export holds the table with zero rows. An empty table is not a
+  missing one; `absence_gate.py` renders this case beside the missing-table case.
+- `holds-unread`: the export holds the table with its census row count and no
+  reader reads it. The field is available, not impossible; wiring a reader is a
+  migration card, not a sentence in this document.
+- `holds-read`: the export holds the table with its census row count and a
+  committed page or builder (named in the `reader` column) reads it.
+
+The sentence in the register is the one a page may print. A rewording that
+loses the row count, calls a held table absent, or calls an empty table missing
+is red by claim name. `client_table_index.py --lookup <table>` answers the same
+question for a person. A `no` in the matrix's client column says the site reads
+no client row for that field today; the register says what the export holds,
+and the ladder keeps the authority over which tier owns the field.
+
+### The claim register
+
+| claim | census | verdict | reader | sentence |
+|---|---|---|---|---|
+| `item.dps`, `item.damage` | `census:ItemDamageOneHand` | holds-unread | — | the export holds ItemDamageOneHand with 100 rows and no reader reads it |
+| `item.damage` ammo variant | `census:ItemDamageAmmo` | holds-unread | — | the export holds ItemDamageAmmo with 1000 rows and no reader reads it |
+| `item.armor` quality curve | `census:ItemArmorQuality` | holds-unread | — | the export holds ItemArmorQuality with 100 rows and no reader reads it |
+| `item.armor` shield curve | `census:ItemArmorShield` | holds-unread | — | the export holds ItemArmorShield with 100 rows and no reader reads it |
+| `item.armor` total curve | `census:ItemArmorTotal` | holds-unread | — | the export holds ItemArmorTotal with 100 rows and no reader reads it |
+| `spell.grants`, `set.name`, `set.pieces`, `set.profession`, `set.bonuses` | `census:ItemSet` | holds-unread | — | the export holds ItemSet with 545 rows and no reader reads it |
+| `set.bonuses` thresholds | `census:ItemSetSpell` | holds-unread | — | the export holds ItemSetSpell with 1505 rows and no reader reads it |
+| spell and set availability prose | `census:Spell` | holds-read | `wow-sync/router/scripts/hotfix_sweep.py` | the export holds Spell with 32143 rows and a reader reads it |
+| `quest.objectives` counted rows | `census:QuestObjective` | zero-rows | — | the export holds QuestObjective with zero rows |
+| `quest.map_pin` POI blobs | `census:QuestPOI` | missing-table | — | the client census holds no QuestPOI table |
+| `item.name` client block (control) | `census:ItemSparse` | holds-read | `wow-sync/router/scripts/client_items.py` | the export holds ItemSparse with 19377 rows and a reader reads it |
+
+The register's row counts are the census's, not the ladder's estimate: the nine
+`ItemDamage*` tables are eight with 100 rows and `ItemDamageAmmo` with 1,000.
+No reader is wired by this document; a field that matters gets its own card.
+
 ## Tie-break rules
 
 1. **A tier answers only the fields it owns.** A tier that does not own a field is
@@ -103,16 +150,16 @@ this field's rank, highest first; **note** carries the measured evidence and any
 | `item.slot` | item-page, item-tooltip, search-results | yes | partial | yes | no | kb | client>server>kb | reason: `InventoryType` is numeric and the slot sentence is the KB's. Same map gap as bonding. |
 | `item.class` | item-page, item-tooltip, search-results | yes | partial | yes | no | kb | client>server>kb | reason: `Item.csv` carries `ClassID`/`SubclassID`; the names on the page are KB text and no ClassID map exists in wow-site. |
 | `item.speed` | item-page, item-tooltip | yes | no | yes | no | kb | client>kb>void | reason: `ItemDelay` answers the delay in ms (1900 = 1.90); the page reads the KB's speed column. |
-| `item.dps` | item-page, item-tooltip | partial | no | yes | yes | kb | computed>client>kb | reason: DPS needs the damage range, and `ItemDamage` is not in this export, so the computed tier cannot run on client rows yet. The KB marks its own estimate with `dps_approx`. |
-| `item.damage` | item-page, item-tooltip | no | no | yes | yes | kb | computed>kb | reason: `ItemDamage` and the damage curves are not in the export; the KB's min/max answers. |
-| `item.armor` | item-page, item-tooltip | no | no | yes | yes | kb | computed>kb | reason: `ItemArmorQuality`/`ItemArmorShield` are not in the export; the KB's armor answers. |
+| `item.dps` | item-page, item-tooltip | partial | no | yes | yes | kb | computed>client>kb | reason: DPS needs the damage range, and `census:ItemDamageOneHand` is one of the nine ItemDamage tables the export holds with rows but no reader reads, so the computed tier cannot run on client rows yet. The KB marks its own estimate with `dps_approx`. |
+| `item.damage` | item-page, item-tooltip | no | no | yes | yes | kb | computed>kb | reason: `census:ItemDamageOneHand`, `census:ItemDamageAmmo` and their seven siblings are held by the export with rows and no reader reads them; the KB's min/max answers. |
+| `item.armor` | item-page, item-tooltip | no | no | yes | yes | kb | computed>kb | reason: `census:ItemArmorQuality`, `census:ItemArmorShield` and `census:ItemArmorTotal` are held by the export with 100 rows each and no reader reads them; the KB's armor answers. |
 | `item.stats` | item-page, item-tooltip | partial | no | yes | yes | kb | computed>client>kb | reason: `ItemSparse` carries the stat slots (`StatModifier_bonusStat_N`) but no bonus amounts; the amounts are curve-derived and the curves are not exported. The KB's columns answer. |
 | `item.effects` | item-page, item-tooltip | yes | no | yes | no | kb | client>kb>void | reason: `SpellEffect` has 43,075 rows across 32,136 spells; `db2_spell_effects` has 43,551 across 32,500 (364 spells only in the KB). The page reads the KB; no field-level diff has run, so flipping is a separate card. |
 | `item.model` | item-page | yes | no | no | no | client | client>void | `ItemAppearance`/`ItemModifiedAppearance`; the same-model block is client-only and says how many ids it could not link. |
 | `item.set` | — | yes | no | yes | no | void | client>kb>void | reason: `ItemSet` is an id in the export and a sentence in the KB; no page draws either today. |
 | `spell.name` | spell-page, search-results | yes | partial | yes | no | kb | client>server>kb | `SpellName.csv` carries `ID, Name_lang` and names 32,143 spells on `1.60.1.71139`; `db2_spells` names 32,498 of 32,511 rows, and the hotfix overlay's `spell_name` names 517. The page reads the KB. reason: no name diff has run, so the flip is a provenance card. |
 | `spell.subtext` | spell-page, search-results | no | no | yes | no | kb | kb>void | The pinned export carries `SpellName.csv` with `ID, Name_lang` only, so the rank line is the KB's `db2_spells.subtext` (4,776 rows carry one). |
-| `spell.category` | spell-page, search-results | no | no | yes | no | kb | kb>void | Same export gap: `SpellName` has no category column and no `Spell` table is extracted; the hotfix overlay's `spell_category` holds 1 row. The KB's `category_name` answers (2,704 rows). |
+| `spell.category` | spell-page, search-results | no | no | yes | no | kb | kb>void | `SpellName` has no category column; `census:Spell` is held by the export with 32,143 rows and the hotfix sweep reads it, but no page draws a spell category from it; the hotfix overlay's `spell_category` holds 1 row. The KB's `category_name` answers (2,704 rows). |
 | `spell.description` | spell-page | no | no | yes | no | kb | kb>void | `SpellName` carries two columns, and neither the world dump nor the hotfix overlay has a `spell`/`spell_template` row set. 18,034 of 32,511 KB rows carry a description; the page fills the client's own template markers (`$d`, `$sN`, a referenced spell's duration or effect points, `$@spelldesc<id>`) from the same KB rows it already reads, names in words every construct no row answers, and never scales one to a caster or writes a generated summary. |
 | `spell.level_band` | spell-page | no | no | yes | no | kb | kb>void | `base_level`/`max_level` are `db2_spells` columns (2,518 rows carry a base level); no client or server table in this build carries the spell level band. |
 | `spell.duration` | spell-page | no | no | yes | no | kb | kb>void | 15,236 KB rows carry `duration_ms`; the hotfix overlay's `spell_duration` holds 0 rows and the world dump has none, and `SpellName` carries no timer. |
@@ -120,12 +167,12 @@ this field's rank, highest first; **note** carries the measured evidence and any
 | `spell.dispel` | spell-page | no | no | yes | no | kb | kb>void | 2,862 KB rows carry `dispel`; no client table in the export and no server row set carries it. |
 | `spell.mechanic` | spell-page | partial | no | yes | no | kb | client>kb>void | reason: `SpellEffect.EffectMechanic` is non-zero on 374 of 43,075 effect rows (15 distinct values) and is a per-effect column, not the spell row's; the page prints `db2_spells.mechanic` (1,266 rows). |
 | `spell.effects` | spell-page | yes | partial | yes | no | kb | client>server>kb | reason: `SpellEffect` has 43,075 rows across 32,136 spells and `db2_spell_effects` 43,551; the hotfix overlay's `spell_effect` holds 30 rows. The page reads the KB; no effect-level diff has run. |
-| `spell.grants` | spell-page | no | no | yes | no | kb | kb>void | No `ItemSet` table in the client export; the hotfix overlay's `item_set`/`item_set_spell` hold 0 rows and the world dump has none. The 1,505 `db2_item_set_spells` rows answer. |
+| `spell.grants` | spell-page | no | no | yes | no | kb | kb>void | `census:ItemSet` holds 545 rows and `census:ItemSetSpell` 1,505, with no reader for either; the hotfix overlay's `item_set`/`item_set_spell` hold 0 rows and the world dump has none. The 1,505 `db2_item_set_spells` rows answer. |
 | `spell.references` | spell-page | no | no | yes | no | kb | kb>void | The spells a description's template names by id (`$25771d`, `$@spelldesc<id>`): their `duration_ms`, `description` and effect `base_points` come from the same `db2_spells`/`db2_spell_effects` rows the page already reads; neither the client export nor the world dump carries a resolved template. |
-| `set.name` | set-page, search-results | no | no | yes | no | kb | kb>void | No `ItemSet` table in the client export, and the server's `item_set` holds 0 rows; all 545 `db2_item_sets` rows are named. |
-| `set.pieces` | set-page, search-results | no | no | yes | no | kb | kb>void | No `ItemSet` table in the pinned export and the server's is empty; the piece list is `db2_item_sets.item_ids_json`, joined to the KB for each piece's name, quality, item level and slot. |
+| `set.name` | set-page, search-results | no | no | yes | no | kb | kb>void | `census:ItemSet` holds 545 rows and no reader reads it, and the server's `item_set` holds 0 rows; all 545 `db2_item_sets` rows are named. |
+| `set.pieces` | set-page, search-results | no | no | yes | no | kb | kb>void | `census:ItemSet` holds 545 rows and no reader reads it and the server's is empty; the piece list is `db2_item_sets.item_ids_json`, joined to the KB for each piece's name, quality, item level and slot. |
 | `set.profession` | set-page, search-results | no | no | yes | no | kb | kb>void | Same export and server gap; `required_skill`/`required_skill_rank` name a `db2_skill_lines` row, and 4 of 545 sets carry a skill. |
-| `set.bonuses` | set-page | no | no | yes | no | kb | kb>void | No client `ItemSet` table and 0 server rows; the 1,505 `db2_item_set_spells` threshold rows answer, and 1,496 name their spell (the rest print the spell id). |
+| `set.bonuses` | set-page | no | no | yes | no | kb | kb>void | `census:ItemSetSpell` holds 1,505 rows and no reader reads it, and the server has 0 rows; the 1,505 `db2_item_set_spells` threshold rows answer, and 1,496 name their spell (the rest print the spell id). |
 | `item.wowhead` | item-page, item-tooltip | no | no | yes | no | kb | kb>void | A URL the KB records; no client table carries it. |
 | `item.source_summary` | item-page | no | yes | yes | yes | kb | server>kb | reason: the summary is composed from `item_sources`, which the KB builds from loot tables; the server owns the facts behind it (see `source.drop`). |
 | `source.drop` | item-page, npc-page | no | yes | yes | no | kb | server>kb>void | reason: measured 2026-12-06 by `wow-sync/router/scripts/loot_vendor_diff.py`: 24,587 of the KB's 24,649 pairs (99.75%) exist in the dump after reference expansion, 62 are KB-only, 1,565,737 server pairs (over 4,951 items) are unindexed, and the KB has no `QuestRequired`, count or comment column. Flip card t_45b3baa1. |
@@ -148,7 +195,7 @@ this field's rank, highest first; **note** carries the measured evidence and any
 | `quest.repeatable` | quest-page | yes | yes | yes | no | kb | client>server>kb | reason: same cache coverage. |
 | `quest.start_npc` | quest-page | partial | yes | yes | yes | kb | server>computed>kb | reason: the cache carries no giver ids; `quest-entities.json` is computed over client creature and object names plus the merge's links; the page reads the merge's name. |
 | `quest.end_npc` | quest-page | partial | yes | yes | yes | kb | server>computed>kb | reason: same as `quest.start_npc`. |
-| `quest.objectives` | quest-page | partial | yes | yes | no | kb | server>kb>void | reason: the cache carries objective prose for 614 records; the counted rows (`QuestObjective`) are not extracted. The merge's counted rows answer. |
+| `quest.objectives` | quest-page | partial | yes | yes | no | kb | server>kb>void | reason: the cache carries objective prose for 614 records; `census:QuestObjective` is held by the export with zero rows, so it answers no counted row. The merge's counted rows answer. |
 | `quest.objective_text` | quest-page | yes | yes | yes | no | client | client>snapshot>server>kb | The read model replaces the merge's wording with the facts record's and keeps the loser in `stale.objective_text`; the page quotes it in a notice. Client 614, snapshot 2,554, server 1,562. reason: a dated snapshot is the same cache family one build earlier, so it outranks the server's `quest_template` text. |
 | `quest.description` | quest-page | yes | yes | yes | no | client | client>snapshot>server>kb | Client 614, snapshot 2,556, server 1,560. 574 records displaced a lower-tier description; 508 differ only in `$n`/`$N`, 66 substantively (server text still says "succubus" where the client says "sayaad"). reason: the snapshot is an older build of the same client cache. |
 | `quest.completion_text` | quest-page | yes | yes | yes | no | client | client>snapshot>server>kb | Client 27, snapshot 105, server 86; the server answers 119 records where both caches are silent (`field_sources`). reason: the snapshot is an older build of the same client cache. |
@@ -161,7 +208,7 @@ this field's rank, highest first; **note** carries the measured evidence and any
 | `quest.chain` | quest-page | yes | yes | yes | no | kb | client>server>kb | reason: 620 cached records carry `RewardNextQuest`; the page reads the merge's pre/next. |
 | `quest.required_items` | quest-page | partial | yes | yes | no | kb | server>kb>void | reason: the cache's item objectives answer for 614 records; `QuestTemplate.RequiredItem*` answers the set; the page reads the merge. |
 | `quest.eligibility` | — | yes | yes | partial | no | void | server>client>kb>void | reason: class and race requirements are in `AllowableClasses`/`AllowableRaces` and the merge, and no page draws them today. |
-| `quest.map_pin` | — | partial | yes | yes | no | void | server>kb>client>void | reason: `QuestPOI` yields 57 blobs and 121 points in this build, so the client is thin; the pfQuest store holds pins; no page draws a map. |
+| `quest.map_pin` | — | partial | yes | yes | no | void | server>kb>client>void | reason: `census:QuestPOI` is not a table in the census; its blobs and points are `QuestPOIBlob` (57 rows) and `QuestPOIPoint` (121), so the client is thin; the pfQuest store holds pins; no page draws a map. |
 | `npc.name` | npc-page, search-results | yes | yes | yes | no | kb | client>server>kb | reason: `Creature` carries names; the page reads `r_npcs`. No name diff has run. |
 | `npc.level` | npc-page, search-results | yes | yes | yes | no | kb | client>server>kb | reason: not wired; KB detail answers. |
 | `npc.classification` | npc-page | yes | partial | partial | yes | computed | client>computed>kb | reason: computed from the KB's detail and the loot count; the client's creature cache carries rank. |
@@ -407,10 +454,11 @@ across 32,500, with 364 spells only in the KB. No field-level diff has run, so
 Taken 2026-12-04 ET on the host with the same sources as above. The export's 23
 tables carry `SpellName.csv` (32,143 rows, `ID, Name_lang`), `SpellEffect.csv`
 (43,075 rows across 32,136 spells, `EffectMechanic` non-zero on 374 of them across
-15 values) and `SpellReagents.csv`; there is no `ItemSet`, `ItemSetSpell` or
-`Spell` table, so every set cell on the new pages is `no` for the client and so is
-every spell cell but the name and the per-effect mechanic. The hotfix overlay
-(`TDB_full_hotfixes_forever_2026_10_14.sql`) is thin where it is not empty:
+15 values) and `SpellReagents.csv`; `census:ItemSet`, `census:ItemSetSpell` and
+`census:Spell` are also held by the census (545, 1,505 and 32,143 rows) but no
+page draws their rows, so every set cell on the new pages is `no` for the client
+and so is every spell cell but the name and the per-effect mechanic. The hotfix
+overlay (`TDB_full_hotfixes_forever_2026_10_14.sql`) is thin where it is not empty:
 `spell_name` 517 rows, `spell_effect` 30, `spell_category` 1, `spell_cast_times` 1,
 and `spell_duration`, `spell_cooldowns`, `item_set`, `item_set_locale` and
 `item_set_spell` all 0; the world dump has none of these row sets at all. The KB
@@ -457,7 +505,7 @@ tier, and the two rows where a higher tier can answer carry the reason.
 ## How this stays true
 
 `python3 testing/precedence_gate.py --self-test` then
-`python3 testing/precedence_gate.py`. Three rules, each with a planted defect:
+`python3 testing/precedence_gate.py`. Four rules, each with a planted defect:
 
 1. **field coverage** — every document key the item, quest, NPC, spell and set
    renderers read is mapped to a matrix field, and every mapped field is a matrix
@@ -472,3 +520,9 @@ tier, and the two rows where a higher tier can answer carry the reason.
    label the page table promises is still in `view.py`, and the answer functions the
    rule-1 scan depends on still exist. A renamed section or a deleted function is
    red.
+4. **census-backed absence** — every `census:<Table>` citation in the claim
+   register is resolved against `client-tables/index.json`: missing table, zero
+   rows, rows present but unread, and rows present and read are four verdicts with
+   four sentences. One planted contradiction per verdict, a wrong sentence and an
+   uncited claim turn `--self-test` red by name. An absence claim in the ladder
+   with no citation is a finding, not a default pass.
