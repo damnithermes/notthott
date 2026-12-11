@@ -20,7 +20,14 @@
   var form = document.querySelector('form.search[action="/go"]');
   if (!form) return;
   var box = form.elements.q;
-  if (!box || typeof window.fetch !== "function") return;
+  if (!box) return;
+
+  // A guess, never a submitted value. Restore the native hint on leaving an
+  // empty field; the permanent label still names it while the hint is quiet.
+  var hint = box.getAttribute("placeholder");
+  box.addEventListener("focus", function () { box.placeholder = ""; });
+  box.addEventListener("blur", function () { box.placeholder = hint; });
+  if (typeof window.fetch !== "function") return;
 
   var list = document.createElement("div");
   list.className = "suggest";

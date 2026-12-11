@@ -44,6 +44,7 @@ by name and card in `wow-site/data/receipts.json`'s `pending` block instead.
 
 | surface | route | schema id | module | golden |
 |---|---|---|---|---|
+| front door: wordmark, one permanent tagline, one centred 580px field (fluid on mobile); no nav, notices or footer before input | `/` | `search-results` | `wow-site` | — |
 | ask the door | `/ask?q={q}` | `ask-menu` | `wow-site` | `ask-thunderfury.html` |
 | conversation column | `/chat` | `chat-page` | `wow-site` | — |
 | search results | `/search?q={q}` | `search-results` | `wow-sync` | — |

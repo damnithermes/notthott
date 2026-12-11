@@ -757,6 +757,18 @@ def case_omnibar(ctx):
                           'value="' + value + '"', 'method="get"'):
                 if field not in header:
                     _fail("omnibar", f"shell on {route} carries {field}", header)
+            if route == "/":
+                # The footer is allowed on purpose: it carries the read-model
+                # line numbers_gate pins to `/`. Chrome is what the lock hides.
+                for forbidden in ('<nav', 'class="notice',
+                                  'class="container"', '<button'):
+                    if forbidden in text:
+                        _fail("omnibar", "a blank front door", forbidden)
+                if text.count('class="tagline"') != 1 or text.count('type="search"') != 1:
+                    _fail("omnibar", "one tagline and one field", text)
+            elif route in ("/item/868", "/search?q=thunder"):
+                if text.count('<a class="nav-link"') != 4:
+                    _fail("omnibar", "four result-page nav links", route)
     finally:
         server.shutdown()
         server.server_close()
@@ -12395,8 +12407,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_3846d499: quiet omnibar label and route-free placeholder'),
+           why='t_7b0e1071: permanent promise and example-question omnibar placeholder'),
     Golden("search-golden", SEARCH_GOLDEN, _golden_search,
            allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)
            + (
@@ -12404,9 +12419,12 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
                re.escape('<input type="search" name="q" value="thunder" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="thunder" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="thunder" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
                re.escape('<p class="notice notice--link"><a href="/ask">Ask a question in plain words — “what next at 43”, “item 19019”, “what should i craft with 500g”</a></p>'),
            ),
-           why='t_3846d499: quiet omnibar label and route-free placeholder'),
+           why='t_7b0e1071: permanent promise and example-question omnibar placeholder'),
     Golden("item-golden", f"item-{GOLDEN_ITEM}.html", _golden_item,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    MODEL_ABSENCE_LINE, MODEL_FIGURE_LINE, RECEIPT_MAP_GATE_LINE,
@@ -12419,8 +12437,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_3846d499: quiet omnibar label and route-free placeholder; '
+           why='t_7b0e1071: permanent promise and example-question omnibar placeholder; '
                "the manners layer loads last after tooltip.css; #187 adds the "
                "suggest script to the shell's search form; #191 names the "
                "model render the fixture has no row for; the figure line "
@@ -12443,8 +12464,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_3846d499: quiet omnibar label and route-free placeholder; '
+           why='t_7b0e1071: permanent promise and example-question omnibar placeholder; '
                "#187 adds the suggest script to the shell's search form; "
                "t_131008be names the piece with no recorded name as an "
                "explicit unknown, links bonus spells to their pages (D3/D4) "
@@ -12460,8 +12484,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_3846d499: quiet omnibar label and route-free placeholder; '
+           why='t_7b0e1071: permanent promise and example-question omnibar placeholder; '
                "#187 adds the suggest script to the shell's search form; "
                "t_131008be names a base-points absence instead of a bare 0 "
                "(D4), humanises the effect-type code (D4 upgrade), marks "
@@ -12474,8 +12501,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_3846d499: quiet omnibar label and route-free placeholder; '
+           why='t_7b0e1071: permanent promise and example-question omnibar placeholder; '
                "#187 adds the suggest script to the shell's search form"),
     Golden("leveling-golden", GOLDEN_LEVELING, _golden_leveling,
            allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)
@@ -12484,8 +12514,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_3846d499: quiet omnibar label and route-free placeholder'),
+           why='t_7b0e1071: permanent promise and example-question omnibar placeholder'),
     Golden("ask-golden", ASK_GOLDEN, _golden_ask,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
@@ -12495,8 +12528,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
                re.escape('<input type="search" name="q" value="thunderfury" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="thunderfury" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="thunderfury" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_3846d499: quiet omnibar label and route-free placeholder; '
+           why='t_7b0e1071: permanent promise and example-question omnibar placeholder; '
                "#187 adds the suggest script to the shell's search form; "
                "t_131008be (D8 upgrade) prints Thunderfury's damage line "
                "with its unverified both-values note on the card"),
@@ -12509,8 +12545,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_3846d499: quiet omnibar label and route-free placeholder; '
+           why='t_7b0e1071: permanent promise and example-question omnibar placeholder; '
                "t_612b39d3 renames the addon credit row and its NOTICE path "
                "with the package rename"),
     Golden("timeline-page", TIMELINE_GOLDEN, _golden_timeline,
@@ -12520,8 +12559,11 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
                re.escape('<input type="search" name="q" value="" placeholder="A term runs a search, a question runs /ask" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
                re.escape('<input type="search" name="q" value="" placeholder="Find an item, quest or NPC, or ask a question" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<input type="search" name="q" value="" placeholder="Where do I turn in 5538?" id="go-q" minlength="0" maxlength="240" autocomplete="off">'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">World of Warcraft: Forever Database</span></a>'),
+               re.escape('<a class="brand" href="/"><span class="wordmark">NOTTHOTT</span><span class="tagline">Fast answers. No menus. No guesswork.</span></a>'),
            ),
-           why='t_3846d499: quiet omnibar label and route-free placeholder'),
+           why='t_7b0e1071: permanent promise and example-question omnibar placeholder'),
 )}
 
 
