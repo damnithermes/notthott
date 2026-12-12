@@ -1,28 +1,46 @@
 ## What changed
 
-Creating the crew profiles broke `testing/card_contract.py --self-test`: two canaries planted `bender` as an assignee and expected the audit to refuse it, which was right while the seats lived in the teammate plugin and wrong the moment `bender` became a profile the dispatcher spawns.
+The teammate plugin is uninstalled, so `teammates` is no longer a lane anything can spawn — and two gates still treated it as one.
 
-`testing/card_contract.py`:
+`testing/board_health.py` — `profiles_on_disk()` drops the `teammates` special case. A card assigned to it is now the same finding as any invented name: nobody picks it up. `hermes kanban assignees` keeps listing it only because closed rows carry it.
 
-- The canaries plant `not-a-profile` — a name nothing answers to — and keep the refusal they were written to prove.
-- A new canary plants `bender` and proves a crew seat now **passes**, so the rule cannot silently invert in either direction.
-- The failure detail no longer says "assign 'teammates' and choose the crew member with teammate_assign"; it says to assign a profile, which is what a seat now is.
-- Both comments that described the seats as a teammate-layer concept are corrected, and `teammates` is named as the retired lane that historical rows still carry.
+`testing/card_contract.py` — the fixture board's default assignee was `teammates`, so every canary board was built on a lane that no longer exists; it now defaults to `default`. The canary that asserted `teammates` is accepted now asserts it is refused, and the seat canary from #468 stays.
+
+## Why now
+
+The plugin removal is the moment this becomes true. Before it, `teammates` was a real lane with a live-session verb behind it; after it, a card on that lane is stuck with no mechanism and no error — the exact silent failure the audit exists to name.
 
 ## Evidence
 
 ```
 $ python3 testing/card_contract.py --self-test
-ok   canary unknown assignee on the board
-ok   canary teammates lane accepted
-ok   canary triage unknown assignee on the board
+ok   canary clean board passes
+ok   canary retired teammates lane is refused
 ok   canary crew seat is a profile
 PASS — 40 canaries
 
 $ python3 testing/card_contract.py --board notthott
 PASS — every live card on the live board follows the lane contract
+
+$ python3 testing/board_health.py --self-test
+PASS - 33/33 checks
+
+$ python3 testing/board_health.py
+PASS - no card names a phantom assignee, strands in a queue, claims unlanded work, or closes without a word
 ```
 
-Before the change, on the same board: `FAIL canary crew nickname on the board` with zero findings — the plant had gone unfalsifiable, which is why CI's data-accuracy job went red on main rather than on a PR.
+The live board is clean because the last open card on the retired lane (`t_097b1a58`) was reassigned to `bender` before this landed; 28 closed rows still carry the name and are exempt as history.
 
-Skill-use: not-applicable — no capability path: `testing/card_contract.py` is a process gate outside the capability zones, and the proof is its own planted-defect self-test, quoted above.
+Skill-use: deterministic-answers
+Script: testing/board_health.py
+Self-test: python3 testing/board_health.py --self-test
+Replay: python3 testing/board_health.py --replay testing/fixtures/board-health/cases.json
+Fixture source: testing/fixtures/board-health/cases.json, hand-written cases derived from the four rules in the module docstring
+Bindings: python3 testing/board_health.py --check-bindings
+Header: python3 testing/board_health.py --header
+
+Skill-use: adversarial
+Attack: put teammates back into the assignable set and watch the retired-lane canary stop biting, which is the state this gate shipped in
+Attack command: sed -i 's/    found = {"default"}/    found = {"default", "teammates"}/' testing/board_health.py && python3 testing/card_contract.py --self-test
+Attack output: prints FAIL canary retired lane is refused with zero findings, proving the canary depends on the set and not on the name alone
+Forced change: profiles_on_disk drops the teammates special case, and the fixture board defaults to default rather than to a lane that no longer exists
