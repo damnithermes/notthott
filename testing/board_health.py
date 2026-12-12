@@ -259,6 +259,27 @@ def profiles_on_disk(root: Path = PROFILES) -> set[str]:
     return found
 
 
+def open_since(conn) -> dict:
+    """When each card last entered an open column, by the board's own events.
+
+    `created_at` is the wrong clock for stranding: a card opened hours ago and
+    reclaimed, reopened or un-parked a minute ago has just come back to the
+    queue, and reading its age from creation calls a fresh stall an old one.
+    The transition events are the record of when it last needed a worker:
+    `reclaimed` (a worker died and the card went back to ready), `promoted`,
+    `unblocked`, `reopened`, `request_changes` and `review_reopened`.
+    """
+    entered: dict[str, float] = {}
+    for task_id, kind, at in conn.execute(
+            "select task_id, kind, created_at from task_events order by id"):
+        if kind in {"reclaimed", "promoted", "unblocked", "reopened",
+                    "request_changes", "review_reopened"}:
+            entered[task_id] = float(at)
+        elif kind in {"claimed", "review_requested", "completed", "blocked"}:
+            entered.pop(task_id, None)
+    return entered
+
+
 def gather(db: Path, now: float) -> dict:
     """Read the board and the repository. No writes, no dispatch."""
     if not db.is_file():
@@ -275,15 +296,20 @@ def gather(db: Path, now: float) -> dict:
                         order by r.id desc limit 1) as summary,
                       t.result
                  from tasks t""").fetchall()
+        since = open_since(conn)
+        parents = open_parents(conn)
     finally:
         conn.close()
     cards = [{"id": r[0], "title": r[1], "status": r[2], "assignee": r[3],
               "created_at": r[4], "completed_at": r[5], "run_id": r[6],
               "run_status": r[7], "summary": r[8] or "", "result": r[9] or ""}
              for r in rows]
+    for card in cards:
+        card["open_since"] = max(float(card.get("created_at") or 0.0),
+                                 since.get(card["id"], 0.0))
     return {"db_present": True, "cards": cards, "profiles": profiles_on_disk(),
             "now": now, "commits": commit_claims(cards),
-            "open_parents": open_parents(sqlite3.connect(f"file:{db}?mode=ro", uri=True)),
+            "open_parents": parents,
             "limits": dispatch_limits(), "paused": pause_state()}
 
 
@@ -483,7 +509,7 @@ def find(evidence: dict) -> list[dict]:
             if (status in {"todo", "ready"} and card.get("run_status") != "running"
                     and not open_parents.get(card["id"])
                     and not queue_full(card.get("assignee") or "")):
-                age = now - float(card.get("created_at") or now)
+                age = now - float(card.get("open_since") or card.get("created_at") or now)
                 if age > STRAND_SECONDS:
                     stranding.append({"id": card["id"], "status": status, "age": age})
 
@@ -648,6 +674,13 @@ def self_test() -> int:
     check("a young ready card is not stranded",
           run([{"id": "t_b", "status": "ready", "assignee": "default",
                 "created_at": 99_500.0, "run_status": None}]) == [])
+    check("a reclaimed card's clock starts when it came back, not when it was created",
+          run([{"id": "t_b", "status": "ready", "assignee": "default",
+                "created_at": 1.0, "open_since": 99_500.0, "run_status": None}]) == [])
+    check("a card that came back a while ago is stranded again",
+          run([{"id": "t_b", "status": "ready", "assignee": "default",
+                "created_at": 1.0, "open_since": 90_000.0, "run_status": None}])
+          == ["board-stranded"])
     check("a done card citing a local-only commit is named",
           run([{"id": "t_c", "status": "done", "assignee": "default", "completed_at": 99_000.0,
                 "summary": "landed as abc12345 on main"}],
