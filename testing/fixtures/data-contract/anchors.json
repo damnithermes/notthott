@@ -1,67 +1,174 @@
 {
-  "schema": "data-contract-anchors/2",
+  "schema": "data-contract-anchors/3",
   "build": "1.60.1.71139",
   "recipe": "python3 testing/numbers_gate.py --provenance-anchor",
   "files": {
     "wow-sync/databases/recipes/wow-forever-db/wow_read.db": {
       "mode": "content",
       "exclude": {
-        "columns": [
-          "built_at"
-        ],
         "meta_keys": [
           "built_at",
           "objectives_checked_at",
           "hotfix_stale"
-        ],
-        "index_suffixes": [
-          "_fts",
-          "_fts_config",
-          "_fts_data",
-          "_fts_docsize",
-          "_fts_idx"
         ]
       },
       "tables": {
         "item_source_overlay": {
           "rows": 3183,
-          "sha256": "640550e45974081c4e193a5c55adbd1a930c808979facc7f9fa664ee2e4ca298"
+          "sha256": "cabd173614910909113a20e9008744dd9e58e6133f557272c2d313c8a70d2edf",
+          "columns": {
+            "item_id": "4f4cfa74d21813774dde4321469909078e3f70d1cd7d382163eb8c14cf3e431b",
+            "kind": "ac367da4a6c4d9835ba5adfc25bacf73928b5239dfe5c9f233e2f09c05ccbaa0",
+            "source_kind": "0744959465c36a0914dc5c33176b4c8b3cf03b0eb0c0315694d1387059e9bc76",
+            "source_id": "70420fddfc01033dd486fc0b35112ed38a5cddfab3be9101176d30bf84ce5acd",
+            "name": "9ab20af4cfe2ece0ec65f456bb259f42ff6176b99b2fe6d72d029946cc3bca29",
+            "zone": "6fd88dec860dfcb5fcc547f23135f0c2ace3543d314556274ce714736c951ccc",
+            "min_level": "18f65d77d2121c6be37e766177d47a56a6118f63e27a7d490fc9837d77c6bb66",
+            "max_level": "494452f1c60917bd7f1ba54b457820255b97b2b7c6fbe448895642266bccb64a",
+            "extra": "07936c8e3808bbbc9f99a8a51769a5bfd9e76ebe4308a7e949c492aa6ffd1212",
+            "chance": "74283914e6043bf0813938c3e58ef9001bdb16064320b5c67ff7bb54a8ae8d70",
+            "dataset": "8b9d77933d8389d6091234250a6ccf8793fa52aeac23d6ae94ad91287473b115",
+            "dataset_version": "83ef8b752a283335e880aee0ee7a129cd1a2e30cb689f99010528473b77cdf61",
+            "dataset_release": "feb99d55a090bb2b2c548549c5325beb316a664531a3380aacaf2b05468503f2",
+            "dataset_commit": "94159b284faa061b70267ef55ca88021bee8c20ca932f6c8a1db49652484b50a",
+            "source_file": "1c411c122739aff2d6f6e2186d0ac0d3a67fab54ca173647860a69c297c6e42d",
+            "source_sha256": "9a7c026d50c369fa7db00e17d631999274ab0bbe0b155007ab407b0b8ddde2e6",
+            "built_at": "a90e7bde6fdbbcae860de2c8c364f40034cb332596099e56f34bfdd2e2143d11"
+          }
         },
         "r_items": {
           "rows": 32011,
-          "sha256": "2778c9af7de509b74cdbb96c3f53b01b8d6df5722e8a1b9ad6f9e6a6950ebe7e"
+          "sha256": "8f8c123b23078ae86ca0211a6d64c276663f9ebf81860814286d3b76d08d3f2d",
+          "columns": {
+            "id": "509c65451a3506a46c5171e0aea133b4fd9900c1b597bbe0f46a2607615d6688",
+            "name": "a77ea588b8deedb9d33ebc7773d5f6dc2103620152effc2205fc270c999a186d",
+            "item_class": "e48b860d2af319a9b711a07c19649dc532d4999ad64ec054828c378a7c6fc8f5",
+            "quality": "816e52585a71f6f95d1761bb6693d2da023435d07762effaf00e929f9c599290",
+            "sell_price_copper": "d146bf5cc253ddcffb5b73e4642f9eddf6bcbc77d206ba9c9bb38edfceb73252",
+            "starts_quest": "4ff4c9ce1f245b410371e40bcdf3ed8782b5cd5f2e305229e7c90e231c24a5b3",
+            "wowhead": "1b36e321925c156ec755f71d00e06ef2c9e0b136613f2d72b08c3d54397e9a3e",
+            "source_db": "734277b15e778d4f2913186e183057fc40f25dde9a3ccfadd763c4a92ad07e1a",
+            "source_table": "2d3df50f2af32e4c1019fdeeb421d9c5a2c06cf6a916248bbe85f02c06d00eaf",
+            "source_id": "509c65451a3506a46c5171e0aea133b4fd9900c1b597bbe0f46a2607615d6688",
+            "built_at": "0f633cc11a954a74a73919f88abc56161e53acf5c77c7f1d7c0a7a7aaede1311",
+            "max_durability": "c0cba1ed43d1539003ad9e5de8fd691a3ffb541acf10ae2d2b926d8bad840b6d"
+          }
         },
         "r_npcs": {
           "rows": 10118,
-          "sha256": "a415be5ebdc0cbd27fd89b42bf4d776b61288cd7d2b6f336ce935e1812117db4"
+          "sha256": "5a08d8a22d33ff976f8d1f1466c6ef0411f31513cd161973a981be2277b24fee",
+          "columns": {
+            "id": "450985ce2ef63e95e06439f50d6cccafdce6e748f5233c759d79b39f2e49789c",
+            "name": "571f4ea3811c753b87f1aa49f81de65233b4ccd8817641fa6bcb663c994327a3",
+            "zone": "0ae66cd74c0f0aa57c970d3abe54a52eef6307166554c354dd790c5793ed1a9e",
+            "faction": "e2b506211baef9cb32c653449bae6c46876b7523f483322f58c5f9124ea5bc91",
+            "source_db": "1d3899ec00d9d17e2fa8596a04f6252e58e29a18e646f3c4c5f647ea630e0ce2",
+            "source_table": "a891218585e77a407f7b21ea1c921a631a05eb5091c45417cf736b2b47ccc4b4",
+            "source_id": "450985ce2ef63e95e06439f50d6cccafdce6e748f5233c759d79b39f2e49789c",
+            "built_at": "91c715a9186c9f7d5e8702bbe26caa0c02893654a3308169a5df3acae94f5c29"
+          }
         },
         "r_quest_detail": {
           "rows": 6268,
-          "sha256": "0f24ae05c277c882c2f10eb8bfc1ded174d724eb482bdcc596eede2def050988"
+          "sha256": "027f515e3d07a5d7850f5441bd8b908c8a18aed0670965c91814f5ed259386f3",
+          "columns": {
+            "quest_id": "e890a5fffdd9e174f2e459dca954b550e5994e61343aee74c2794891127e6de3",
+            "xp": "ac0d11cde40141ecc26ba1a350e6217f324ef88621be1665c85407e595b8cafa",
+            "repeatable": "8eaa4597c6b05054fadf40ee451f614bc35c66996f9c69c03be48d8b25f7cb42",
+            "objective_text": "7fe3554017a2d27a78005f5249510421708e09b99ddef24b877350de110f4d9c",
+            "required_items": "01a27776b590e87b0968f9994a0e6bfdefe68311942b847d4736a980fab0dcee",
+            "reputation": "eae4b97aeeb6f1329da6f309b3d370ab726521cd1c535531a599ca80e33644ea",
+            "pre": "66cf469723c4701b1c672ff26862f818144e2610d934c1596907ba6f70611437",
+            "next": "38bcb3d5f6bf473ea9a09e380ce219873671d0ef7ec907b7934616818681d7a1",
+            "source": "0ac055a95f59f512c4f59a0b642ee774972df576c7592a1e2a0c38429a24aaa6",
+            "built_at": "06786898b2be4a85d9fbfe03e20b4c998a1c5abf6303b61608dd49fa85004629",
+            "description": "0a9cd168d58bdf7f2c0dc03552abea18c4cd82e3347adf1c40b8e5d21dfbac71",
+            "completion_text": "0a9cd168d58bdf7f2c0dc03552abea18c4cd82e3347adf1c40b8e5d21dfbac71",
+            "flags": "0a9cd168d58bdf7f2c0dc03552abea18c4cd82e3347adf1c40b8e5d21dfbac71",
+            "provided_items": "3cd6a2808bca8a5a78b8926d81f2a0f64331f47b75d09815c02ef5271abea0d0",
+            "client_build": "0a9cd168d58bdf7f2c0dc03552abea18c4cd82e3347adf1c40b8e5d21dfbac71",
+            "stale": "0a9cd168d58bdf7f2c0dc03552abea18c4cd82e3347adf1c40b8e5d21dfbac71",
+            "facts_source": "0a9cd168d58bdf7f2c0dc03552abea18c4cd82e3347adf1c40b8e5d21dfbac71"
+          }
         },
         "r_quest_objectives": {
           "rows": 6192,
-          "sha256": "e99629f8446721becbdfa478470131a686d75a37a3c505fc24f85b79326a718f"
+          "sha256": "405e7709cc60de101702eb6ee030fc21dd2ebaf004134653ec781cfb18d524c9",
+          "columns": {
+            "quest_id": "9bf62495b614b51c1412f3605958223ace1e5111ee0e0fc9d03d681bfc6fef5d",
+            "ordinal": "c1c3cd24e40b2d904add358163edc9e09ddc05c20dccc489e2dd60521948221f",
+            "kind": "68bbad999825dcc9dae6bf1d1fa6f510d8b26a7355259fb6bc2dbb97ce9cd51f",
+            "target_id": "a405151c07d0b139b959cc7dc70578d50667e7f610807e200a40e726b02798b7",
+            "target_name": "71f7402b678907c30481f2f3cdd7a98295163990502eb55ef8b21f9acc3973ab",
+            "count": "7fdd3dc17107b72d5051f6dcb84241718084f0d519ea749a3df657ef2053cc5f",
+            "text": "dce73d4a189f5e8a8295c3752ed6754c43a22837228755beaa1664688c2d9d54",
+            "built_at": "38e7b530a294be569f1f5b5633a9f78940e554bfd615dffc3b09f1a521b4f490"
+          }
         },
         "r_quest_rewards": {
           "rows": 2947,
-          "sha256": "8f19c341982a85267c22931477436c04800ae7efa83750084aa1d79ba42160bb"
+          "sha256": "14118338f52084aa7ec5db660ce71befe88470fffb49ef04e809a31b4af82031",
+          "columns": {
+            "quest_id": "395cce3a23035e0dd66780d5ee4c4bc87fc9dfa0b032482d803cd15a4d0f6055",
+            "item_id": "960957a085cfb26bb46617e02d7e98c07f1dc02d27676f0d1f32843c4aac8be9",
+            "name": "8b1080b251069e634186fa28e82287894ae825c9abf114f6ff5390dfab2401a1",
+            "effect": "455396e95767484e2fddfff61765c6d944e5de4b621f49f119f1c489cebe27e1",
+            "built_at": "51a2e63b327ad8a8f2bcf2461b34564c1351fca8e3370203aa65555fa2df6139"
+          }
         },
         "r_quests": {
           "rows": 6142,
-          "sha256": "6a9dc4e29723da1c60d4a8037e2a0272ea0d9c3266d47705679d770919c87e88"
+          "sha256": "8225e338ce242b57a613321e6115f011402d07535a292adc550f9eb30ff2a747",
+          "columns": {
+            "id": "7f1bdcadf694a3aca35a0c38387b88a2a9ce7fcf9cb5435893c9988626e0968f",
+            "name": "30b5cde4ef50b011c9034330059d21e46c142febf5a4579223e2cd51eacc988d",
+            "quest_level": "bff5426757949d8dc618d124e8840e3f99e687432e81024446ccca3ac0cbc1a5",
+            "required_level": "af8af34f398ebd82668354209ce73642a1097cebbf9bac389e13bfce2e6e0b54",
+            "faction": "644aa35caec62671f5644691bcb2dcd5156bc423d4039f56ba65b14b6886cf54",
+            "zone": "22c3a4f245ae212e67cb69bacf09b5998d5d15208a7c3b8eb834bf620b4d2692",
+            "start_npc": "e0bcdf451d16d94d2d4e7e7b67847d3b290907d8ee4beb2fa4f52182034a439e",
+            "end_npc": "ae94e0e0855b029b0afc35306111ddadf3a55d375436f100e0aaae729c9a251a",
+            "wowhead": "4f9a04e87df3ddec324677072c3c890cb40dd75d0efbefb5ffd7fac404cb6229",
+            "source_db": "fe51c6fdce51efdb28f19ebc64e7585cc524fda6dedc0d1ff78036b72a4ec791",
+            "source_table": "ac1718f2cf7c9ef23fde3e3ef5aeb5628ff7475dab908e2cf45e4e57d2129910",
+            "source_id": "7f1bdcadf694a3aca35a0c38387b88a2a9ce7fcf9cb5435893c9988626e0968f",
+            "built_at": "667593c026f420270a7ab200641739f8edfbb888e6d1d32887a96e387e8bb8e7",
+            "start_where": "7a856fa164260c6ab2d4dce1c0ee231867181fe8039716baec6d0a22ba5e333e",
+            "end_where": "d93a407ac9a59e51ef8ef79c2336666d8bd4241e6131deb9a656dce72e377d04"
+          }
         },
         "r_sets": {
           "rows": 545,
-          "sha256": "f3886d068029cdd7e644d5cdbcac1e578c70a14b3b0f899dd5f453c128ba4de9"
+          "sha256": "0ae99e7b354b6f184bb58c870495f34ab230acfc6c51e8c46161df2e51022522",
+          "columns": {
+            "id": "2d493bc4707f49be0ec4404ce12df3066de2da38fdd3a51c43d8513057f4ab1a",
+            "name": "c6011199e6da87cfb64b46bbfa0b386c4a0e839b9e5f765193d29dab5c7e6f7b",
+            "profession": "c4b265d2969e56a6211eca297d23ddc8f2d6196887782554b929426c7b92856f",
+            "pieces": "ab5e4bfc0fb707fd6fa67b27085a5280fbafeb2fab16b07dab2ef45e330b7c04",
+            "built_at": "ae1bcdc1aee5426a8eab605eb852c506bc1dfaae629cdc20877e5c81a836ae1e"
+          }
         },
         "r_spells": {
           "rows": 32498,
-          "sha256": "4ac71f2ef17ed13a3407b0f5eb5d8e92904ac11afc6ad7f9f1a0e6c174ccbf0e"
+          "sha256": "1e1c350599a6fd0b1fd7aeac1943f76ddb2fce2bf3838852932e59281c11b573",
+          "columns": {
+            "id": "0f45df969c5215a03d2157ce23a6081b691ca6a68fddddf841393bf7d72bb91d",
+            "name": "df251d295694536036d536c411026bf40605089f2b3f719afbc6eb7435b5fc91",
+            "subtext": "4b0fee56d3f93539fddbf334f47c7b639d956c52816ebb2a0fae1a7923df7d01",
+            "category_name": "e8849cb101329cd17c6cc471188d0dc4a47ddc821c8bc6c22feef0f5a0ed9fa6",
+            "built_at": "d5d5ba6f6060800d3bcfdaf7ae672c0cfacc8c43f252f81186c8598e633a3c12"
+          }
         },
         "r_zones": {
           "rows": 1404,
-          "sha256": "d445bb0bfdafe1df75e1830445c3e985ec0d70df22977b1c7c42cd17912a6f23"
+          "sha256": "c97d567ea009192a8e21e65f222d813c39824a5f864de96f3268e8a5400c53c0",
+          "columns": {
+            "area_id": "032df2cba43a04a09bf33f803c9c3ffc84c07bddb9bee8567bc487dec201fc54",
+            "name": "941e2a78f3dee0e162c7f9a634fc0c030ed37e2c276be47ca375c24eebd8a42f",
+            "parent_area_id": "365d3c6ca02e77f4e42a5554bd57d7ef89f8ee58a6064d6800be1e8c87d49218",
+            "continent_id": "0fbc61492278ddf1df9830dddb3ae8eb108cd5dffc215705c4bb7f7ebe18b2bc",
+            "built_at": "68623f045fa9dbcd720dc444faf10084efb8508b2a5707b591c7300b673eb40b"
+          }
         },
         "read_model_meta": {
           "rows": 37,
