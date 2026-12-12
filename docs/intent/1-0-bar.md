@@ -39,12 +39,16 @@ between "a site you navigate" and "a site that answers."
 5. All 63 probes answer with receipted facts; a deliberately beyond-template
    phrasing refuses with the full rule (missing input + route), never a guess.
 6. Trust root intact + 7/7 checks at the release commit.
-7. Every page class passes the design audit — persona run against
+7. **Wowhead-feature coverage:** every Wowhead feature a WoW:Forever player
+   would expect — the 3D model viewer a named example (owner, 2026-12-12) —
+   is shipped in 1.0, carded, or ruled out on this file with a reason. A gap
+   may not be silent.
+8. Every page class passes the design audit — persona run against
    `lab/chat/DESIGN.md` and the mockups, its checks planted in
    `testing/style_gate.py`, polish landed with golden-page diffs.
-8. The provable set, measured at RC, is empty; post-measurement findings go to
+9. The provable set, measured at RC, is empty; post-measurement findings go to
    1.0.x unless they break the visitor promise.
-9. Release mechanics: **one RC against live notthott.bot, the owner's eyeball —
+10. Release mechanics: **one RC against live notthott.bot, the owner's eyeball —
    correctness and design — then the tag.**
 
 ## Constraints
@@ -54,8 +58,10 @@ between "a site you navigate" and "a site that answers."
   before the engine card is written from its numbers.)
 - Nothing stale served.
 - Hosting is the owner's; public exposure is in scope, the plumbing is not.
-- Vendor policy: hassil only, pending the spike. Zero further dependencies;
-  proposals arrive at the vendor manifest's licence/maintenance gate.
+- Vendor policy: **hassil only in the answer path**, pending the spike.
+  Presentation-layer dependencies (a 3D model renderer among them) may be
+  proposed through the vendor manifest's licence/maintenance gate and ruled
+  per case by the owner; nothing lands unsignoffed.
 
 ## In 1.0
 

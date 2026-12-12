@@ -27,7 +27,7 @@ notthott.bot is the Wowhead killer, scoped to WoW: Forever only. Not a front
 door for the addon — a data site that beats Wowhead on Forever by being
 provable where Wowhead is merely authoritative.
 
-**v1.0 milestone (*default*, overruled 2026-12-12 by `docs/intent/1-0-bar.md`):** the Wowhead-parity bar stands as the v1.0
+**v1.0 milestone (*default*, refined 2026-12-12 by `docs/intent/1-0-bar.md`: parity means feature coverage):** the Wowhead-parity bar stands as the v1.0
 milestone; player value governs page order and presentation within it.
 
 ## The treasure
