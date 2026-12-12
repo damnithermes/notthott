@@ -259,7 +259,9 @@ that writes the header. `--card <id>` checks one body before that happens. The
 missing-Data debt rather than failures; every card created after it declares its
 data.
 
-So an idea is never created straight into `todo` or `ready`. It is parked in
+So an idea is never created straight into `todo` or `ready` —
+`testing/card_contract.py` fails an untemplated card in a live column, and
+triage is the one exempt column. It is parked in
 triage, and `Existing capability:` is filled by grepping the tree for the nouns in
 the title — `ATTRIBUTION.md`, `wow-leveling/terms/*/NOTICE.md`, `data/sources/*`,
 and the module table in `AGENTS.md` — before the card can leave the column. A hit
