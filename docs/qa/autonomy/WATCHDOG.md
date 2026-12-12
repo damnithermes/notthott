@@ -191,6 +191,17 @@ both old and failed gets both, because both are true and each has its own fix.
 Neither suppresses the other; both are suppressed by `dead-scheduler`, which has
 already explained every stale stamp and every run that did not happen.
 
+The census is the one job whose healthy vocabulary includes filing:
+`testing/census.py` exits 1 when a run files findings, and filing is the census
+doing its job. The scheduler records any non-zero exit as a failed job, so the
+in-tree adapter `wow-sync/schedule/notthott_census.py` — the script this table
+names, installed from the tree into `~/.hermes/scripts/` — translates that 1 to
+0 before the scheduler sees it; only exit 2 (usage) and 3 (could not run) reach
+`job-failed`. A rebuilt host that registers the census job without the adapter
+pages the owner on every hour the census files: the adapter is part of the tree
+precisely so the rebuild installs it, and `wow-sync/schedule/README.md` holds
+the install line and the stubbed-exit test.
+
 The bound is the same formula as §2 with no run duration to add —
 `max(1.5 × cadence, cadence + 600 s)` — so the deploy's two missed ticks are 25
 minutes and the hourly jobs' one missed tick plus its grace is 90 minutes. The
