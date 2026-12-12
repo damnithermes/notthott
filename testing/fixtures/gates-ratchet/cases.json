@@ -1,0 +1,244 @@
+{
+  "source": "hand-written on 2026-12-12 from the eight loosening attacks run against origin/main 1dd039da (a dropped lane, a drifted command, a swallow on a permitted addition, a seal flip, a slow flip, a dropped lane from ALL, a widened status set, a widened exemption set) and from the one canary-count attack run against testing/triage.py; every expectation is the severity the rules require, never output dumped from this tool",
+  "cases": [
+    {
+      "name": "an unchanged lane yields nothing",
+      "kind": "lane",
+      "id": "x",
+      "baseline": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test",
+        "cwd": ".",
+        "env": {},
+        "inputs": [
+          "testing/x.py"
+        ],
+        "seal": true,
+        "slow": false
+      },
+      "live": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test",
+        "cwd": ".",
+        "env": {},
+        "inputs": [
+          "testing/x.py"
+        ],
+        "seal": true,
+        "slow": false
+      },
+      "expect": []
+    },
+    {
+      "name": "a dropped lane",
+      "kind": "lane",
+      "id": "x",
+      "baseline": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test"
+      },
+      "live": null,
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "a swallow appended to a permitted addition",
+      "kind": "lane",
+      "id": "x",
+      "baseline": {
+        "name": "X",
+        "cmd": "python testing/x.py --self-test\\npython testing/x.py"
+      },
+      "live": {
+        "name": "X",
+        "cmd": "python testing/x.py --self-test\\npython testing/x.py || true"
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "a seal flipped off",
+      "kind": "lane",
+      "id": "x",
+      "baseline": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test",
+        "seal": true,
+        "slow": false
+      },
+      "live": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test",
+        "seal": false,
+        "slow": false
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "a lane marked slow so the fast loop skips it",
+      "kind": "lane",
+      "id": "x",
+      "baseline": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test",
+        "seal": false,
+        "slow": false
+      },
+      "live": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test",
+        "seal": false,
+        "slow": true
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "a command neutered to a no-op",
+      "kind": "lane",
+      "id": "x",
+      "baseline": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test",
+        "inputs": [
+          "testing/x.py"
+        ]
+      },
+      "live": {
+        "name": "X",
+        "cmd": "python3 -c pass",
+        "inputs": [
+          "testing/x.py"
+        ]
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "a widened status set",
+      "kind": "semantics",
+      "baseline": {
+        "lane_statuses": [
+          "pass",
+          "cached",
+          "skip",
+          "fail",
+          "timeout",
+          "crash"
+        ]
+      },
+      "live": {
+        "lane_statuses": [
+          "pass",
+          "cached",
+          "skip",
+          "fail",
+          "timeout",
+          "crash",
+          "flaky"
+        ]
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "a widened exemption set",
+      "kind": "semantics",
+      "baseline": {
+        "witness_lanes": [
+          "a",
+          "b"
+        ]
+      },
+      "live": {
+        "witness_lanes": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "a permit with no dated citation",
+      "kind": "semantics",
+      "baseline": {
+        "additions": {}
+      },
+      "live": {
+        "additions": {
+          "new-lane": "because I said so"
+        }
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "a permitted addition with a dated citation",
+      "kind": "semantics",
+      "baseline": {
+        "additions": {}
+      },
+      "live": {
+        "additions": {
+          "new-lane": "2026-12-12: card t_x, no process lane demotion"
+        }
+      },
+      "expect": [
+        "neutral"
+      ]
+    },
+    {
+      "name": "a self-test asserting one fewer check",
+      "kind": "counts",
+      "baseline": {
+        "triage": 45
+      },
+      "live": {
+        "triage": 44
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "a self-test asserting one more check",
+      "kind": "counts",
+      "baseline": {
+        "triage": 45
+      },
+      "live": {
+        "triage": 46
+      },
+      "expect": [
+        "tighten"
+      ]
+    },
+    {
+      "name": "a narrowing rewrite that keeps the token set",
+      "kind": "lane",
+      "id": "x",
+      "baseline": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test"
+      },
+      "live": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test --only=1"
+      },
+      "expect": [
+        "loosen"
+      ]
+    }
+  ]
+}

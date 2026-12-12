@@ -1,0 +1,3 @@
+### Added
+
+- **A ratchet over the gate stack itself.** `testing/gates_ratchet.py` pins every lane's `seal`, `slow`, `inputs`, `env` and `cmd`, the executor's accepted status set, the exemption and permit tables, and the number of checks each self-test asserts — then classifies a branch's delta as tighten, neutral or loosen and refuses an unpermitted loosen by name. Measured on `origin/main` @ `1dd039da`: `gates_parity` plus `highway --self-test` are green on a seal flip, a slow flip, a widened status set and a deleted self-test canary; the ratchet refuses all four. Pointed at the open `#434`, it returns 4 tighten, 4 dated permits and one unpermitted loosen — the four contract lanes exempted from their own CI step.
