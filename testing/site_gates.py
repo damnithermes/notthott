@@ -388,10 +388,12 @@ What this refuses:
                      theme's --legendary is not --epic — a colour is the tier's
                      only channel, so a shared one is a false claim
   quality-paint      the value side of quality-colours: 0-7 wear their class and
-                     their word on every renderer, and a quality the client did
-                     not record wears neither — no `q-` class, no tier name, an
-                     honest empty data-quality — because "unrecorded" is the
-                     absence of a tier, not tier 1 (t_a24dd080)
+                     their word on every renderer, and so does the search box's
+                     row — worn by its script under the `q-` convention — and a
+                     quality the client did not record wears neither: no `q-`
+                     class, no tier name, an honest empty data-quality — because
+                     "unrecorded" is the absence of a tier, not tier 1
+                     (t_a24dd080)
   imports            wow-site imports stdlib, itself, and the packages the
                      vendoring manifest names — nothing installed, ever
   mapping-coverage   every fixed map a renderer looks a datum up in covers the
@@ -7979,6 +7981,42 @@ QUALITY_CLASS_LITERAL = re.compile(r"""["'][^"'\n]*\bq-""")
 # The one file and function allowed to spell it.
 QUALITY_CLASS_OWNER = ("render/html.py", "def _quality_class(")
 
+# The search box is the fifth surface, and its markup is built in the browser:
+# the server emits the row and the script wears it. So the sweep asks
+# `view.suggestions` over a copy of the fixture with the item's quality
+# planted — the row `/suggest` would answer — and the script's wear of the row
+# is a source contract. SQLite coerces "3" to 3 and True to 1, so those two
+# unrecorded values never reach the box through a database; the helper's
+# answer for them is claim 1's, and the row is that answer's carrier.
+SUGGEST_PAINT_ITEM = 117
+SUGGEST_PAINT_ABSENT = (None, "", 8, -1, 9)
+# The wear, pinned from both sides: the script adds the row's class under the
+# `q-` convention the sheets spell, and invents no tier of its own. A rename on
+# either side goes red instead of quietly uncolouring the box.
+SUGGEST_WEAR = re.compile(r'classList\.add\(\s*"q-"\s*\+\s*row\.class\s*\)')
+
+
+def _suggest_box_row(ctx, db, quality):
+    """The suggest box's item row for one planted item quality, or None.
+
+    The quality is planted in a copy of the read model and the term is the
+    item's own id — the path a pure-number search takes — so the row is what
+    `/suggest` answers for it, class field and all, as the server emits it.
+    """
+    conn = sqlite3.connect(db)
+    try:
+        conn.execute("UPDATE r_items SET quality = ? WHERE id = ?",
+                     (quality, SUGGEST_PAINT_ITEM))
+        conn.commit()
+    finally:
+        conn.close()
+    read = ctx.search.connect(db)
+    try:
+        rows = ctx.view.suggestions(read, str(SUGGEST_PAINT_ITEM))
+    finally:
+        read.close()
+    return next((row for row in rows if row.get("kind") == "items"), None)
+
 
 def _tier_class_tokens(markup):
     """The `q-` class tokens of every class attribute in the markup."""
@@ -8072,12 +8110,14 @@ def case_quality_paint(ctx):
     different trigger (t_fca78319, t_a24dd080), and the fix is the same shape:
     the absence of a tier is not a tier.
 
-    Four claims: the helper answers "" for every value that is not 0-7; no
+    Five claims: the helper answers "" for every value that is not 0-7; no
     renderer paints a class or a tier word for one (the honest spelling of "not
     recorded" is `data-quality=""`, no class at all); every 0-7 still paints
-    its own class and word, so this cannot be bought by deleting the tier; and
-    the one place a `q-` class is spelled is the helper, so a second renderer
-    cannot grow its own.
+    its own class and word, so this cannot be bought by deleting the tier; the
+    search box's row wears the tier's class name and the absence wears none,
+    and its script wears the row under the `q-` convention; and the one place a
+    `q-` class is spelled is the helper, so a second renderer cannot grow its
+    own.
     """
     problems = []
     # 1. The helper's own answer, for every value that is not a tier.
@@ -8126,11 +8166,64 @@ def case_quality_paint(ctx):
             problems.append(f"{relative}:{number} spells a quality class "
                             f"outside {QUALITY_CLASS_OWNER[0]}'s "
                             f"{QUALITY_CLASS_OWNER[1]!r}: {line}")
+    # 5. The search box: the row wears the tier's class name, and the absence
+    #    wears none. The box is drawn in the browser from the row the server
+    #    emits, so the surface is that row — asked of `view.suggestions` over a
+    #    copy of the fixture with the item's quality planted — and the script's
+    #    wear of it is a source contract: a rename on either side goes red
+    #    instead of quietly uncolouring the box.
+    with tempfile.TemporaryDirectory(prefix="suggest-paint-") as tmp:
+        db = str(Path(tmp) / "read.db")
+        shutil.copyfile(ctx.read_db, db)
+        for value in SUGGEST_PAINT_ABSENT:
+            row = _suggest_box_row(ctx, db, value)
+            if row is None:
+                problems.append(f"the suggest box answers no item row for "
+                                f"quality={value!r}")
+            elif row.get("class") != "":
+                problems.append(f"the suggest box's row for quality={value!r} "
+                                f"wears {row.get('class')!r}, not the honest "
+                                f"absence")
+        for value in range(len(QUALITY_TIERS)):
+            tier = QUALITY_TIERS[value]
+            row = _suggest_box_row(ctx, db, value)
+            got = row.get("class") if row is not None else None
+            if got != tier:
+                problems.append(f"the suggest box's row for quality={value} "
+                                f"wears {got!r}, not {tier!r}")
+    # The card's own example: Thunderfury is quality 5 and wears legendary.
+    read = ctx.search.connect(ctx.read_db)
+    try:
+        rows = ctx.view.suggestions(read, "thunder")
+    finally:
+        read.close()
+    item = next((row for row in rows if row.get("kind") == "items"), None)
+    if item is None or item.get("class") != QUALITY_TIERS[5]:
+        problems.append("the box's row for 'thunder' does not wear "
+                        f"{QUALITY_TIERS[5]!r} for Thunderfury")
+    for row in rows:
+        if row.get("kind") != "items" and row.get("class") != "":
+            problems.append(f"the suggest box's {row.get('kind')} row wears "
+                            f"{row.get('class')!r}, not the honest absence — "
+                            f"a kind with no quality to paint")
+    script_status, _, script, _ = ctx.server.respond(
+        "/static/suggest.js", {}, ctx.read_db, ctx.read_db)
+    if script_status != 200:
+        problems.append(f"suggest.js is not served: {script_status}")
+    else:
+        text = script.decode("utf-8")
+        if not SUGGEST_WEAR.search(text):
+            problems.append("the suggest box's script does not wear the row's "
+                            "class under the q- convention")
+        word = QUALITY_WORD.search(text)
+        if word:
+            problems.append(f"the suggest box's script invents a tier of its "
+                            f"own: {word.group(0)!r}")
     if problems:
         _fail("quality-paint",
               "an unrecorded quality wears no tier class and no tier word "
-              "while 0-7 keep theirs, and the one class spelling lives in the "
-              "helper",
+              "while 0-7 keep theirs, the search box's row wears the tier "
+              "with them, and the one class spelling lives in the helper",
               "; ".join(problems))
 
 
@@ -11403,6 +11496,7 @@ CANARY_LABELS = (
     "suggest-route canary",
     "suggest-rank canary",
     "suggest-ghost canary",
+    "suggest-paint canary",
     "pulse-stale canary",
     "wow-site-capability-unregistered canary",
     "wow-site-capability-registered-missing canary",
@@ -14716,6 +14810,30 @@ def self_test(module_dir, fixture, character_fixture=None):
                '                "id": entity_id + 1000000,\n')
         code, output = _run_child(module_copy, fixture, "search-suggest")
         failures += expect_red("suggest-ghost canary", code, output, "search-suggest")
+
+        # 21a. Strike the box's paint at both ends: the row stops carrying the
+        #     tier class and the script stops wearing it. quality-paint must go
+        #     red naming both halves, or one could be deleted and stay green.
+        module_copy = tmp / "module-suggestpaint"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "view.py",
+               '                "class": quality_class(best.get("quality")),\n',
+               '                "class": "",\n')
+        _plant(module_copy, "static/suggest.js",
+               '      if (typeof row.class === "string" && row.class !== "") {\n'
+               '        name.classList.add("q-" + row.class);\n'
+               '      }\n',
+               '      /* the box no longer wears the tier */\n')
+        code, output = _run_child(module_copy, fixture, "quality-paint")
+        failures += expect_red("suggest-paint canary", code, output,
+                               "quality-paint")
+        for needle in ("the suggest box's row for quality=5 wears '', not "
+                       "'legendary'",
+                       "the suggest box's script does not wear"):
+            if needle not in output:
+                failures += 1
+                print(f"FAIL suggest-paint canary: the case did not name "
+                      f"{needle!r}")
 
         # 22. Age the artefact out: the page still renders perfectly, and the
         #     case must go red naming the age. A gate that cannot see a stale

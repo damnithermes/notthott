@@ -89,6 +89,13 @@
       kind.textContent = row.label || "";
       var name = document.createElement("span");
       name.className = "suggest__name";
+      // The server computed this row's tier class name (view.quality_class);
+      // the box wears it under the site's `q-` convention and invents no tier
+      // of its own. An empty value is the honest absence of a tier, so the
+      // name is left unpainted rather than borrowed as a neighbour's.
+      if (typeof row.class === "string" && row.class !== "") {
+        name.classList.add("q-" + row.class);
+      }
       name.textContent = row.name;
       link.appendChild(kind);
       link.appendChild(name);
