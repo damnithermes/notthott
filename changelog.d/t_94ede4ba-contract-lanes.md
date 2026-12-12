@@ -1,6 +1,6 @@
 ### Added
 
-- **The four data-contract witnesses are registered lanes.** `testing/gates.py` and `.github/workflows/ci.yml` carry `contract-tier-selection`, `contract-live-reproducibility`, `contract-independent-sqlite-anchor` and `contract-absence-evidence`; `numbers_gate.py` gains `--live-stats` (34 recomputed `/stats` claims) and `--provenance-anchor`. No process lane was demoted, skipped or turned into a report.
+- **The four data-contract witnesses are registered lanes.** `testing/gates.py` carries `contract-tier-selection`, `contract-live-reproducibility`, `contract-independent-sqlite-anchor` and `contract-absence-evidence`; `numbers_gate.py` gains `--live-stats` (34 recomputed `/stats` claims) and `--provenance-anchor`. `ci.yml` provisions what they read (the world dump and the contract home) and the pinned `--full` highway witness executes them; `gates_parity.py` lists the four as witness-only lanes, so dropping the witness refuses. No process lane was demoted, skipped or turned into a report.
 
 ### Fixed
 

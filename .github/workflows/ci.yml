@@ -196,14 +196,6 @@ jobs:
           7z x -y -o"$target" "$archive" TDB_full_world_forever_2026_10_14.sql
           printf 'NOTTHOTT_WORLD_DUMP=%s\n' "$target/TDB_full_world_forever_2026_10_14.sql" >> "$GITHUB_ENV"
           printf 'NOTTHOTT_CONTRACT_HOME=%s\n' "$HOME/notthott" >> "$GITHUB_ENV"
-      - name: contract producer tier selection
-        run: python3 testing/highway.py --lane contract-tier-selection
-      - name: contract live numbers and mappings
-        run: python3 testing/highway.py --lane contract-live-reproducibility
-      - name: contract independent sqlite anchors
-        run: python3 testing/highway.py --lane contract-independent-sqlite-anchor
-      - name: contract recorded absence evidence
-        run: python3 testing/highway.py --lane contract-absence-evidence
 
       # Highway lane (planted-failure self-test, then the registry-parity witness)
       - name: highway self-test
