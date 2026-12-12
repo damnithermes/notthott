@@ -10,6 +10,11 @@ serialised, so every landing moved `main` under the branches waiting on it.
 What this does, per tick, oldest open PR first:
 
   * read its head. A red check is named and skipped, never waited on.
+  * a head outside the accepted shapes is skipped by name. The cron lands only
+    the automation-owned heads in `ACCEPTED_PREFIXES` — `lane/repair-*`,
+    `lane/docs-*` (#429) and `hermes-subagent/*`, the shape Hermes mints for
+    every subagent worktree — and a human's `feat/*` or `docs/*` branch is the
+    owner's to land by hand, never this lane's.
   * a draft, a `DIRTY` head or a closed PR is named and skipped. A lander does
     not resolve conflicts: `CHANGELOG.md` used to be the conflict in every case,
     and the `changelog.d/` fragments removed it at the source.
@@ -192,7 +197,19 @@ def describe(view: dict) -> str:
     return f"mergeStateStatus={state} checks={checks}"
 
 
-REPAIR_PREFIX = "lane/repair-"
+# The head shapes the unattended cron may land. Every other shape is skipped by
+# name — this tuple is the only thing keeping the cron from squash-merging an
+# arbitrary green branch, so widening it is an owner decision, not a lander one.
+#   lane/repair-*       the repair lane's own heads — the original fence.
+#   lane/docs-*         docs-lane heads, per the owner ruling of 2026-12-12
+#                       (#429, option B). Carried here because this card's
+#                       canaries name them; PR #462 is the sibling change and is
+#                       unmerged at this base, so the two converge on one tuple.
+#   hermes-subagent/*   automation-owned: Hermes mints `hermes-subagent/<id>`
+#                       for every subagent worktree (hermes-agent
+#                       agent/subagents/worktree.py), so it is a machine head
+#                       like the repair lane, not a human's branch.
+ACCEPTED_PREFIXES = ("lane/repair-", "lane/docs-", "hermes-subagent/")
 
 
 def decide(view: dict) -> Decision:
@@ -202,13 +219,15 @@ def decide(view: dict) -> Decision:
     a superset of the three required checks: a fourth job that goes red is a
     reason not to land, even though GitHub would allow the merge.
     """
-    # The lane fence, first: this lane repairs the project and does not touch the
-    # design surface. A `feat/*` branch is the owner's to land by hand, not this
-    # lane's to merge, and a `lane/repair-*` head is re-checked by merge_pr for
-    # the files it may not touch.
+    # The lane fence, first: the cron lands only the head shapes in
+    # ACCEPTED_PREFIXES. A `feat/*` or `docs/*` branch is the owner's to land by
+    # hand, not this lane's to merge, and an accepted head is still re-checked by
+    # merge_pr for everything a prefix cannot judge.
     branch = str(view.get("headRefName") or "")
-    if not branch.startswith(REPAIR_PREFIX):
-        return Decision("skip", f"{branch or 'the branch'} is not a {REPAIR_PREFIX}* branch")
+    if not branch.startswith(ACCEPTED_PREFIXES):
+        accepted = " or ".join(f"{prefix}*" for prefix in ACCEPTED_PREFIXES)
+        return Decision(
+            "skip", f"{branch or 'the branch'} is not a {accepted} branch")
 
     refusals = merge_pr.check_refusals(view)
     if not refusals:
@@ -510,7 +529,8 @@ def _view(head: str = "a" * 40, checks: tuple[tuple[str, str], ...] = (
         ("pipeline", "SUCCESS"), ("portability (static)", "SUCCESS"),
         ("vendor (no client art in version control)", "SUCCESS")),
         merge_state: str = "CLEAN", draft: bool = False, number: int = 7,
-        state: str = "OPEN", mergeable: str = "MERGEABLE") -> dict:
+        state: str = "OPEN", mergeable: str = "MERGEABLE",
+        branch: str | None = None) -> dict:
     rollup = [
         {"__typename": "CheckRun", "name": name, "status": "COMPLETED",
          "conclusion": conclusion, "startedAt": f"2026-01-01T00:00:0{i}Z"}
@@ -518,9 +538,10 @@ def _view(head: str = "a" * 40, checks: tuple[tuple[str, str], ...] = (
     ]
     return {
         "number": number, "state": state, "isDraft": draft, "headRefOid": head,
-        # The fixtures are repair-lane heads because that is the only lane this
-        # lander is allowed to merge; a `feat/*` head is the design lane's.
-        "headRefName": f"lane/repair-{number}", "mergeStateStatus": merge_state,
+        # The fixtures are accepted-lane heads (ACCEPTED_PREFIXES); the shapes
+        # the fence refuses are the self-test's, by name.
+        "headRefName": branch or f"lane/repair-{number}",
+        "mergeStateStatus": merge_state,
         "mergeable": mergeable, "statusCheckRollup": rollup,
     }
 
@@ -535,31 +556,34 @@ def _pulls(*numbers: int) -> list[dict]:
 
 def self_test() -> int:
     failures = 0
-    # The lane fence, both sides. A `feat/*` head is not this lane's to merge,
-    # and the check has to be able to fail: with REPAIR_PREFIX emptied every
-    # branch matches it, so the fixture below would pass while the fence was
-    # gone. This case is the one that goes red when the prefix stops meaning
-    # anything.
-    # A complete, mergeable view: if the fence were gone this head WOULD merge,
+    # The lane fence, every shape the ruling names: the accepted shapes merge on
+    # a green head, and every other shape is skipped by name. The check has to
+    # be able to fail in both directions: with ACCEPTED_PREFIXES emptied nothing
+    # matches and the merge canaries go red; with the fence dropped every shape
+    # matches and the skip canaries go red.
+    # A complete, mergeable view: if the fence were gone these heads WOULD merge,
     # so the assertion fails saying "merge", not "unknown state". A canary whose
     # failure names the wrong cause sends the next reader down the wrong path.
-    fenced = decide({"headRefName": "feat/design-v2", "state": "OPEN", "isDraft": False,
-                     "mergeStateStatus": "CLEAN",
-                     "statusCheckRollup": [{"__typename": "CheckRun", "name": "pipeline",
-                                            "status": "COMPLETED", "conclusion": "SUCCESS",
-                                            "startedAt": "2026-01-01T00:00:00Z"}]})
-    if not (fenced.action == "skip" and "lane/repair-" in fenced.detail):
-        print("SELFTEST FAIL - a feat head is skipped by the repair lane, by name",
-              f"(got {fenced.action}: {fenced.detail!r})")
-        failures += 1
-    allowed = decide({"headRefName": "lane/repair-x",
-                      "statusCheckRollup": [{"__typename": "CheckRun", "name": "pipeline",
-                                             "status": "COMPLETED", "conclusion": "SUCCESS",
-                                             "startedAt": "2026-01-01T00:00:00Z"}],
-                      "mergeStateStatus": "CLEAN", "state": "OPEN", "isDraft": False})
-    if allowed.action != "merge":
-        print(f"SELFTEST FAIL - a clean repair head still merges (got {allowed.action})")
-        failures += 1
+    def green(head: str) -> dict:
+        return {"headRefName": head, "state": "OPEN", "isDraft": False,
+                "mergeStateStatus": "CLEAN", "mergeable": "MERGEABLE",
+                "statusCheckRollup": [{"__typename": "CheckRun", "name": "pipeline",
+                                       "status": "COMPLETED", "conclusion": "SUCCESS",
+                                       "startedAt": "2026-01-01T00:00:00Z"}]}
+
+    for head in ("lane/repair-x", "lane/docs-x", "hermes-subagent/subagent-x"):
+        accepted = decide(green(head))
+        if accepted.action != "merge":
+            print(f"SELFTEST FAIL - a clean {head} head does not merge "
+                  f"(got {accepted.action}: {accepted.detail!r})")
+            failures += 1
+    for head in ("feat/x", "docs/x", "lane/other-x"):
+        fenced = decide(green(head))
+        if not (fenced.action == "skip" and head in fenced.detail
+                and "hermes-subagent/*" in fenced.detail):
+            print(f"SELFTEST FAIL - {head} is skipped by name, and the skip names "
+                  f"the accepted shapes (got {fenced.action}: {fenced.detail!r})")
+            failures += 1
     import contextlib
     import io
     import tempfile
@@ -740,6 +764,31 @@ def self_test() -> int:
            code == 0 and merger.calls == [] and "skip #7" in out
            and "missing-deterministic-proof" in out
            and "missing-adversarial-proof" in out, out)
+
+    # 15. A hermes-subagent/* head with green checks merges end to end: Hermes
+    #     mints that shape for every subagent worktree, so it is an
+    #     automation-owned head like lane/repair-*, and the lane lands it
+    #     without a human in the loop.
+    code, out, _err, _api, merger = run(
+        _pulls(8), {8: [_view(number=8, branch="hermes-subagent/subagent-x")]})
+    expect("a hermes-subagent head with green checks merges",
+           code == 0 and merger.calls == [8] and "landed #8" in out, out)
+
+    # 16. The docs lane's shape still lands (the ruling of #429, carried from
+    #     the sibling change): the fence is one tuple, and every accepted shape
+    #     merges the same way.
+    code, out, _err, _api, merger = run(
+        _pulls(9), {9: [_view(number=9, branch="lane/docs-claims")]})
+    expect("a lane/docs head still lands",
+           code == 0 and merger.calls == [9] and "landed #9" in out, out)
+
+    # 17. A human's feat/* head is still the owner's to land by hand: skipped by
+    #     name, end to end, and merge is never reached.
+    code, out, _err, _api, merger = run(
+        _pulls(10), {10: [_view(number=10, branch="feat/design-v2")]})
+    expect("a feat/* head is skipped by name, never merged",
+           code == 0 and merger.calls == [] and "skip #10" in out
+           and "feat/design-v2" in out, out)
 
     # 18. The lane's default body gate is merge_pr's own preflight_refusals —
     #     the real gate, not a copy: a bad body is refused through the lane's
