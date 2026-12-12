@@ -240,9 +240,9 @@ backticks around a path) before resolving, so `wow-site/view.py (its canaries)`
 owns `wow-site/view.py` and `(absolute, read-only)` never becomes a second path.
 
 A user-visible change writes `changelog.d/<card>-<slug>.md`, one file per card,
-and claims that path in `Owns:`. Two branches adding fragments never conflict,
-which is the point: append-only `CHANGELOG.md` guaranteed one conflict per pair of
-open PRs. `CHANGELOG.md` belongs to `testing/changelog.py --write`, which folds
+and claims that path in `Owns:`. Two branches adding fragments never conflict — each is a new file, and
+`testing/changelog.py` refuses a fragment that stops parsing — which is the
+point: append-only `CHANGELOG.md` guaranteed one conflict per pair of open PRs. `CHANGELOG.md` belongs to `testing/changelog.py --write`, which folds
 the fragments at release, so a card edits it only in a release card. A fragment
 is checked by `python3 testing/changelog.py --check`, and its headings are Keep
 a Changelog's five.
