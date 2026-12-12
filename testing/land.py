@@ -10,12 +10,22 @@ serialised, so every landing moved `main` under the branches waiting on it.
 What this does, per tick, oldest open PR first:
 
   * read its head. A red check is named and skipped, never waited on.
+  * a head outside the accepted shapes is skipped by name. The cron lands only
+    the automation-owned heads in `ACCEPTED_PREFIXES` — `lane/repair-*`,
+    `lane/docs-*` (#429) and `hermes-subagent/*`, the shape Hermes mints for
+    every subagent worktree — and a human's `feat/*` or `docs/*` branch is the
+    owner's to land by hand, never this lane's.
   * a draft, a `DIRTY` head or a closed PR is named and skipped. A lander does
     not resolve conflicts: `CHANGELOG.md` used to be the conflict in every case,
     and the `changelog.d/` fragments removed it at the source.
-  * an up-to-date green head goes straight to `testing/merge_pr.py` — the same
-    refusal set, the same `--match-head-commit` guard, the same evidence line.
-    This file adds ordering and patience, not a second merge path.
+  * an up-to-date green head faces the body gate first: `merge_pr`'s own
+    `pr_preflight` — reused, never re-implemented — must pass the pull-request
+    body, and a body it refuses is skipped here with the finding codes named,
+    never merged. `merge()` still runs the same gate at merge time; the lane's
+    run is the record, `merge()`'s is the guarantee. A head whose body passes
+    goes on to `testing/merge_pr.py` — the same refusal set, the same
+    `--match-head-commit` guard, the same evidence line. This file adds ordering
+    and patience, not a second merge path.
   * a green head that is `BEHIND` is updated through the API (main merged into
     the branch server-side), then this waits for the required checks on the new
     head and merges the moment they are green.
@@ -80,6 +90,11 @@ PENDING = frozenset({
 # than merge while it is missing, because an unguarded lane is the failure this
 # mechanism exists to end.
 TRUSTGATE = Path("/usr/local/lib/notthott/trustgate.py")
+
+# The repository root, so the body gate can address testing/pr_preflight.py by
+# path exactly the way merge_pr does. The gate itself is reused by reference
+# (merge_pr.preflight_refusals), never re-implemented here.
+ROOT = Path(__file__).resolve().parents[1]
 
 DEFAULT_LOCK = Path(
     os.environ.get("LAND_LOCK")
@@ -182,7 +197,19 @@ def describe(view: dict) -> str:
     return f"mergeStateStatus={state} checks={checks}"
 
 
-REPAIR_PREFIX = "lane/repair-"
+# The head shapes the unattended cron may land. Every other shape is skipped by
+# name — this tuple is the only thing keeping the cron from squash-merging an
+# arbitrary green branch, so widening it is an owner decision, not a lander one.
+#   lane/repair-*       the repair lane's own heads — the original fence.
+#   lane/docs-*         docs-lane heads, per the owner ruling of 2026-12-12
+#                       (#429, option B). Carried here because this card's
+#                       canaries name them; PR #462 is the sibling change and is
+#                       unmerged at this base, so the two converge on one tuple.
+#   hermes-subagent/*   automation-owned: Hermes mints `hermes-subagent/<id>`
+#                       for every subagent worktree (hermes-agent
+#                       agent/subagents/worktree.py), so it is a machine head
+#                       like the repair lane, not a human's branch.
+ACCEPTED_PREFIXES = ("lane/repair-", "lane/docs-", "hermes-subagent/")
 
 
 def decide(view: dict) -> Decision:
@@ -192,13 +219,15 @@ def decide(view: dict) -> Decision:
     a superset of the three required checks: a fourth job that goes red is a
     reason not to land, even though GitHub would allow the merge.
     """
-    # The lane fence, first: this lane repairs the project and does not touch the
-    # design surface. A `feat/*` branch is the owner's to land by hand, not this
-    # lane's to merge, and a `lane/repair-*` head is re-checked by merge_pr for
-    # the files it may not touch.
+    # The lane fence, first: the cron lands only the head shapes in
+    # ACCEPTED_PREFIXES. A `feat/*` or `docs/*` branch is the owner's to land by
+    # hand, not this lane's to merge, and an accepted head is still re-checked by
+    # merge_pr for everything a prefix cannot judge.
     branch = str(view.get("headRefName") or "")
-    if not branch.startswith(REPAIR_PREFIX):
-        return Decision("skip", f"{branch or 'the branch'} is not a {REPAIR_PREFIX}* branch")
+    if not branch.startswith(ACCEPTED_PREFIXES):
+        accepted = " or ".join(f"{prefix}*" for prefix in ACCEPTED_PREFIXES)
+        return Decision(
+            "skip", f"{branch or 'the branch'} is not a {accepted} branch")
 
     refusals = merge_pr.check_refusals(view)
     if not refusals:
@@ -260,7 +289,7 @@ def wait_for(api, pr: int, opts: Options, lane: Lane) -> tuple[dict, Decision]:
 
 
 def land_one(api, pr: int, gh, git, opts: Options, lane: Lane,
-             merge=merge_pr.merge) -> str:
+             merge=merge_pr.merge, preflight=merge_pr.preflight_refusals) -> str:
     """Land, update-then-land, or skip one PR. Never returns without a reason."""
     updates = 0
     while True:
@@ -274,6 +303,16 @@ def land_one(api, pr: int, gh, git, opts: Options, lane: Lane,
             if opts.dry_run:
                 lane.say(f"would merge #{pr} head={str(view.get('headRefOid'))[:9]}")
                 return "planned"
+            # The body gate, first: the same refusal merge() would raise, run
+            # here so the lane's own record names the finding codes and a body
+            # nothing inspected never reaches a merge. This is merge_pr's own
+            # preflight_refusals — the gate's entry point, reused by reference,
+            # never a second rule — and merge() still runs it at merge time, so
+            # a body that changes between the two runs is refused by the second.
+            refusals = preflight(pr, gh, ROOT)
+            if refusals:
+                lane.skip(pr, "; ".join(refusal.detail for refusal in refusals))
+                return "skipped"
             code = merge(pr, gh, git)
             if code == 0:
                 lane.say(f"landed #{pr}")
@@ -379,7 +418,8 @@ def trust_gate(root: Path) -> tuple[bool, str]:
 
 
 def tick(root: Path, opts: Options, lane: Lane, api=None, gh=None, git=None,
-         merge=merge_pr.merge, gate=trust_gate) -> int:
+         merge=merge_pr.merge, preflight=merge_pr.preflight_refusals,
+         gate=trust_gate) -> int:
     """One pass over the queue, oldest first, holding the lane for all of it."""
     api = api or Api(root)
     gh = gh or merge_pr.Gh(root)
@@ -414,7 +454,8 @@ def tick(root: Path, opts: Options, lane: Lane, api=None, gh=None, git=None,
                          f"the next tick")
                 break
             try:
-                outcome = land_one(api, number, gh, git, opts, lane, merge=merge)
+                outcome = land_one(api, number, gh, git, opts, lane, merge=merge,
+                                   preflight=preflight)
             except merge_pr.GhError as exc:
                 lane.say(f"gh failed on #{number}: {exc}")
                 return 2
@@ -433,8 +474,8 @@ def tick(root: Path, opts: Options, lane: Lane, api=None, gh=None, git=None,
 
 # --------------------------------------------------------------------------
 # Self-test: the lane's decisions, driven through fake `gh` views. The merge
-# itself is `merge_pr`'s job and its 15 canaries prove it; what is proved here
-# is ordering, patience, the lock and every skip reason.
+# itself is `merge_pr`'s job and its 31 canaries prove it; what is proved here
+# is ordering, patience, the lock, the body gate and every skip reason.
 
 
 class FakeApi:
@@ -476,11 +517,20 @@ class FakeMerger:
         return self.codes.pop(0) if self.codes else 0
 
 
+def _passing_body(pr, gh, root):
+    """The self-test's default body gate: every fixture body passes the proof
+    gate, so the ordering canaries are not coupled to pr_preflight's verdicts.
+    The real gate is merge_pr.preflight_refusals, and canary 18 proves it is
+    land_one's default."""
+    return []
+
+
 def _view(head: str = "a" * 40, checks: tuple[tuple[str, str], ...] = (
         ("pipeline", "SUCCESS"), ("portability (static)", "SUCCESS"),
         ("vendor (no client art in version control)", "SUCCESS")),
         merge_state: str = "CLEAN", draft: bool = False, number: int = 7,
-        state: str = "OPEN", mergeable: str = "MERGEABLE") -> dict:
+        state: str = "OPEN", mergeable: str = "MERGEABLE",
+        branch: str | None = None) -> dict:
     rollup = [
         {"__typename": "CheckRun", "name": name, "status": "COMPLETED",
          "conclusion": conclusion, "startedAt": f"2026-01-01T00:00:0{i}Z"}
@@ -488,9 +538,10 @@ def _view(head: str = "a" * 40, checks: tuple[tuple[str, str], ...] = (
     ]
     return {
         "number": number, "state": state, "isDraft": draft, "headRefOid": head,
-        # The fixtures are repair-lane heads because that is the only lane this
-        # lander is allowed to merge; a `feat/*` head is the design lane's.
-        "headRefName": f"lane/repair-{number}", "mergeStateStatus": merge_state,
+        # The fixtures are accepted-lane heads (ACCEPTED_PREFIXES); the shapes
+        # the fence refuses are the self-test's, by name.
+        "headRefName": branch or f"lane/repair-{number}",
+        "mergeStateStatus": merge_state,
         "mergeable": mergeable, "statusCheckRollup": rollup,
     }
 
@@ -505,38 +556,41 @@ def _pulls(*numbers: int) -> list[dict]:
 
 def self_test() -> int:
     failures = 0
-    # The lane fence, both sides. A `feat/*` head is not this lane's to merge,
-    # and the check has to be able to fail: with REPAIR_PREFIX emptied every
-    # branch matches it, so the fixture below would pass while the fence was
-    # gone. This case is the one that goes red when the prefix stops meaning
-    # anything.
-    # A complete, mergeable view: if the fence were gone this head WOULD merge,
+    # The lane fence, every shape the ruling names: the accepted shapes merge on
+    # a green head, and every other shape is skipped by name. The check has to
+    # be able to fail in both directions: with ACCEPTED_PREFIXES emptied nothing
+    # matches and the merge canaries go red; with the fence dropped every shape
+    # matches and the skip canaries go red.
+    # A complete, mergeable view: if the fence were gone these heads WOULD merge,
     # so the assertion fails saying "merge", not "unknown state". A canary whose
     # failure names the wrong cause sends the next reader down the wrong path.
-    fenced = decide({"headRefName": "feat/design-v2", "state": "OPEN", "isDraft": False,
-                     "mergeStateStatus": "CLEAN",
-                     "statusCheckRollup": [{"__typename": "CheckRun", "name": "pipeline",
-                                            "status": "COMPLETED", "conclusion": "SUCCESS",
-                                            "startedAt": "2026-01-01T00:00:00Z"}]})
-    if not (fenced.action == "skip" and "lane/repair-" in fenced.detail):
-        print("SELFTEST FAIL - a feat head is skipped by the repair lane, by name",
-              f"(got {fenced.action}: {fenced.detail!r})")
-        failures += 1
-    allowed = decide({"headRefName": "lane/repair-x",
-                      "statusCheckRollup": [{"__typename": "CheckRun", "name": "pipeline",
-                                             "status": "COMPLETED", "conclusion": "SUCCESS",
-                                             "startedAt": "2026-01-01T00:00:00Z"}],
-                      "mergeStateStatus": "CLEAN", "state": "OPEN", "isDraft": False})
-    if allowed.action != "merge":
-        print(f"SELFTEST FAIL - a clean repair head still merges (got {allowed.action})")
-        failures += 1
+    def green(head: str) -> dict:
+        return {"headRefName": head, "state": "OPEN", "isDraft": False,
+                "mergeStateStatus": "CLEAN", "mergeable": "MERGEABLE",
+                "statusCheckRollup": [{"__typename": "CheckRun", "name": "pipeline",
+                                       "status": "COMPLETED", "conclusion": "SUCCESS",
+                                       "startedAt": "2026-01-01T00:00:00Z"}]}
+
+    for head in ("lane/repair-x", "lane/docs-x", "hermes-subagent/subagent-x"):
+        accepted = decide(green(head))
+        if accepted.action != "merge":
+            print(f"SELFTEST FAIL - a clean {head} head does not merge "
+                  f"(got {accepted.action}: {accepted.detail!r})")
+            failures += 1
+    for head in ("feat/x", "docs/x", "lane/other-x"):
+        fenced = decide(green(head))
+        if not (fenced.action == "skip" and head in fenced.detail
+                and "hermes-subagent/*" in fenced.detail):
+            print(f"SELFTEST FAIL - {head} is skipped by name, and the skip names "
+                  f"the accepted shapes (got {fenced.action}: {fenced.detail!r})")
+            failures += 1
     import contextlib
     import io
     import tempfile
 
     def run(pulls, views, opts: Options | None = None, codes=None,
             lock: Path | None = None, update_fails: str = "",
-            cas_fails: str = ""):
+            cas_fails: str = "", preflight=None):
         out, err = io.StringIO(), io.StringIO()
         api = FakeApi(pulls, views, update_fails=update_fails,
                       cas_fails=cas_fails)
@@ -552,8 +606,9 @@ def self_test() -> int:
                 lock=lock or Path(tmp) / "lane.lock",
             )
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                code = tick(Path("."), options, Lane(), api=api,
-                            merge=merger, gate=lambda root: (True, "self-test: gate open"))
+                code = tick(Path("."), options, Lane(), api=api, merge=merger,
+                            preflight=preflight or _passing_body,
+                            gate=lambda root: (True, "self-test: gate open"))
         return code, out.getvalue(), err.getvalue(), api, merger
 
     def expect(name: str, condition: bool, detail: str = "") -> None:
@@ -696,6 +751,77 @@ def self_test() -> int:
     expect("the update-branch request carries expected_head_sha",
            "expected_head_sha=" + "d" * 40 in recorded.get("args", []),
            repr(recorded.get("args")))
+
+    # 14. The body gate, in the lane's decision: a PR whose body the proof gate
+    #     refuses is skipped with the finding codes named, and merge is never
+    #     called — the gate runs before the merge, not inside it.
+    code, out, _err, _api, merger = run(
+        _pulls(7), {7: [_view()]},
+        preflight=lambda pr, gh, root: [merge_pr.Refusal(
+            "preflight", "pr_preflight findings: missing-deterministic-proof, "
+            "missing-adversarial-proof")])
+    expect("a body the proof gate refuses is skipped, codes named, never merged",
+           code == 0 and merger.calls == [] and "skip #7" in out
+           and "missing-deterministic-proof" in out
+           and "missing-adversarial-proof" in out, out)
+
+    # 15. A hermes-subagent/* head with green checks merges end to end: Hermes
+    #     mints that shape for every subagent worktree, so it is an
+    #     automation-owned head like lane/repair-*, and the lane lands it
+    #     without a human in the loop.
+    code, out, _err, _api, merger = run(
+        _pulls(8), {8: [_view(number=8, branch="hermes-subagent/subagent-x")]})
+    expect("a hermes-subagent head with green checks merges",
+           code == 0 and merger.calls == [8] and "landed #8" in out, out)
+
+    # 16. The docs lane's shape still lands (the ruling of #429, carried from
+    #     the sibling change): the fence is one tuple, and every accepted shape
+    #     merges the same way.
+    code, out, _err, _api, merger = run(
+        _pulls(9), {9: [_view(number=9, branch="lane/docs-claims")]})
+    expect("a lane/docs head still lands",
+           code == 0 and merger.calls == [9] and "landed #9" in out, out)
+
+    # 17. A human's feat/* head is still the owner's to land by hand: skipped by
+    #     name, end to end, and merge is never reached.
+    code, out, _err, _api, merger = run(
+        _pulls(10), {10: [_view(number=10, branch="feat/design-v2")]})
+    expect("a feat/* head is skipped by name, never merged",
+           code == 0 and merger.calls == [] and "skip #10" in out
+           and "feat/design-v2" in out, out)
+
+    # 18. The lane's default body gate is merge_pr's own preflight_refusals —
+    #     the real gate, not a copy: a bad body is refused through the lane's
+    #     path with the codes pr_preflight actually reports, and merge is never
+    #     reached. This runs the real pr_preflight.py, as merge_pr's own
+    #     self-test does, so the wiring is proved, not assumed.
+    class BodyStub:
+        """The two reads preflight_refusals makes: the body and the paths."""
+
+        def __init__(self, body, files):
+            self.body = body
+            self.files = files
+
+        def pr_body(self, pr):
+            return self.body
+
+        def pr_files(self, pr):
+            return self.files
+
+    api18 = FakeApi(_pulls(7), {7: [_view()]})
+    merger18 = FakeMerger()
+    out18, err18 = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out18), contextlib.redirect_stderr(err18):
+        outcome18 = land_one(
+            api18, 7, BodyStub("Fix the thing.\n", ["testing/demo.py"]),
+            None, Options(wait_seconds=0, poll_seconds=0),
+            Lane(out=out18, err=err18), merge=merger18)
+    expect("the default body gate is the real pr_preflight: a bad body is "
+           "skipped with the finding codes named, merge never reached",
+           outcome18 == "skipped" and merger18.calls == []
+           and "missing-deterministic-proof" in out18.getvalue()
+           and "missing-adversarial-proof" in out18.getvalue(),
+           f"outcome={outcome18} out={out18.getvalue()!r}")
 
     if failures:
         print(f"FAIL - {failures} self-test failure(s)")
