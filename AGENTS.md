@@ -34,7 +34,8 @@ and its tests, and the boundaries below are the contract — not a preference.
 
 Rules:
 
-- A module never calls another module's script by path. If it needs behaviour
+- A module never calls another module's script by path; `testing/portability.py`
+  refuses a path that reaches into another module's `router/`. If it needs behaviour
   from a neighbour, that behaviour belongs to a documented contract: the state
   folder (`STATE-CONTRACT.md`), the runner's JSON and exit codes, or a dataset
   manifest. Import through the contract or don't import.
