@@ -542,7 +542,20 @@ def verify(root: Path, manifest_path: Path, state: Path, *,
         # resolution, so the gate bytes at the merge must equal the gate bytes at the
         # head that was proved. A squash merge changes no pinned bytes and passes;
         # a resolution that rewrites a gate refuses. Proved by self-test G19.
+        #
+        # Before comparing, the head must resolve in the mirror's tree. A head the
+        # mirror has not fetched yet reads `absent` for every pinned path, so the
+        # naive comparison reports "24 paths resolved differently" when the true
+        # number is zero (2026-12-12 incident). That is a visibility gap, not a
+        # drift, and it is refused by its own name. Proved by self-test G27.
         if head != sha:
+            if resolve(root, head) is None:
+                raise Refusal(
+                    "trust-root-head-unfiltered",
+                    f"the proved head {head[:12]} does not resolve in the mirror "
+                    f"for merge {sha[:12]}; the mirror has not fetched it yet, so "
+                    f"its gate bytes cannot be read. This is a visibility gap, not "
+                    f"a drift, and the next fetch tick re-pins the gate.")
             head_pins = tree_digests(root, head)
             merge_pins = tree_digests(root, sha)
             differing = [rel for rel in PINNED
@@ -1244,6 +1257,34 @@ def self_test() -> int:
                                           check_timer=False))
         checks.append(("a conflicted gate resolution refuses", hit and
                        code == "trust-root-merge-resolution", code))
+
+        # G27: a proved head the mirror has not fetched refuses as a visibility
+        # gap, never as a drift. The mirror holds the merge commit but not the
+        # head, so every head-side digest would read "absent" and the naive
+        # comparison reports 24 "resolved-differently" paths when the true
+        # number is zero (2026-12-12 incident). The refusal must name the
+        # unresolvable sha, not `trust-root-merge-resolution`.
+        r4 = _make_repo(tmp / "headless")
+        base4 = git(r4, "rev-parse", "HEAD").stdout.strip()
+        _commit(r4, "docs/notes.md", "note\n", "docs change")
+        merged4 = git(r4, "rev-parse", "HEAD").stdout.strip()
+        unfetched_head = "f2ed0450727d" + "0" * 28  # a proved head the mirror lacks
+        doc4 = {"schema": SCHEMA, "version": 2, "generated_at": utcnow(), "repo": "x/y",
+                "main_sha": base4, "ruleset": fp,
+                "files": tree_digests(r4, base4),
+                "gatekeeper_sha256": sha256_file(Path(__file__))}
+        p4 = write(doc4, "headless-manifest.json")
+        runs4 = {unfetched_head: [{"name": n, "conclusion": "success"}
+                                  for n in REQUIRED_CHECKS]}
+        pulls4 = {merged4: [{"merged_at": "2026-12-12T00:50:00Z", "number": 437,
+                             "head": {"sha": unfetched_head},
+                             "base": {"ref": "main"}}]}
+        hit4, code4 = caught(lambda: verify(
+            r4, p4, state,
+            api=FakeApi(main=merged4, ruleset=fp, pulls=pulls4, runs=runs4),
+            check_timer=False))
+        checks.append(("an unfetched proved head refuses as a visibility gap, not drift",
+                       hit4 and code4 == "trust-root-head-unfiltered", code4))
 
         # G16: pin() writes a manifest that then verifies intact.
         pinned = build_manifest(root, "x/y", api=FakeApi(main=new_sha, ruleset=fp),
