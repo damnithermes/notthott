@@ -27,9 +27,9 @@
    }
   },
   "numbers_gate-stats.patch": {
-   "patch_sha256": "193e74e8d7e709b61336da8e0f314fc7bb923259a826f1eb37298e9a0a400e36",
+   "patch_sha256": "6e9ae7f46298bb4d5603983d08ce1a34ffa51799c7c8b05cd363a478a08cf580",
    "targets": {
-    "testing/numbers_gate.py": "f9dd46d44482802b2c351e6a798457d304bed8ef2d6d5088effe86e6ebd9ea96"
+    "testing/numbers_gate.py": "3d681116011b84f814907a8cb9e92e5c5566ac970cecfd957c6b9c3195a3e67e"
    }
   },
   "queue_watchdog.patch": {
