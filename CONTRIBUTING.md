@@ -142,7 +142,9 @@ SELECT SellPrice FROM ItemSparse WHERE ID = 19019;
 
 ## Branches and review
 
-- `main` is the trunk and is always releasable. Tags are cut from it.
+- `main` is the trunk and is always releasable — `testing/merge_pr.py` refuses a
+  merge unless every check is SUCCESS on the exact head sha, so a red head cannot
+  land. Tags are cut from it.
 - **Pull request required** when a change touches any of: a state contract
   (`wow-character/STATE-CONTRACT.md`), the importer, the guide drafter, or a
   gate (a CI check, a fixture, a canary). Those are the places where a silent
