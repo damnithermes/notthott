@@ -98,7 +98,8 @@ checks (`pipeline`, `portability (static)`, `vendor (no client art in version
 control)`) before `main` moves — GitHub refuses a red merge on its own. The
 script is still the way: it refuses earlier and with a better reason (open,
 clean, every check SUCCESS on the exact head sha, nothing already landed), and
-it prints the one evidence line a card must quote. A direct `gh pr merge` is a
+it prints the one evidence line a card must quote — `testing/card_contract.py`
+refuses a card that claims a merge without it. A direct `gh pr merge` is a
 defect in review because it skips the duplicate check and the evidence, not
 because nothing would stop it.
 
