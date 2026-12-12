@@ -213,6 +213,22 @@ OVERLAY_COLUMNS = (
     "dataset_commit", "source_file", "source_sha256",
 )
 
+# The flip index: the Forever dump's own drop and vendor rows, written by
+# `loot_vendor_diff.py --export` beside the diff document (card #231). The
+# artifact is gitignored and keyed by the dump it was built from, so the site
+# is pointed at it by configuration: `NOTTHOTT_FLIP_INDEX` names the
+# `index.json` itself or the export directory beside it. Unset, absent or
+# malformed, the site draws the knowledge base's rows exactly as it always
+# has — absence is a fact, not a failed page.
+FLIP_INDEX_ENV = "NOTTHOTT_FLIP_INDEX"
+FLIP_INDEX_NAME = "index.json"
+FLIP_SCHEMA = "notthott-server-flip/1"
+# The dataset a flip row is attributed to. The knowledge base is the page's
+# default attribution; a row the dump answers is not the KB's, so it carries
+# this dataset and the page labels its section with it.
+FLIP_DATASET = "forever dump"
+_flip_cache = {}
+
 
 def module_root():
     """The repository root, or the NOTTHOTT_HOME override."""
@@ -235,6 +251,188 @@ def connect(path):
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA query_only = ON")
     return conn
+
+
+def flip_index_path():
+    """The flip index this site reads, or None when none is configured.
+
+    `NOTTHOTT_FLIP_INDEX` names the `index.json` itself or the export
+    directory beside it. An unset variable is the default: the site draws the
+    knowledge base's rows, and the export-scheduling card is what decides how
+    a production host learns the path.
+    """
+    override = os.environ.get(FLIP_INDEX_ENV)
+    if not override or not str(override).strip():
+        return None
+    path = Path(str(override).strip())
+    if path.is_dir():
+        path = path / FLIP_INDEX_NAME
+    return path
+
+
+def load_flip_index():
+    """The parsed flip index, or None when there is none to read.
+
+    A configured path that is missing, unreadable, malformed, or carries
+    another schema is absence, not a failed page: the readers answer the
+    knowledge base's rows, which is what the site drew before the index
+    existed. The artifact carries no clock and is keyed by the dump it was
+    built from, so a path is read once per file stamp and cached; a rebuild
+    under the same path is caught by the stamp, and a rebuild under a new
+    path is a new cache key.
+    """
+    path = flip_index_path()
+    if path is None:
+        return None
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    signature = (stat.st_mtime_ns, stat.st_size)
+    key = str(path)
+    cached = _flip_cache.get(key)
+    if cached is not None and cached[0] == signature:
+        return cached[1]
+    index = None
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(document, dict) and document.get("schema") == FLIP_SCHEMA:
+            index = document
+    except (OSError, ValueError):
+        index = None
+    _flip_cache[key] = (signature, index)
+    return index
+
+
+def _flip_stamp(index):
+    """The provenance a flip row carries: the dump it was built from."""
+    source = index.get("source") or {}
+    dump = source.get("dump") or {}
+    return {
+        "dataset": FLIP_DATASET,
+        "dataset_version": source.get("build") or "",
+        "source_file": dump.get("file") or "",
+        "source_sha256": dump.get("sha256") or "",
+    }
+
+
+def _flip_npc_fields(kb_conn, npc_ids):
+    """Name, zone, level and title for the index's NPC ids, from the KB.
+
+    The index rows carry ids only; the page's vocabulary — a creature's name,
+    its zone, its level — is the knowledge base's `npcs` row for the same
+    creature. An id the KB holds no row for resolves to nothing and the page
+    prints its explicit unknown, never a guess. A KB without the table answers
+    the same absence: not a failed page, exactly as the overlay reads.
+    """
+    wanted = sorted({int(npc) for npc in npc_ids if npc is not None})
+    fields = {}
+    if not wanted or kb_conn is None:
+        return fields
+    try:
+        for start in range(0, len(wanted), 500):
+            chunk = wanted[start:start + 500]
+            marks = ",".join("?" * len(chunk))
+            rows = kb_conn.execute(
+                "SELECT id, name, zone, min_level, max_level, title "
+                "FROM npcs WHERE id IN (" + marks + ")", chunk).fetchall()
+            for row in rows:
+                fields[int(row["id"])] = dict(row)
+    except sqlite3.Error:
+        return {}
+    return fields
+
+
+def _flip_item_fields(kb_conn, item_ids):
+    """The item-page join for the index's item ids: the columns
+    `NPC_ITEM_COLUMNS` reads from `items`, so both directions of one pair
+    resolve the item the same way."""
+    wanted = sorted({int(item) for item in item_ids if item is not None})
+    fields = {}
+    if not wanted or kb_conn is None:
+        return fields
+    try:
+        for start in range(0, len(wanted), 500):
+            chunk = wanted[start:start + 500]
+            marks = ",".join("?" * len(chunk))
+            rows = kb_conn.execute(
+                "SELECT id, name, quality, item_level, required_level, slot, "
+                "buy_price_copper FROM items WHERE id IN (" + marks + ")",
+                chunk).fetchall()
+            for row in rows:
+                fields[int(row["id"])] = dict(row)
+    except sqlite3.Error:
+        return {}
+    return fields
+
+
+# The fields a row keeps beyond the page's vocabulary: the quest flag, the
+# non-1/1 counts, the upstream comment and the displaced KB percentage ride on
+# the drop row; the stock columns ride on the vendor row. The page draws the
+# chance and the stale percentage; the rest is recorded here so a later card
+# can draw it without re-reading the index.
+_FLIP_DROP_EXTRA_KEYS = ("quest_required", "min_count", "max_count",
+                         "comment", "stale")
+_FLIP_VENDOR_EXTRA_KEYS = ("maxcount", "incrtime", "extended_cost", "type")
+
+
+def _flip_item_entries(kb_conn, item_id, index):
+    """The index's drop and vendor rows for an item, as source entries.
+
+    A drop row keeps the page's own vocabulary — name, zone and level resolved
+    from the KB's `npcs` row for the same creature — and carries the facts the
+    index adds: the server's chance, the knowledge base's displaced percentage
+    in `stale`, and the fields the KB never held. A vendor row's extra is the
+    vendor's recorded title. Every row is attributed to the flip dataset: a
+    server row drawn as a KB row is a lie about its provenance, the same rule
+    the overlay's rows are attributed by.
+    """
+    if not index:
+        return []
+    stamp = _flip_stamp(index)
+    drop_rows = (index.get("drops") or {}).get("by_item", {}).get(
+        str(item_id), ())
+    vendor_rows = (index.get("vendor") or {}).get("by_item", {}).get(
+        str(item_id), ())
+    npc_ids = ([row.get("npc") for row in drop_rows]
+               + [row.get("vendor") for row in vendor_rows])
+    fields = _flip_npc_fields(kb_conn, npc_ids)
+    entries = []
+    for row in drop_rows:
+        npc = fields.get(row.get("npc")) or {}
+        entry = {
+            "kind": "drop",
+            "source_id": row.get("npc"),
+            "name": npc.get("name"),
+            "min_level": npc.get("min_level"),
+            "max_level": npc.get("max_level"),
+            "zone": npc.get("zone"),
+            "extra": None,
+            "chance": row.get("chance"),
+        }
+        entry.update(stamp)
+        for key in _FLIP_DROP_EXTRA_KEYS:
+            if row.get(key) is not None:
+                entry[key] = row[key]
+        entries.append(entry)
+    for row in vendor_rows:
+        npc = fields.get(row.get("vendor")) or {}
+        entry = {
+            "kind": "vendor",
+            "source_id": row.get("vendor"),
+            "name": npc.get("name"),
+            "min_level": npc.get("min_level"),
+            "max_level": npc.get("max_level"),
+            "zone": npc.get("zone"),
+            "extra": npc.get("title"),
+            "chance": None,
+        }
+        entry.update(stamp)
+        for key in _FLIP_VENDOR_EXTRA_KEYS:
+            if row.get(key) is not None:
+                entry[key] = row[key]
+        entries.append(entry)
+    return entries
 
 
 # Sentences are not names, and FTS matches a phrase. The corpus
@@ -767,10 +965,18 @@ def item_sources(kb_conn, item_id, read_conn=None):
     id. `item_sources` has no storage order worth keeping.
 
     With `read_conn`, the read model's overlay is unioned in. Every row says
-    which dataset it came from: the KB's rows name `wow_forever.db`, and an
-    overlay row names its dataset, version, release, file and sha256. The two
-    are never merged into one unattributed list, because a third-party row
-    drawn as a KB row is a lie about its provenance.
+    which dataset it came from: the KB's rows name `wow_forever.db`, an
+    overlay row names its dataset, version, release, file and sha256, and a
+    row the flip index answers names the dump. The lists are never merged into
+    one unattributed list, because a third-party row drawn as a KB row is a
+    lie about its provenance.
+
+    The flip index answers the drop and vendor pairs the dump holds: a
+    knowledge-base row whose pair the dump also carries is replaced by the
+    server's row, and a pair only the dump carries is drawn. The knowledge
+    base's rows stand where the dump holds no pair — those pairs are the
+    builder's defects, named as such, and still drawn rather than dropped.
+    With no index configured, nothing here changes.
     """
     columns = ", ".join(SOURCE_COLUMNS)
     rows = kb_conn.execute(
@@ -786,8 +992,16 @@ def item_sources(kb_conn, item_id, read_conn=None):
         entry = dict(row)
         entry["dataset"] = KB_DATASET
         entries.append(entry)
+    flip = _flip_item_entries(kb_conn, item_id, load_flip_index())
+    covered = set()
+    if flip:
+        covered = {(entry["kind"], entry["source_id"]) for entry in flip}
+        entries = [entry for entry in entries
+                   if (entry.get("kind"), entry.get("source_id"))
+                   not in covered]
+        entries.extend(flip)
     if read_conn is None:
-        return entries
+        return sorted(entries, key=_source_order) if flip else entries
     # A quest row's `zone` is the quest's QuestSort, not a place: on 619 live
     # reward rows it is a category ("Seasonal", "Warrior", "Ahn'Qiraj War").
     # The place is the quest's own turn-in column, so the row carries both and
@@ -799,7 +1013,13 @@ def item_sources(kb_conn, item_id, read_conn=None):
             entry["place"], entry["category"] = places.get(
                 entry.get("source_id"), (None, None))
     overlay = _overlay_sources(read_conn, item_id)
-    if not overlay:
+    # A pair the dump holds is the dump's answer even where the overlay
+    # carries it too: one row per pair, the server's, attributed to the flip.
+    if covered:
+        overlay = [entry for entry in overlay
+                   if (entry.get("kind"), entry.get("source_id"))
+                   not in covered]
+    if not overlay and not flip:
         return entries
     return sorted(entries + overlay, key=_source_order)
 
@@ -1008,6 +1228,12 @@ def npc_items(kb_conn, npc_id, kind):
     `source_id = 0` is the synthesized world-drop band, not a creature. It is
     excluded by the id guard as well as by the lookup, so a real NPC can never
     inherit it as loot.
+
+    The flip index answers the same pairs in this direction: a row the dump
+    holds for this creature replaces the knowledge base's row for the same
+    item, a row only the dump holds is drawn, and the knowledge base's rows
+    stand where the dump holds no pair. Every drawn row says which dataset it
+    came from, and the page labels the dataset beside the count.
     """
     if kind not in ("drop", "vendor"):
         raise ValueError(f"unknown NPC item kind: {kind!r}")
@@ -1022,7 +1248,58 @@ def npc_items(kb_conn, npc_id, kind):
         "WHERE s.kind = ? AND s.source_id = ? AND s.source_id > 0 "
         "ORDER BY " + order, (kind, npc_id)
     ).fetchall()
-    return [dict(row) for row in rows]
+    entries = [dict(row) for row in rows]
+    index = load_flip_index()
+    flip_rows = ()
+    if index:
+        if kind == "drop":
+            flip_rows = (index.get("drops") or {}).get("by_npc", {}).get(
+                str(npc_id), ())
+        else:
+            flip_rows = (index.get("vendor") or {}).get("by_vendor", {}).get(
+                str(npc_id), ())
+    if flip_rows:
+        stamp = _flip_stamp(index)
+        item_fields = _flip_item_fields(
+            kb_conn, [row.get("item") for row in flip_rows])
+        covered = {row.get("item") for row in flip_rows}
+        entries = [entry for entry in entries
+                   if entry.get("item_id") not in covered]
+        extra_keys = (_FLIP_DROP_EXTRA_KEYS if kind == "drop"
+                      else _FLIP_VENDOR_EXTRA_KEYS)
+        for row in flip_rows:
+            item = item_fields.get(row.get("item")) or {}
+            entry = {
+                "item_id": row.get("item"),
+                "chance": row.get("chance") if kind == "drop" else None,
+                "extra": None,
+                "name": item.get("name"),
+                "quality": item.get("quality"),
+                "item_level": item.get("item_level"),
+                "required_level": item.get("required_level"),
+                "slot": item.get("slot"),
+                "buy_price_copper": item.get("buy_price_copper"),
+            }
+            entry.update(stamp)
+            for key in extra_keys:
+                if row.get(key) is not None:
+                    entry[key] = row[key]
+            entries.append(entry)
+        if kind == "drop":
+            # The SQL's own order, written out for the union: a known chance
+            # before an unknown one, chance descending, then item name
+            # (NOCASE), then item id.
+            entries.sort(key=lambda entry: (
+                0 if entry.get("chance") is not None else 1,
+                -float(entry["chance"])
+                if entry.get("chance") is not None else 0.0,
+                str(entry.get("name") or "").casefold(),
+                int(entry.get("item_id") or 0)))
+        else:
+            entries.sort(key=lambda entry: (
+                str(entry.get("name") or "").casefold(),
+                int(entry.get("item_id") or 0)))
+    return entries
 
 
 def trainer_services(kb_conn, npc_id):
