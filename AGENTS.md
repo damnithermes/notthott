@@ -34,7 +34,8 @@ and its tests, and the boundaries below are the contract — not a preference.
 
 Rules:
 
-- A module never calls another module's script by path. If it needs behaviour
+- A module never calls another module's script by path; `testing/portability.py`
+  refuses a path that reaches into another module's `router/`. If it needs behaviour
   from a neighbour, that behaviour belongs to a documented contract: the state
   folder (`STATE-CONTRACT.md`), the runner's JSON and exit codes, or a dataset
   manifest. Import through the contract or don't import.
@@ -49,7 +50,8 @@ Rules:
 ## Questions are capabilities
 
 A question asked in this workspace resolves to exactly one of three things, and
-never to prose alone:
+never to prose alone (`testing/question_gate.py` refuses a question that maps to
+no capability, refusal, or declared gap):
 
 - **answer** — an existing capability in `wow-site/CAPABILITIES.md` covers it.
   Cite the row and the age of its data.
@@ -59,18 +61,24 @@ never to prose alone:
   card id and say what would unblock it.
 
 Answering first and scripting never is the failure this rule exists to stop: a
-visitor has no agent, so an answer that lives only in chat does not exist. Never
-a plausible guess.
+visitor has no agent, so an answer that lives only in chat does not exist —
+`testing/question_gate.py` refuses a question that lands on none of the three. Never
+a plausible guess — `testing/numbers_gate.py` goes red on a number no row
+of the pinned build carries.
 
 The Wowhead MCP is a verification oracle with an hourly quota, never a runtime
-source. Needing it at answer time means a capability row or a data row is
+source — `testing/no_model_gate.py` refuses a network client or an unproved
+dispatch in the served loop, so no external oracle can be a runtime source there. Needing it at answer time means a capability row or a data row is
 missing — card it. Resolve database paths through `db_paths.py`, never by
-globbing `databases/*.db`.
+globbing `databases/*.db` — `testing/docs_gate.py` goes red on a 0-byte `.db`
+under `wow-sync/databases` that `db_paths.py` does not resolve.
 
 The test is not "is this question new" — it is **"is this about a class of
 objects"**. Spells, items, quests, recipes, characters, prices, zones: all
 classes. One instance is a sample of the class, so the capability must answer
-the whole set (all nine classes, every profession), not the one asked about.
+the whole set (all nine classes, every profession), not the one asked about
+(convention: a design discipline no gate measures — the manifest audit checks
+that a row exists and answers, not that it covers every class).
 
 Demand is measured, not assumed: `testing/fixtures/question-corpus/questions.json`
 holds 62 real player questions with their sources, and `testing/question_gate.py`
@@ -90,7 +98,8 @@ checks (`pipeline`, `portability (static)`, `vendor (no client art in version
 control)`) before `main` moves — GitHub refuses a red merge on its own. The
 script is still the way: it refuses earlier and with a better reason (open,
 clean, every check SUCCESS on the exact head sha, nothing already landed), and
-it prints the one evidence line a card must quote. A direct `gh pr merge` is a
+it prints the one evidence line a card must quote — `testing/card_contract.py`
+refuses a card that claims a merge without it. A direct `gh pr merge` is a
 defect in review because it skips the duplicate check and the evidence, not
 because nothing would stop it.
 
@@ -138,7 +147,9 @@ Load the skills found within the wow-assistant folder here.
 - Recipe & AH tools: the staged data tree `wow-sync/databases/recipes/recipe-db/` on this host — `recipe_tool.py`, `recipes.db`, `blizzard_forever.py`, `sniper.py`, `fetch_alliance_ah.py`, `build_blizzard_index.py`, `xcheck_blizzard_api.py`, `vendor/wow_forever.db`. It is gitignored, about 700 M and reproducible from the release assets (`RELEASES/0.3.md`), so it exists only where the data has been staged; where it is absent the recipe commands below are unavailable by name, not broken. The old `/home/ian/src/wow-tools/recipe-db/` checkout is gone — do not go looking for it.
 - Wowhead MCP: `wow-sync/databases/wowhead-mcp/` — upstream clone plus uncommitted local patch; `LOCAL-CHANGES.md` lists what to reapply after a pull. Gitignored too.
 - Scheduled jobs are host-local, not in this tree: `hermes cron list` is the record, and a document that names a job which is absent from that list is describing a host that is not this one — `wow-kb-refresh` is the standing example, recorded in `wow-sync/schedule/README.md`. The scripts live under `~/.hermes/scripts/`.
-- Blizzard credentials live in the tool environment. `blizzard_forever.py creds` reports only yes/no; never print values.
+- Blizzard credentials live in the tool environment. `blizzard_forever.py creds` reports only yes/no; never print values
+(convention: agent discipline — no gate can read what a terminal prints; the
+tool's own report shape is the control).
 
 ## Build & test (exact invocations, each verified on this host)
 
@@ -171,12 +182,12 @@ npm test                                          # live tests fail while WAF-bl
 ## Conventions
 
 - **The site is the product; the CLI is a harness.** A visitor supplies their own character, realm, faction-or-race and professions; the server owns the market (region, house, ruleset, cut). Nothing in `defaults.json` is the product's identity — `douglas-falcon` there is one operator's convenience, and any handler that reads it as the answer is a bug.
-- Operator defaults for this workspace, not the tool's: realm/faction US Alliance. Douglas Falcon (`douglas-falcon`) is the default main; get its slug from `wow-sync/router/characters.json`, never from recall. The code handles either faction and any realm the armory reports; these are settings.
-- **Operator default, not the product.** Douglas's market is Alliance **Normal, house 111** only. Never merge houses 110/119/123 into his results; Normal and Hardcore are separate economies. Same caveat: this is one operator's economy, not a constraint on the tool.
-- Every number needs its source and age: recipe retrieval timestamp, page retrieval date, Armory `lastUpdated`, TSM CSV age, AppData `downloadTime`. Never call cached data live.
-- **Source order is field-owned, not global.** `docs/data-precedence.md` decides which source owns each field. Check a current client hotfix then installed DB2 for fields the client owns; server-owned fields such as drops, vendor stock and spawns need server data. The Blizzard Forever API, Alexandria/Wowhead, KB and dated snapshots are additional evidence, with applicability determined by field, build, scope and freshness. Older static API namespaces are cross-checks, not authority. Never fill a gap from memory; report a source-specific miss or "unresolved for Forever."
+- Operator defaults for this workspace, not the tool's: realm/faction US Alliance. Douglas Falcon (`douglas-falcon`) is the default main; get its slug from `wow-sync/router/characters.json`, never from recall — `wow-auction/router/scripts/no_hardcode.py` refuses the operator slug as a literal in pipeline source, so a slug in code resolves from the committed settings. The code handles either faction and any realm the armory reports; these are settings.
+- **Operator default, not the product.** Douglas's market is Alliance **Normal, house 111** only. Never merge houses 110/119/123 into his results; Normal and Hardcore are separate economies (convention: an analysis discipline — no gate reads a hand-merged report; house and ruleset stay separate in the operator's reading of the data). Same caveat: this is one operator's economy, not a constraint on the tool.
+- Every number needs its source and age: recipe retrieval timestamp, page retrieval date, Armory `lastUpdated`, TSM CSV age, AppData `downloadTime`. Never call cached data live — `testing/site_gates.py` refuses a snapshot past the freshness bound and a freshness chip that denies the stamp the page states.
+- **Source order is field-owned, not global.** `docs/data-precedence.md` decides which source owns each field. Check a current client hotfix then installed DB2 for fields the client owns; server-owned fields such as drops, vendor stock and spawns need server data. The Blizzard Forever API, Alexandria/Wowhead, KB and dated snapshots are additional evidence, with applicability determined by field, build, scope and freshness. Older static API namespaces are cross-checks, not authority. Never fill a gap from memory; report a source-specific miss or "unresolved for Forever" — `testing/numbers_gate.py` refuses a value no row of the pinned build carries, and a memory-filled gap is exactly that.
 - **A new answer surface declares its tiers in the same change.** Add a row per rendered field to the matrix in `docs/data-precedence.md` and map its renderer key in `testing/precedence_gate.py`; `python3 testing/precedence_gate.py` fails on a document key with no tier.
-- **Attribution is a deliverable.** Every third-party artefact — a file, a dataset, a library, a design — gets a row in `ATTRIBUTION.md` with a link and its terms before it lands; code and files also get a `vendor/MANIFEST.json` entry. `testing/vendor_gate.py` checks the manifest's half and `testing/docs_gate.py` checks this one. Inspiration rows are curated by hand and never removed: a design we took and did not name is a debt, not a compliment.
+- **Attribution is a deliverable.** Every third-party artefact — a file, a dataset, a library, a design — gets a row in `ATTRIBUTION.md` with a link and its terms before it lands; code and files also get a `vendor/MANIFEST.json` entry. `testing/vendor_gate.py` checks the manifest's half and `testing/docs_gate.py` checks this one. Inspiration rows are curated by hand and never removed — `testing/docs_gate.py` goes red on a credit ledger that loses a section or gains a row without a link — so a design we took and did not name stays a debt, not a compliment.
 - `recipes.db` is provenance-backed. `margin` refuses unverified or stale entries; do not compute margins by hand.
 - Spell IDs are not recipe IDs; the recipe API endpoint omits skill level and learn source. API-derived rows are cross-check-only because the namespace build is older than the vendor/DB2 build.
 - Recipe ingest is parser-driven: save the page, run `ingest`, verify with `show` then `audit`.
@@ -186,9 +197,9 @@ npm test                                          # live tests fail while WAF-bl
 - Wowhead HTML and real browsers get a 403 from this host. Do not retry the same URL: try Alexandria (`alexandria_library_read`, provider `wowhead-com`, `data_env: 16`) first, then the `wowhead-fallback` indexed path. Indexed text can lag; `get_news` still works.
 - The Wowhead MCP process is a child of the gateway; killing it respawns from cached config. Patch the configured checkout, then restart to reload.
 - AH endpoints need a trailing slash. House 112 is empty and omits `auctions` (treat as `[]`); commodity payloads lack `data.id` (derive house from the URL); snapshot names have one-second resolution, so label cache files per house.
-- Gold, bag contents, and currencies are not exposed by the Forever profile API or armory (`/currencies`, `/bags` → 404). Check `api_character_absence`; never substitute item sell prices for wallet gold.
+- Gold, bag contents, and currencies are not exposed by the Forever profile API or armory (`/currencies`, `/bags` → 404). Check `api_character_absence`; never substitute item sell prices for wallet gold (convention: a data-provenance discipline — the state report records the absence, but no gate watches a substituted answer).
 - `DBMarket` is a listing average, not a sale price. TSM CSV prices are roughly a day old; local AH `DBMinBuyout` is fresher but not live.
-- Never hand-edit `recipes.db` or bypass a parser rejection; never print or paste Blizzard credentials.
-- In Desktop HUD, while the HUD skill is installed, the display frame must be the last block and carry the verdict on its own. A bare `image` block is a transparent strip; use the generated PNG card. Only URLs registered by `armory_card.py` are accepted in genui image blocks.
+Never hand-edit `recipes.db` or bypass a parser rejection; never print or paste Blizzard credentials (convention: `recipes.db` is gitignored staged data, and no gate in this tree enforces hand-edit prevention or parser-rejection compliance; a credential printed in chat leaves no trace a gate can see either).
+- In Desktop HUD, while the HUD skill is installed, the display frame must be the last block and carry the verdict on its own (convention: the HUD is a plugin surface outside this tree — no gate here draws it; the skill's own contract is the control). A bare `image` block is a transparent strip; use the generated PNG card. Only URLs registered by `armory_card.py` are accepted in genui image blocks.
 - The KB `skill_tier` runs about 15 above the real requirement at artisan tier: a 300-skill recipe may sit at tier 315. `all_recipe_flips.py` screens every tier and reports `required_skill`; do not filter on tier alone.
 - `wow-kb-refresh` is a script, not an installed job: `wow-sync/router/scripts/wow_kb_refresh.py` rewrites the vendor DB indices, and no cron entry runs it on this host (the job list in Dev environment, and `wow-sync/schedule/README.md`, are the record). Nothing rewrites the indices on a timer here, so do not hold a lookup for a six-hour window and do not quote that cadence from a document older than the absence.

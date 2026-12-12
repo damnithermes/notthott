@@ -26,7 +26,8 @@ agreeing without merging them.
 - When a card's handoff changes behaviour an issue covers, the handoff
   **comments the issue** with what landed and the evidence for it — the command,
   the commit, the page. A reader of the issue should never have to find the board
-  to learn the issue is out of date.
+  to learn the issue is out of date — `testing/issue_links.py` refuses an open
+  issue a merge references with nothing recorded on it since.
 - When the change finishes the issue, the pull request says `Closes #N`, so the
   merge closes it. A step towards one says `Refs #N`; a change with nothing to
   track says `No issue: <why>`. The template's blank `Closes #` line is none of
@@ -124,7 +125,9 @@ SELECT SellPrice FROM ItemSparse WHERE ID = 19019;
 - Every commit leaves the tree runnable: `python3 testing/import_stress.py`, the
   guide checker, and the turn-in canaries pass before the commit exists.
 - Never commit secrets, the game client, a wholesale upstream checkout (polestar
-  and its fixtures are fetched), generated guides, or the dump corpus. `.gitignore`
+  and its fixtures are fetched), generated guides, or the dump corpus —
+  `testing/vendor_gate.py` refuses tracked client art and a clone whose HEAD is
+  not its recorded commit. `.gitignore`
   is the enforcement; a commit that needs an exception is a bug in the ignore file.
   A single file carried inside the repository is not that — see *Vendoring*.
 - **A `Co-authored-by` trailer must name an address we control, and
@@ -139,7 +142,9 @@ SELECT SellPrice FROM ItemSparse WHERE ID = 19019;
 
 ## Branches and review
 
-- `main` is the trunk and is always releasable. Tags are cut from it.
+- `main` is the trunk and is always releasable — `testing/merge_pr.py` refuses a
+  merge unless every check is SUCCESS on the exact head sha, so a red head cannot
+  land. Tags are cut from it.
 - **Pull request required** when a change touches any of: a state contract
   (`wow-character/STATE-CONTRACT.md`), the importer, the guide drafter, or a
   gate (a CI check, a fixture, a canary). Those are the places where a silent
@@ -163,8 +168,9 @@ after it merged.
 - **One card, one branch, one worktree.** A worker cuts a worktree
   (`.worktrees/<card-id>`, or a scratch dir outside the tree) from the base its
   card names, fetches, and confirms `git log -1` before touching anything. The
-  primary checkout is never a worker's workspace: it belongs to the owner and to
-  whatever they are reading, and it is frequently parked on a stale branch. A
+  primary checkout is never a worker's workspace — `testing/card_contract.py`
+  fails a card pointed at it — it belongs to the owner and to whatever they are
+  reading, and it is frequently parked on a stale branch. A
   grep against it answers a question about last week.
 - **Every card declares what it owns.** One `Owns:` line: comma-separated paths
   or directory prefixes. Read-only lanes declare `Owns: -`. Two live cards with
@@ -174,8 +180,12 @@ after it merged.
   its own `changelog.d/<card>-<slug>.md`, so the one file every card used to
   append to is gone (see *The card template*).
 - **A lane never walks on another lane's branch.** No rebasing, force-pushing or
-  resetting a branch this card did not create. If a card needs an unmerged
-  change, it is gated by a parent card link, never by stacking on that branch.
+  resetting a branch this card did not create (convention: no gate reads git
+  history to catch a rebase, force-push, or reset; dispatch discipline, not a
+  gated rule). If a card needs an unmerged
+  change, it is gated by a parent card link, never by stacking on that branch
+  (convention: no gate reads a branch stack; the parent-card link is dispatch
+  discipline, not a gated rule).
   Stacked branches also die at the squash merge: rebasing three of them through
   one merge is where conflicts get resolved by whoever pushes last.
 - **`main` takes squash merges, so branches are disposable.** A branch older than
@@ -213,14 +223,16 @@ Evidence: the one artefact that proves it: a PR, or the gate output for a
 read-only, `implementation` writes inside its `Owns` set, `docs` writes documents
 only, `integration` merges. `Base` is the revision the worker must confirm it
 materialised from — the dispatcher cuts a worktree from the repo's current HEAD,
-not from the base the card names. `Data` names the paths the card reads but does
+not from the base the card names; `testing/card_contract.py` refuses a card that
+drops the line. `Data` names the paths the card reads but does
 not own: an absolute host path, or a repo-relative path that must exist inside
-the card's own workspace. The audit resolves each one and refuses the card when
+the card's own workspace — `testing/card_contract.py` refuses a card whose
+declared `Data` cannot be resolved there. The audit resolves each one and refuses the card when
 it cannot, because a worker that cannot reach its data should hear it from the
 audit, not from a traceback 0.28 s into the run. `Existing capability` is the
-line that stops a card from paying for work twice. `Evidence` is what the handoff
-must contain; a card without it closes on a claim, and a branch is proof the work
-is correct, never proof the work is reachable.
+line that stops a card from paying for work twice. `Evidence` is what the handoff must contain; a card without it closes on a
+claim, and a branch is proof the work is correct, never proof the work is
+reachable — `testing/card_contract.py` refuses a card that drops the line.
 
 A trailing parenthetical on any `Owns:` or `Data:` entry is an annotation, not
 part of the value — `python3 testing/card_contract.py` strips it (and the
@@ -228,9 +240,9 @@ backticks around a path) before resolving, so `wow-site/view.py (its canaries)`
 owns `wow-site/view.py` and `(absolute, read-only)` never becomes a second path.
 
 A user-visible change writes `changelog.d/<card>-<slug>.md`, one file per card,
-and claims that path in `Owns:`. Two branches adding fragments never conflict,
-which is the point: append-only `CHANGELOG.md` guaranteed one conflict per pair of
-open PRs. `CHANGELOG.md` belongs to `testing/changelog.py --write`, which folds
+and claims that path in `Owns:`. Two branches adding fragments never conflict — each is a new file, and
+`testing/changelog.py` refuses a fragment that stops parsing — which is the
+point: append-only `CHANGELOG.md` guaranteed one conflict per pair of open PRs. `CHANGELOG.md` belongs to `testing/changelog.py --write`, which folds
 the fragments at release, so a card edits it only in a release card. A fragment
 is checked by `python3 testing/changelog.py --check`, and its headings are Keep
 a Changelog's five.
@@ -239,15 +251,17 @@ a Changelog's five.
 template and refuses overlapping lanes and any card pointed at the primary
 checkout. `--self-test` proves the audit still catches planted violations.
 
-A card created since this section landed must carry all seven lines or the audit
-fails; earlier cards are reported as debt. Triage is the deliberate exception: an
+A card created since this section landed must carry all seven lines or
+`testing/card_contract.py` fails the audit; earlier cards are reported as debt. Triage is the deliberate exception: an
 idea arriving mid-flight has nothing but the idea, and specifying it is the act
 that writes the header. `--card <id>` checks one body before that happens. The
 `Data` line arrived after the rest of the template, so cards older than it are
 missing-Data debt rather than failures; every card created after it declares its
 data.
 
-So an idea is never created straight into `todo` or `ready`. It is parked in
+So an idea is never created straight into `todo` or `ready` —
+`testing/card_contract.py` fails an untemplated card in a live column, and
+triage is the one exempt column. It is parked in
 triage, and `Existing capability:` is filled by grepping the tree for the nouns in
 the title — `ATTRIBUTION.md`, `wow-leveling/terms/*/NOTICE.md`, `data/sources/*`,
 and the module table in `AGENTS.md` — before the card can leave the column. A hit
@@ -255,7 +269,9 @@ turns "build X" into "extend X"; a miss is written down as the terms searched.
 
 ## Gates
 
-CI must pass all of these on Linux. Windows and macOS are unsupported — the
+CI must pass all of these on Linux — `.github/workflows/ci.yml` runs the
+lanes, and `testing/gates_parity.py` refuses a pipeline that drifts from the
+registry. Windows and macOS are unsupported — the
 gates do not run there, so a change that breaks them is not caught.
 
 | Gate | Command | What it refuses |
@@ -330,7 +346,9 @@ import a third-party package, and only in one way:
 `vendor/README.md` has the detail, including what does not belong there. A
 dependency with a native build step is out: a clone has to run with Python and
 nothing else. Blizzard assets are out for a different reason — display only,
-never committed.
+never committed: `testing/vendor_gate.py` refuses a tracked client file,
+because Blizzard's artwork is display-only and this tree never carries a byte
+of it.
 
 ## Adding a capability
 
