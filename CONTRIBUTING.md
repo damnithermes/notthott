@@ -346,7 +346,9 @@ import a third-party package, and only in one way:
 `vendor/README.md` has the detail, including what does not belong there. A
 dependency with a native build step is out: a clone has to run with Python and
 nothing else. Blizzard assets are out for a different reason — display only,
-never committed.
+never committed: `testing/vendor_gate.py` refuses a tracked client file,
+because Blizzard's artwork is display-only and this tree never carries a byte
+of it.
 
 ## Adding a capability
 
