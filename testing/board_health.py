@@ -11,15 +11,26 @@ distinct ways, and on 2026-12-11 all four were live at once:
                         `teammates`.
     board-stranded      a card sits in todo/ready with no run that is still
                         alive. The dispatcher never picked it up, or its worker
-                        died, and the column looks like a queue.
+                        died, and the column looks like a queue. All stranded
+                        cards are one finding, not one page per card: nine
+                        identical lines for one cause is how a page gets
+                        ignored. A paused loop is not stranded — while
+                        `hermes pause` writes `~/.hermes/ESTOP`, while the loop
+                        carries `docs/qa/autonomy/KILL-SWITCH`, or while
+                        `kanban.max_spawn: 0` holds the dispatcher, nothing is
+                        supposed to move and the check says so by staying
+                        quiet.
     board-done-unlanded a card closed citing work that is not on origin/main.
                         A commit can exist locally and never be pushed; a later
                         branch can delete a file another card added. `done` in
                         the board is a claim about the repository, and this is
-                        the check that makes the claim mean it. Two states are
+                        the check that makes the claim mean it. Three states are
                         not claims: a card that a landed commit names by id
-                        (the squash merge is the landing), and a card whose
-                        summary says `no code change` (it landed nothing).
+                        (the squash merge is the landing), a card whose
+                        summary says `no code change` (it landed nothing), and a
+                        card whose `merge=<sha>` is on main — a squash rewrites
+                        the branch head, so citing the pre-squash head beside
+                        the merge is provenance, not an unlanded claim.
     board-done-silent   a card closed with no result at all. The board then
                         cannot tell finished work from a give-up: both arrive as
                         a bare "completed" or "gave up" notice, and the next
@@ -50,10 +61,16 @@ from pathlib import Path
 BOARD_DB = Path.home() / ".hermes" / "kanban" / "boards" / "notthott" / "kanban.db"
 PROFILES = Path.home() / ".hermes" / "profiles"
 REPO = Path(os.environ.get("NOTTHOTT_HOME") or Path(__file__).resolve().parent.parent)
+ESTOP = Path.home() / ".hermes" / "ESTOP"
+KILL_SWITCH = REPO / "docs" / "qa" / "autonomy" / "KILL-SWITCH"
+CONFIG = Path.home() / ".hermes" / "config.yaml"
 STRAND_SECONDS = 1800
 UNLANDED_WINDOW_SECONDS = 3 * 24 * 3600
 SILENT_WINDOW_SECONDS = 24 * 3600
 TERMINAL = {"done", "archived"}
+# The verdicts `commit_claims` returns for a commit whose work is on origin/main
+# by some route: the merge itself, an identical subject, or an identical tree.
+LANDED_VERDICTS = {"on-main", "landed-elsewhere", "landed-on-main-tree"}
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "board-health" / "cases.json"
 CONTENT_CHECKED = "2026-12-11"
 BUILD = "board-health/1"
@@ -68,6 +85,10 @@ BINDINGS = {
                      "board invented"),
         "limits": ("the kanban section of ~/.hermes/config.yaml — varies with the "
                    "operator's concurrency caps; a full queue is not a stranding"),
+        "pause": ("the operator's pause switches — `~/.hermes/ESTOP` (hermes pause), "
+                  "the loop's KILL-SWITCH file and `kanban.max_spawn: 0` — vary "
+                  "with the operator's intent: nothing is stranded while the loop "
+                  "is deliberately not moving"),
         "open_parents": ("the task_links rows joined to their parents' status — "
                          "varies with the graph; a card waiting on an unfinished "
                          "parent is a dependency queue doing its job"),
@@ -127,16 +148,18 @@ def _evidence_for_replay(raw: dict) -> dict:
         evidence["landed_ids"] = set(raw.get("landed_ids") or [])
     else:
         evidence["landed_ids"] = set()
+    evidence["paused"] = dict(raw.get("paused") or {})
     return evidence
 
 
 def check_bindings() -> int:
     """Every varying read must reach a finding by name.
 
-    Six flips, one per declared read: the assignee becomes a real profile, the
+    Seven flips, one per declared read: the assignee becomes a real profile, the
     card gets young or gets a live run, the queue fills, the parent stays open,
-    the cited commit lands on main. A read whose movement changes no finding is
-    decorative, and a BINDINGS entry that claims it would be worse than none.
+    the cited commit lands on main, the merge the card cites lands, the operator
+    pauses the loop. A read whose movement changes no finding is decorative, and
+    a BINDINGS entry that claims it would be worse than none.
     """
     base_card = {"id": "t_a", "status": "ready", "assignee": "default",
                  "created_at": 99_000.0, "run_status": None, "summary": ""}
@@ -179,6 +202,10 @@ def check_bindings() -> int:
             names(cards=[dict(base_card, status="done", completed_at=99_000.0,
                               summary="head=abc12345")],
                   commits={"abc12345": "local-only"}, landed_ids={"t_a"})),
+        "pause": (
+            names(cards=[dict(base_card, created_at=90_000.0)]),
+            names(cards=[dict(base_card, created_at=90_000.0)],
+                  paused={"paused": True, "because": "hermes pause (ESTOP)"})),
     }
     # The limits flip: a stranded card, then the same card behind a full queue.
     flips["limits"] = (
@@ -235,7 +262,8 @@ def profiles_on_disk(root: Path = PROFILES) -> set[str]:
 def gather(db: Path, now: float) -> dict:
     """Read the board and the repository. No writes, no dispatch."""
     if not db.is_file():
-        return {"db_present": False, "cards": [], "profiles": profiles_on_disk()}
+        return {"db_present": False, "cards": [], "profiles": profiles_on_disk(),
+                "paused": pause_state()}
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     try:
         rows = conn.execute(
@@ -256,7 +284,30 @@ def gather(db: Path, now: float) -> dict:
     return {"db_present": True, "cards": cards, "profiles": profiles_on_disk(),
             "now": now, "commits": commit_claims(cards),
             "open_parents": open_parents(sqlite3.connect(f"file:{db}?mode=ro", uri=True)),
-            "limits": dispatch_limits()}
+            "limits": dispatch_limits(), "paused": pause_state()}
+
+
+def pause_state(config: Path | None = None, estop: Path | None = None,
+                kill_switch: Path | None = None) -> dict:
+    """Why the loop is not supposed to be moving, if it is not.
+
+    Three switches, each an operator's deliberate act, and each one makes a card
+    sitting in `ready` the intended state rather than a lie: `hermes pause`
+    writes `~/.hermes/ESTOP` and the dispatcher spawns nothing new, the loop's
+    own KILL-SWITCH stops the queue watchdog before its dispatch pass, and
+    `kanban.max_spawn: 0` is the same pause expressed as config. First one found
+    wins and its name is the reason, so a wart in one switch cannot hide another.
+    """
+    for path, why in ((estop or ESTOP, "hermes pause (ESTOP)"),
+                      (kill_switch or KILL_SWITCH, "the loop's KILL-SWITCH")):
+        try:
+            if path.exists():
+                return {"paused": True, "because": why}
+        except OSError:
+            continue
+    if dispatch_limits(config).get("spawn") == 0:
+        return {"paused": True, "because": "kanban.max_spawn: 0"}
+    return {"paused": False, "because": ""}
 
 
 def dispatch_limits(config: Path | None = None) -> dict:
@@ -283,6 +334,8 @@ def dispatch_limits(config: Path | None = None) -> dict:
                     limits["total"] = int(value.strip())
                 elif key == "max_in_progress_per_profile":
                     limits["per_profile"] = int(value.strip())
+                elif key == "max_spawn":
+                    limits["spawn"] = int(value.strip())
     except (OSError, ValueError):
         return {}
     return limits
@@ -407,6 +460,11 @@ def find(evidence: dict) -> list[dict]:
         return bool(cap) and sum(1 for c in running if c.get("assignee") == assignee) >= cap
 
     found: list[dict] = []
+    # One finding per cause, not per card. Nine stranded cards are nine lines of
+    # the same sentence, and a page nobody reads is a page that did not work.
+    stranding: list[dict] = []
+    paused = bool((evidence.get("paused") or {}).get("paused"))
+    done_findings: list[dict] = []
 
     for card in evidence.get("cards", []):
         status = card.get("status")
@@ -427,17 +485,14 @@ def find(evidence: dict) -> list[dict]:
                     and not queue_full(card.get("assignee") or "")):
                 age = now - float(card.get("created_at") or now)
                 if age > STRAND_SECONDS:
-                    found.append({
-                        "name": "board-stranded", "key": f"board-stranded|{card['id']}",
-                        "detail": f"{card['id']} has sat in {status} for {age / 60:.0f} min with no "
-                                  f"live run"})
+                    stranding.append({"id": card["id"], "status": status, "age": age})
 
         if status == "done" and card.get("completed_at"):
             summary = card.get("summary") or ""
             result = card.get("result") or ""
             if not (summary.strip() or result.strip()) and \
                     now - float(card["completed_at"]) <= SILENT_WINDOW_SECONDS:
-                found.append({
+                done_findings.append({
                     "name": "board-done-silent", "key": f"board-done-silent|{card['id']}",
                     "detail": f"{card['id']} closed {int((now - float(card['completed_at'])) / 60)} min "
                               f"ago with no result; a silent close reads exactly like a give-up in the "
@@ -447,15 +502,77 @@ def find(evidence: dict) -> list[dict]:
             if re.search(r"\bno code change\b", summary, re.IGNORECASE):
                 continue  # a card that landed nothing makes no landing claim
             age = now - float(card["completed_at"])
-            if age <= UNLANDED_WINDOW_SECONDS:
-                for sha, verdict in commits.items():
-                    if verdict != "local-only" or sha not in summary:
-                        continue
-                    found.append({
-                        "name": "board-done-unlanded", "key": f"board-done-unlanded|{card['id']}|{sha}",
-                        "detail": f"{card['id']} closed citing {sha}, which exists locally but is "
-                                  f"not on origin/main"})
-    return found
+            if age > UNLANDED_WINDOW_SECONDS:
+                continue
+            # A squash merge rewrites the branch head, so a completion that cites
+            # `merge=<sha>` beside the pre-squash `head=` is telling provenance,
+            # not doubting the landing. If the merge is on main the card is on
+            # main, and the head that became it is history: read the claim, not
+            # every sha in the prose.
+            landed = {sha for sha, verdict in commits.items() if verdict in LANDED_VERDICTS}
+            if landed & landing_shas(summary):
+                continue
+            local_only = sorted(sha for sha, verdict in commits.items()
+                                if verdict == "local-only" and sha in summary)
+            if local_only:
+                found_names = ", ".join(local_only)
+                done_findings.append({
+                    "name": "board-done-unlanded", "key": f"board-done-unlanded|{card['id']}",
+                    "detail": f"{card['id']} closed citing {found_names}, which "
+                              f"{'exist' if len(local_only) > 1 else 'exists'} locally but "
+                              f"{'are' if len(local_only) > 1 else 'is'} not on origin/main"})
+    # Fixed order: an assignee the host cannot spawn, then the one stranding
+    # finding, then the closed-card findings. A pause silences the stranding and
+    # nothing else: a paused loop still cannot close a card on work that never
+    # reached main.
+    if stranding and not paused:
+        found.append(stranded_finding(stranding))
+    return found + done_findings
+
+
+def landing_shas(summary: str) -> set[str]:
+    """The shas a summary names as the landing: merged, squashed or landed.
+
+    A completion reads `merge=<sha>`, "merged by the owner as squash commit
+    <sha>", "landed as <sha>". Those are claims about `origin/main`. A sha
+    introduced as `head=<sha>`, "base <sha>" or "pre-squash" is provenance: a
+    squash rewrites the branch head, so its absence from main is expected and
+    must not read as an unlanded claim. The gap between the word and the sha is
+    capped and may not cross sentence punctuation, so "merged it; see abc12345"
+    is not a landing claim for abc12345.
+
+    Residual: a completion that cites an earlier, landed merge as context beside
+    its own head that never landed reads as landed. The rule cannot tell a card's
+    own merge from one it merely references. The alternative — paging on every
+    sha in the prose — is the false positive that made the alert untrustworthy,
+    and a card that says "this card's own head is still local" is rare enough to
+    read as the claim it is not.
+    """
+    claims: set[str] = set()
+    for word in (r"merge\w*", r"squash\w*(?:\s+commit)?",
+                 r"landed\s+(?:as|in)", r"fast-forwarded\s+to"):
+        claims |= set(re.findall(rf"\b(?:{word})\b[^.;()\n]{{0,40}}?\b([0-9a-f]{{8,40}})\b",
+                                 summary or "", re.IGNORECASE))
+    return claims
+
+
+def stranded_finding(stranding: list[dict]) -> dict:
+    """Every stranded card in one finding, oldest first, with a stable key.
+
+    The key is the condition, not the card set: a board that stays stuck must not
+    re-page on every tick because a card was added to it, and the cooldown in
+    `loop_watchdog` is what decides when a lasting stall speaks again.
+    """
+    ordered = sorted(stranding, key=lambda item: item["age"], reverse=True)
+    oldest, newest = ordered[0]["age"] / 60, ordered[-1]["age"] / 60
+    columns = "/".join(sorted({item["status"] for item in ordered}))
+    shown = ", ".join(f"{item['id']} ({item['age'] / 60:.0f} min)" for item in ordered[:5])
+    more = f", +{len(ordered) - 5} more" if len(ordered) > 5 else ""
+    span = f"{oldest:.0f}" if len(ordered) == 1 else f"{newest:.0f}–{oldest:.0f}"
+    return {
+        "name": "board-stranded", "key": "board-stranded",
+        "detail": f"{len(ordered)} card(s) have sat in {columns} with no live run for "
+                  f"{span} min: {shown}{more}"}
 
 
 def self_test() -> int:
@@ -487,6 +604,34 @@ def self_test() -> int:
     check("a card stranded past the limit with no live run is named",
           run([{"id": "t_b", "status": "ready", "assignee": "default",
                 "created_at": 90_000.0, "run_status": None}]) == ["board-stranded"])
+    check("stranded cards are one finding that counts them",
+          [f["detail"] for f in find(dict(base, cards=[
+              {"id": "t_b", "status": "ready", "assignee": "default",
+               "created_at": 90_000.0, "run_status": None},
+              {"id": "t_c", "status": "ready", "assignee": "default",
+               "created_at": 95_000.0, "run_status": None},
+              {"id": "t_d", "status": "todo", "assignee": "default",
+               "created_at": 93_000.0, "run_status": None}]))][0].startswith(
+              "3 card(s) have sat in ready/todo with no live run"))
+    check("one stranding page, not one per card",
+          [f["name"] for f in find(dict(base, cards=[
+              {"id": "t_b", "status": "ready", "assignee": "default",
+               "created_at": 90_000.0, "run_status": None},
+              {"id": "t_c", "status": "ready", "assignee": "default",
+               "created_at": 95_000.0, "run_status": None}]))] == ["board-stranded"])
+    check("the stranding finding's key is the condition, so a new card does not re-page",
+          find(dict(base, cards=[
+              {"id": "t_b", "status": "ready", "assignee": "default",
+               "created_at": 90_000.0, "run_status": None}]))[0]["key"] == "board-stranded")
+    check("a paused loop does not page about stranding",
+          run([{"id": "t_b", "status": "ready", "assignee": "default",
+                "created_at": 90_000.0, "run_status": None}],
+              paused={"paused": True, "because": "hermes pause (ESTOP)"}) == [])
+    check("a paused loop still names a close citing unlanded work",
+          run([{"id": "t_c", "status": "done", "assignee": "default", "completed_at": 99_000.0,
+                "summary": "landed as abc12345 on main"}],
+              commits={"abc12345": "local-only"},
+              paused={"paused": True, "because": "kanban.max_spawn: 0"}) == ["board-done-unlanded"])
     check("a card waiting on an open parent is not stranded",
           run([{"id": "t_b", "status": "todo", "assignee": "default",
                 "created_at": 90_000.0, "run_status": None}],
@@ -519,6 +664,24 @@ def self_test() -> int:
           run([{"id": "t_c", "status": "done", "assignee": "default", "completed_at": 99_000.0,
                 "summary": "head=abc12345 merge=def67890"}],
               commits={"abc12345": "local-only"}, landed_ids={"t_c"}) == [])
+    check("a card citing a pre-squash head beside the merge that landed is quiet",
+          run([{"id": "t_c", "status": "done", "assignee": "default", "completed_at": 99_000.0,
+                "summary": "merged by the owner as squash f09f406e on origin/main "
+                           "(the PR branch head 62a0061c was the pre-squash sha)"}],
+              commits={"62a0061c": "local-only", "f09f406e": "on-main"}) == [])
+    mixed = find(dict(base, cards=[
+        {"id": "t_c", "status": "done", "assignee": "default", "completed_at": 99_000.0,
+         "summary": "head=abc12345 merge=def67890"}],
+        commits={"abc12345": "local-only", "def67890": "local-only"}))
+    check("a card citing a pre-squash head and a merge that did not land is named, once",
+          [f["name"] for f in mixed] == ["board-done-unlanded"]
+          and mixed[0]["key"] == "board-done-unlanded|t_c"
+          and "abc12345, def67890" in mixed[0]["detail"], str(mixed))
+    check("only `merge=` counts as the landing claim, not every sha in the prose",
+          landing_shas("head=abc12345 merge=def67890") == {"def67890"}
+          and landing_shas("merging the PR") == set()
+          and landing_shas("merge: f09f406e") == {"f09f406e"})
+
     check("a done card that declares no code change makes no landing claim",
           run([{"id": "t_c", "status": "done", "assignee": "default", "completed_at": 99_000.0,
                 "summary": "Closed as superseded, no code change; def67890 removed the row"}],
@@ -543,13 +706,40 @@ def self_test() -> int:
     check("an absent database is named, not assumed empty",
           find({"db_present": False})[0]["name"] == "board-unreadable")
 
+    # The pause reader, against real files: the three operator switches each say
+    # "not moving on purpose", and an untouched host says nothing.
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        estop, kill, cfg = root / "ESTOP", root / "KILL-SWITCH", root / "config.yaml"
+        check("no pause file and no max_spawn cap is not paused",
+              pause_state(cfg, estop, kill) == {"paused": False, "because": ""})
+        estop.write_text("", encoding="utf-8")
+        check("hermes pause (ESTOP) pauses the board",
+              pause_state(cfg, estop, kill)["because"] == "hermes pause (ESTOP)")
+        estop.unlink()
+        kill.write_text("", encoding="utf-8")
+        check("the loop's KILL-SWITCH pauses the board",
+              pause_state(cfg, estop, kill)["because"] == "the loop's KILL-SWITCH")
+        kill.unlink()
+        cfg.write_text("kanban:\n  max_spawn: 0\n  max_in_progress: 2\n", encoding="utf-8")
+        check("kanban.max_spawn: 0 pauses the dispatcher",
+              pause_state(cfg, estop, kill) == {"paused": True, "because": "kanban.max_spawn: 0"})
+        cfg.write_text("kanban:\n  max_spawn: 1\n", encoding="utf-8")
+        check("a spawn cap above zero is not a pause",
+              pause_state(cfg, estop, kill)["paused"] is False)
+        cfg.write_text("kanban:\n  max_spawn: zero\n", encoding="utf-8")
+        check("an unparsable cap keeps the finding rather than inventing a pause",
+              pause_state(cfg, estop, kill)["paused"] is False)
+
     if failures:
         print(f"FAIL - {failures} of {checks} self-test checks failed")
         return 1
     print(f"PASS - {checks}/{checks} checks: clean board silent, all four lies named, "
           f"and the near-misses stay quiet: real profile, live run, young card, "
           f"dependency-gated card, full queue, landed commit, card named on main, "
-          f"declared no code change, out-of-window card, absent database")
+          f"pre-squash head beside a landed merge, declared no code change, "
+          f"out-of-window card, absent database, paused loop")
     return 0
 
 
