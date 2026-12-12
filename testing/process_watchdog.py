@@ -938,8 +938,13 @@ def _document(*, scope: str, subject: str, changed: list[str], caps: list[str],
             adjudication = {"items": len(items), "error": exc.code,
                             "detail": exc.detail}
         else:
+            # `provider` travels with the verdicts: the run summary must say who
+            # served them, and a fallback answer cached under a request the
+            # record attributes to agy would otherwise look like agy's ruling.
+            # A count, never a verdict change.
             adjudication = {key: result.get(key) for key in
-                            ("key", "cache", "calls", "prompt_bytes", "verdicts")}
+                            ("key", "cache", "calls", "prompt_bytes", "verdicts",
+                             "provider")}
             adjudication["items"] = len(items)
             for item in items:
                 row = (result.get("verdicts") or {}).get(item["id"]) or {}
@@ -1115,6 +1120,27 @@ def auto_loaded(config: Path = DEFAULT_CONFIG) -> list[str]:
 
 # --- rendering --------------------------------------------------------------
 
+def provider_mix(adjudication: dict) -> str:
+    """Who served this run's rulings, as a count — never a verdict change.
+
+    One batched adjudication has one answer, so today the mix is a single
+    provider at `m of m`; the count is written per ruling so a future mixed
+    batch reads truthfully instead of silently. A ruling whose entry predates
+    the provider field counts as unrecorded rather than borrowing a name.
+    """
+    rows = adjudication.get("verdicts") or {}
+    total = len(rows)
+    if not total:
+        return ""
+    recorded = adjudication.get("provider") or ""
+    counts: dict[str, int] = {}
+    for row in rows.values():
+        served = row.get("provider") or recorded or "(provider unrecorded)"
+        counts[served] = counts.get(served, 0) + 1
+    return ", ".join(f"{count} of {total} rulings via {name}"
+                     for name, count in sorted(counts.items()))
+
+
 def render(document: dict, stream=sys.stdout) -> None:
     head = document["header"]
     print(f"process_watchdog: {document['verdict']} — {document['scope']} "
@@ -1131,8 +1157,12 @@ def render(document: dict, stream=sys.stdout) -> None:
     for row in document["findings"]:
         where = f" [{row['path']}]" if row.get("path") else ""
         print(f"  {row['code']}{where}: {row['detail']}", file=stream)
-    for ident, row in sorted((document["adjudication"].get("verdicts") or {}).items()):
+    verdicts = document["adjudication"].get("verdicts") or {}
+    for ident, row in sorted(verdicts.items()):
         print(f"  agy {ident}: {row['verdict']} — {row['reason']}", file=stream)
+    mix = provider_mix(document["adjudication"])
+    if mix:
+        print(f"  providers: {mix}", file=stream)
 
 
 # --- offline proof ----------------------------------------------------------
@@ -1751,6 +1781,64 @@ def self_test(quiet: bool = False) -> int:
                                FakeAdjudicator())
         check("a changed path list moves the capability set",
               three["capability_paths"] != one["capability_paths"])
+
+        # This card (2026-12-11): 20 of that day's 30 adjudications were served
+        # by the Nous fallback and nothing in the run said so — a degraded day
+        # was discoverable only by reading the verdict cache by hand. Plant the
+        # primary down so the chain's backup answers, and require the run
+        # summary to name the provider that actually served the ruling.
+        digest = sha256_text(json.dumps(
+            parse_body(ADVERSARIAL_BLOCK)["adversarial"][0], sort_keys=True))[:12]
+
+        def _primary_down(prompt, timeout=agy_verdict.DEFAULT_TIMEOUT, model=None):
+            raise agy_verdict.AdjudicationUnavailable("cli-failed", "planted down")
+
+        def _backup_up(prompt, timeout=agy_verdict.DEFAULT_TIMEOUT, model=None):
+            return agy_verdict.Answer(
+                f"ITEM adversarial:{digest}\nVERDICT: TRUE\n"
+                "REASON: the planted fallback settles it", "nous-free")
+
+        targets = agy_verdict.ADJUDICATOR_TARGETS
+        provider_cache = Path(tempfile.mkdtemp(prefix="watchdog-provider-"))
+        try:
+            agy_verdict.ADJUDICATOR_TARGETS = (
+                agy_verdict.AdjudicatorTarget("agy", "agy", agy_verdict.MODEL,
+                                              _primary_down, primary=True),
+                agy_verdict.AdjudicatorTarget("nous-free", "nous",
+                                              agy_verdict.NOUS_MODEL, _backup_up))
+            first = _assess_fixture(
+                both, tree["changed"], tree["root"],
+                Adjudicator(provider_cache, runner=agy_verdict.default_runner))
+        finally:
+            agy_verdict.ADJUDICATOR_TARGETS = targets
+        check("a fallback ruling is recorded with the provider that served it",
+              first["verdict"] == "pass"
+              and first["adjudication"].get("provider") == "nous-free",
+              json.dumps(first["adjudication"]))
+        hit = _assess_fixture(
+            both, tree["changed"], tree["root"],
+            Adjudicator(provider_cache, runner=agy_verdict.default_runner))
+        check("the cached ruling still names its provider",
+              hit["verdict"] == "pass" and hit["adjudication"]["calls"] == 0
+              and hit["adjudication"].get("provider") == "nous-free",
+              json.dumps(hit["adjudication"]))
+        head = header_document("2026-12-11T00:00:00+00:00")["header"]
+        captured = StringIO()
+        render({**first, "header": head}, stream=captured)
+        printed = captured.getvalue()
+        check("the run summary names the provider mix, not just the rulings",
+              "1 of 1 rulings via nous-free" in printed,
+              printed.strip().splitlines()[-1] if printed.strip() else "")
+        plain = _assess_fixture(both, tree["changed"], tree["root"],
+                                FakeAdjudicator())
+        captured = StringIO()
+        render({**plain, "header": head}, stream=captured)
+        check("a ruling older than the provider field reads as unrecorded, "
+              "never as agy's",
+              "(provider unrecorded)" in captured.getvalue(),
+              captured.getvalue().strip().splitlines()[-1]
+              if captured.getvalue().strip() else "")
+        shutil.rmtree(provider_cache, ignore_errors=True)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
