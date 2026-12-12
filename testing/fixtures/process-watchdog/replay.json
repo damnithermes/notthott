@@ -1,81 +1,145 @@
 {
-  "source": "hand-written from docs/qa/process/SKILL-USE.md and the card's acceptance canaries (2026-12-05); every expectation is the verdict the contract requires, not output dumped from this tool",
-  "cases": [
+ "source": "hand-written from the proof-gate's card and PR canaries (2026-12-05), with the skill-use headers removed when that contract retired on 2026-12-11; every expectation is the verdict the contract requires, not output dumped from this tool",
+ "cases": [
+  {
+   "name": "both-proofs-pass",
+   "body": "Script: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nAttack: replay one verdict under an item id the caller did not ask for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" — but the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
+   "changed": [
+    "testing/demo.py"
+   ],
+   "replies": {
+    "*": "TRUE"
+   },
+   "expect": {
+    "verdict": "pass",
+    "codes": []
+   }
+  },
+  {
+   "name": "no-proof-blocks",
+   "body": "Lane: implementation\n\nI edited the script and it works.\n",
+   "changed": [
+    "testing/demo.py"
+   ],
+   "replies": {},
+   "expect": {
+    "verdict": "blocked",
+    "codes": [
+     "missing-adversarial-proof",
+     "missing-deterministic-proof"
+    ]
+   }
+  },
+  {
+   "name": "docs-chore-not-applicable",
+   "body": "Not-applicable: docs-only: two paragraphs in docs/qa/process, no script touched\n",
+   "changed": [
+    "docs/qa/process/SKILL-USE.md"
+   ],
+   "replies": {},
+   "expect": {
+    "verdict": "not-applicable",
+    "codes": []
+   }
+  },
+  {
+   "name": "attack-refuted-by-adjudicator",
+   "body": "Script: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nAttack: replay one verdict under an item id the caller did not ask for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" — but the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
+   "changed": [
+    "testing/demo.py"
+   ],
+   "replies": {
+    "*": "FALSE"
+   },
+   "expect": {
+    "verdict": "blocked",
+    "codes": [
+     "adversarial-refuted"
+    ]
+   }
+  },
+  {
+   "name": "plan-without-attack-blocks",
+   "body": "Lane: implementation\nPlan: add a content-addressed cache key\n",
+   "changed": [
+    "docs/qa/process/SKILL-USE.md"
+   ],
+   "replies": {},
+   "expect": {
+    "verdict": "blocked",
+    "codes": [
+     "missing-adversarial-proof"
+    ]
+   }
+  },
+  {
+   "name": "truncated-block-named",
+   "body": "Script: testing/demo.py\n\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n",
+   "changed": [
+    "testing/demo.py"
+   ],
+   "replies": {},
+   "expect": {
+    "verdict": "blocked",
+    "codes": [
+     "block-truncated",
+     "deterministic-missing-bindings",
+     "deterministic-missing-fixture-source",
+     "deterministic-missing-header",
+     "deterministic-missing-replay",
+     "deterministic-missing-self-test",
+     "missing-adversarial-proof"
+    ]
+   }
+  },
+  {
+   "name": "proof-for-another-script",
+   "body": "Script: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n",
+   "changed": [
+    "testing/other.py"
+   ],
+   "replies": {},
+   "expect": {
+    "verdict": "blocked",
+    "codes": [
+     "evidence-mismatched-script",
+     "missing-adversarial-proof",
+     "missing-deterministic-proof"
+    ]
+   }
+  },
+  {
+   "name": "session-scope-inert",
+   "scope": "session",
+   "body": "",
+   "changed": [],
+   "in_context": [
+    "deterministic-answers"
+   ],
+   "transcript": [
     {
-      "name": "both-skills-pass",
-      "body": "Skill-use: deterministic-answers\nScript: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nSkill-use: adversarial\nAttack: replay one verdict under an item id the caller did not ask for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" — but the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
-      "changed": ["testing/demo.py"],
-      "replies": {"*": "TRUE"},
-      "expect": {"verdict": "pass", "codes": []}
+     "role": "assistant",
+     "tool_name": "",
+     "text": "{\"name\": \"skill_view\", \"arguments\": {\"name\": \"deterministic-answers\"}}"
     },
     {
-      "name": "neither-skill-blocks",
-      "body": "Lane: implementation\n\nI edited the script and it works.\n",
-      "changed": ["testing/demo.py"],
-      "replies": {},
-      "expect": {
-        "verdict": "blocked",
-        "codes": ["missing-adversarial-proof", "missing-deterministic-proof"]
-      }
+     "role": "assistant",
+     "tool_name": "write_file",
+     "text": "{\"path\": \"testing/demo.py\", \"content\": \"...\"}"
     },
     {
-      "name": "docs-chore-not-applicable",
-      "body": "Skill-use: not-applicable — docs-only: two paragraphs in docs/qa/process, no script touched\n",
-      "changed": ["docs/qa/process/SKILL-USE.md"],
-      "replies": {},
-      "expect": {"verdict": "not-applicable", "codes": []}
-    },
-    {
-      "name": "attack-refuted-by-adjudicator",
-      "body": "Skill-use: deterministic-answers\nScript: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nSkill-use: adversarial\nAttack: replay one verdict under an item id the caller did not ask for\nAttack command: python3 testing/demo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" — but the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
-      "changed": ["testing/demo.py"],
-      "replies": {"*": "FALSE"},
-      "expect": {"verdict": "blocked", "codes": ["adversarial-refuted"]}
-    },
-    {
-      "name": "plan-without-attack-blocks",
-      "body": "Lane: implementation\nPlan: add a content-addressed cache key\n",
-      "changed": ["docs/qa/process/SKILL-USE.md"],
-      "replies": {},
-      "expect": {"verdict": "blocked", "codes": ["missing-adversarial-proof"]}
-    },
-    {
-      "name": "truncated-block-named",
-      "body": "Skill-use: deterministic-answers\nScript: testing/demo.py\n\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n",
-      "changed": ["testing/demo.py"],
-      "replies": {},
-      "expect": {
-        "verdict": "blocked",
-        "codes": ["block-truncated", "deterministic-missing-bindings",
-                  "deterministic-missing-fixture-source", "deterministic-missing-header",
-                  "deterministic-missing-replay", "deterministic-missing-self-test",
-                  "missing-adversarial-proof"]
-      }
-    },
-    {
-      "name": "proof-for-another-script",
-      "body": "Skill-use: deterministic-answers\nScript: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n",
-      "changed": ["testing/other.py"],
-      "replies": {},
-      "expect": {
-        "verdict": "blocked",
-        "codes": ["evidence-mismatched-script", "missing-adversarial-proof",
-                  "missing-deterministic-proof"]
-      }
-    },
-    {
-      "name": "session-loaded-never-applied",
-      "scope": "session",
-      "body": "",
-      "changed": [],
-      "in_context": ["deterministic-answers"],
-      "transcript": [
-        {"role": "assistant", "tool_name": "", "text": "{\"name\": \"skill_view\", \"arguments\": {\"name\": \"deterministic-answers\"}}"},
-        {"role": "assistant", "tool_name": "write_file", "text": "{\"path\": \"testing/demo.py\", \"content\": \"...\"}"},
-        {"role": "assistant", "tool_name": "terminal", "text": "{\"command\": \"python3 testing/demo.py --json\"}"}
-      ],
-      "replies": {"*": "FALSE"},
-      "expect": {"verdict": "blocked", "codes": ["session-skill-not-applied"]}
+     "role": "assistant",
+     "tool_name": "terminal",
+     "text": "{\"command\": \"python3 testing/demo.py --json\"}"
     }
-  ]
+   ],
+   "replies": {
+    "*": "FALSE"
+   },
+   "expect": {
+    "verdict": "not-applicable",
+    "codes": []
+   }
+  }
+ ]
 }

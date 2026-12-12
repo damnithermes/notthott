@@ -1,7 +1,7 @@
 # Determinism enforcement — the contract is a gate, and `agy` never runs it
 
 Recorded 2026-12-06, card `t_f22c3981`. The determinism contract
-(`deterministic-answers`: a capability's answer is a fact over data, so it is
+(the proof gate's rule: a capability's answer is a fact over data, so it is
 a tool — it must reproduce its own bytes) became an enforced gate in
 `testing/determinism.py --ratchet`, wired into `.github/workflows/ci.yml`
 before any product case runs.

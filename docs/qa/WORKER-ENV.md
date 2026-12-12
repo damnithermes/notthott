@@ -38,7 +38,7 @@ An environment variable leaves the checkout byte-identical to a fresh clone.
 The other readers that touch this tree (`client_build_report.py`,
 `hotfix_sweep.py` and the avatar look tables) still resolve from the checkout.
 They are not on the item path this card's replay exercises, and each one is an
-answer surface the skill-use gate charges a full proof block for; wiring them is
+answer surface the proof gate charges a full proof block for; wiring them is
 a follow-up, not a silent half-measure, and this list is the honest one.
 
 ### Where the board declares the provider

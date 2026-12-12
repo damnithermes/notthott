@@ -246,8 +246,7 @@ def draft(packet: dict, *, runner=None, timeout: int = DEFAULT_TIMEOUT,
 
 def render_block(block: dict) -> str:
     """The draft as the markdown block a pull-request body carries."""
-    return ("Skill-use: adversarial\n"
-            + "\n".join(f"{DRAFT_LABELS[name]}: {block[name]}" for name in DRAFT_FIELDS)
+    return ("\n".join(f"{DRAFT_LABELS[name]}: {block[name]}" for name in DRAFT_FIELDS)
             + "\n")
 
 
