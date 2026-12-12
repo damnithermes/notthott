@@ -13,7 +13,7 @@ disagrees with this file, the file wins until Douglas changes it.
 ## Order of law
 
 Douglas's current direction, then this charter, then docs/intent/notthott-v1.0.md,
-then WORKFLOW.md, then AGENTS.md. Where the lower documents conflict with
+then AGENTS.md. Where the lower documents conflict with
 this charter, the charter wins; anything they bind that this charter does not
 name stays binding — notably the visitor constraints below.
 
