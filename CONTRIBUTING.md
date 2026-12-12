@@ -1,50 +1,7 @@
 # Contributing
 
 Repository policy for `notthott`. `AGENTS.md` covers how the toolchain is
-used; this file covers how the repository is run — and how it runs is
-`WORKFLOW.md`'s to say. This file executes that contract for contributors: it
-is derived context that points back at the workflow rather than restating it,
-and where the two disagree, WORKFLOW.md is the authority.
-
-## How work runs: the WORKFLOW.md contract
-
-`WORKFLOW.md` at the repo root is the single authoritative workflow source. The
-lines below state its operative spine in one line each and point at the section
-that owns it; the home text wins any drift.
-
-**The destination (v1.0 / v1.1).** The ship is the whole product, not a PR —
-v1.0 is Wowhead parity, v1.1 polishes "the ask" without replacing it; the
-version map, scope statements and bars are owned by WORKFLOW.md's plan
-(WORKFLOW.md P2).
-
-**Decision routing.** Conformance and acceptance go to the named adjudicators,
-cold documented rule-application to Scruffy (agy), and only a short list
-reaches the owner, batched into one radio message — the split itself is owned
-by WORKFLOW.md P5 (WORKFLOW.md P5).
-
-**Dispatch.** Work enters as kanban cards dispatched from the plan; an idea is
-intake, not dispatch — WORKFLOW.md §6 owns the intake rule and the card
-machinery it feeds; the card template and its audit below are the repo-local
-half (WORKFLOW.md §6).
-
-**The freeze and the deploy.** The served pin's sole writer, the clean tree it
-runs from, and the unpinned host's demo ref: WORKFLOW.md §3 (WORKFLOW.md §3).
-The ~15-minute deploy tick and the no-status-pings feedback loop: WORKFLOW.md
-P4 (WORKFLOW.md P4).
-
-**Shipping.** The continuous-shipping rule — a release is a gated milestone,
-not a unit of work — is WORKFLOW.md §6's. The repo-local mechanics: one
-`changelog.d/<card>-<slug>.md` fragment plus a merge to `main`;
-`testing/changelog.py` folds the fragments at release. Workers merge through
-`testing/merge_pr.py <pr>` only — the `main protection` ruleset requires a
-pull request and the three checks regardless, and the script is still the way
-because it refuses earlier, with a better reason, and prints the one evidence
-line a card quotes.
-
-**The done bar.** Which gates define done and the evidence a handoff must
-show are owned by WORKFLOW.md §7; `testing/docs_gate.py` keeps this file
-pointing at it, and the table below is the full exam list of every gate and
-what it refuses (WORKFLOW.md §7).
+used; this file covers how the repository is run.
 
 ## The issue tracker is the backlog of record
 
@@ -104,14 +61,13 @@ agreeing without merging them.
 ## Branches and review
 
 - `main` is the trunk and is always releasable. Tags are cut from it.
-- Direct commit to `main` for docs, tests, and single-module fixes that pass CI.
 - **Pull request required** when a change touches any of: a state contract
   (`wow-character/STATE-CONTRACT.md`), the importer, the guide drafter, or a
   gate (a CI check, a fixture, a canary). Those are the places where a silent
   change costs a whole guide rather than one file.
-- Two maintainers means the second person reviews. A solo change waits for CI
-  and the author merges with the PR checklist ticked; the checklist is what
-  substitutes for a reviewer, so it is not optional.
+- Two maintainers means the second person reviews. A solo change waits for CI,
+  ticks the PR checklist, and lands through `testing/land.py`; the checklist is
+  what substitutes for a reviewer, so it is not optional.
 - A contribution from outside is reviewed on the same terms and needs no
   invitation: an issue for the change, a PR that passes CI, the checklist. If a
   green PR sits unanswered for a week, that is a bug in this project, not in the
@@ -148,8 +104,7 @@ after it merged.
   gates, push with `--force-with-lease`, then open the PR. A branch that cannot
   rebase cleanly is re-cut, not patched through conflicts.
 - **One integrator.** Workers open PRs. They do not merge, not even a green one,
-  and they do not push to `main`. Merging is the owner's job, or one named
-  integration card's: a single writer on the trunk. The integrator is
+  and they do not push to `main`. Merging is the integrator's job. The integrator is
   `testing/land.py`, and it is serialised on purpose: one PR at a time, oldest
   first, holding a lock so two ticks cannot race. The ruleset requires an
   up-to-date head, so two landers each invalidate the other's checks; parallel
@@ -235,7 +190,7 @@ gates do not run there, so a change that breaks them is not caught.
 | Auction report + stress | `testing/auction_stress.py` | a report that contradicts its own prices, a refusal that tracebacks, or an identity literal back in module code |
 | Chat read model | `testing/site_gates.py` | a search that returns NULL names, a view schema with no blocks, or a drifting golden item page |
 | Chat intent corpus | `testing/ask_eval.py --self-test` and `testing/ask_eval.py --strict` | a phrasing that no longer reaches the capability it names, an import that is a dependency rather than a module living beside `ask.py`, or a corpus that stops covering an intent |
-| Docs: intent and db paths | `testing/docs_gate.py --self-test` and `testing/docs_gate.py` | a rule doc that stops naming the visitor or names a file nobody can open, a credit row without a link or terms, a 0-byte `.db` at a path `db_paths.py` does not resolve, or a canonical workflow sentence living outside its `WORKFLOW.md` home (or an abbreviation missing its pointer, per `testing/canonical-sentences.json`) |
+| Docs: intent and db paths | `testing/docs_gate.py --self-test` and `testing/docs_gate.py` | a rule doc that stops naming the visitor or names a file nobody can open, a credit row without a link or terms, a 0-byte `.db` at a path `db_paths.py` does not resolve, or a registered rule sentence living outside its home (or an abbreviation missing its pointer, per `testing/canonical-sentences.json`) |
 | Claims: falsifiers present | `testing/claims.py --self-test` and `testing/claims.py` | a claim with no falsifier — a lineage with no reference artefact, a comparative number with no source, a route the capability manifest does not carry, or a prose rule with no gate — and a debt row dropped while its finding remains |
 | Design system | `testing/design_gate.py --self-test` and `testing/design_gate.py` | a `--bs-` name the pinned release does not have, a colour pair under its AA floor, a component with no implementation, a surface the router draws but the map lacks, or a bare `!important` in the site's CSS |
 | Timeline ledger | `python3 wow-timeline/tests/test_ledger.py` | a ledger that is not the bytes its inputs produce |
@@ -244,13 +199,29 @@ gates do not run there, so a change that breaks them is not caught.
 | No hardcoded scope | `no_hardcode.py --self-test` and `no_hardcode.py` | a literal market/player value baked into a script |
 | Portability | `python3 testing/portability.py` | a literal home path, a CRLF artifact, a cross-module `router/` path |
 | Vendoring | `python3 testing/vendor_gate.py` | a tracked file under a `scope` root recorded in `vendor/MANIFEST.json` with no entry, a wrong hash, a licence this tree cannot carry, or a present clone whose `HEAD` is not its recorded commit — the scope and the clone list are the rules in `vendor/README.md` |
-| Card contract | `python3 testing/card_contract.py --self-test` | a card audit that stops catching a shared lane, the append-only ledger carve-out, or a card pointed at the primary checkout |
+| Card contract | `python3 testing/card_contract.py --self-test` | a card audit that stops catching a shared lane, the append-only ledger carve-out, a card pointed at the primary checkout, or a card assigned to a name the dispatcher cannot spawn (assign `teammates`, then choose the crew member) |
 | Process skills | `python3 testing/process_watchdog.py --self-test` and `--scope pr` | a change that reaches a capability script without a proof the skill was used, or a `not-applicable` claim over one |
 | Preflight | `python3 testing/pr_preflight.py --self-test` and `--replay testing/fixtures/pr-preflight/cases.json` | a body the PR gate would refuse — a blank line inside a proof block, a proof command that runs a different script, or a proof for a script the diff does not touch — found locally, under the gate's own finding names |
 | Attack author | `python3 testing/agy_packet.py --self-test` and `--replay testing/fixtures/agy-packet/cases.json` | a drafted attack whose four fields are thin, a draft for another packet, and a silent author read as a draft |
 
 A new gate arrives with a canary that fails when the gate is blinded. A gate
 without a canary is decoration.
+
+### Where a gate's purpose is recorded
+
+Six homes, each with one job, none restating another:
+
+| question | file | kept true by |
+|---|---|---|
+| what runs, and in what order | `testing/gates.py` — the lane registry (63 lanes today) | `python3 testing/gates_parity.py` refuses a pipeline that drifts from the registry |
+| why a lane exists, what it proves, its escape and its digest boundary | `docs/gates/INTENT.md` — one row per lane, plus the workflow-only supplement | `python3 testing/gate_intent.py` refuses a lane with no row or a row with no lane |
+| the full explanation: the defect that created the gate, what it refuses, what a green run looks like | the gate's own module docstring | the gate's `--self-test`, which plants the defect the docstring names |
+| how the mechanism runs: highway, cache, receipt, parity, `--prove` | `testing/README.md` | `python3 testing/highway.py --prove` |
+| the job shape and which lanes run in which job | `.github/workflows/ci.yml` | `python3 testing/gates_parity.py`, registry against workflow |
+| the reader's index: gate, command, what it refuses | the table above | `python3 testing/gate_intent.py` for the lane names; the prose is a subset, and the registry is what runs |
+
+A new gate is a registry lane plus its INTENT row, its docstring and its
+`--self-test`. A gate with no canary is deleted, not renamed.
 
 ### Where the pipeline runs
 

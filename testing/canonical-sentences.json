@@ -1,72 +1,10 @@
 {
-  "comment": "Single-home registry for WORKFLOW.md's canonical sentences (agy-2026-12-08, Cubert 2026-12-08). Each canonical sentence must appear in exactly one rule file - its home. Each derived file named under 'pointers' abbreviates that topic and must carry the required pointer string. testing/docs_gate.py matches after normalisation (lowercase, alphanumeric tokens). Editing a canonical sentence means editing it in WORKFLOW.md and this registry in the same change.",
+  "comment": "Single-home registry for rule sentences (agy-2026-12-08, Cubert 2026-12-08). Each sentence must appear in exactly one rule file - its home. Each derived file named under 'pointers' abbreviates that topic and must carry the required pointer string. testing/docs_gate.py matches after normalisation (lowercase, alphanumeric tokens). WORKFLOW.md was retired on 2026-12-11 and its five topics went with it, so 'topics' is empty on purpose: no rule is written down in one home any more. The mechanism stays canaried by docs_gate.py --self-test, and a future single-home rule is a data edit here plus the sentence in its home.",
   "rule_files": [
-    "WORKFLOW.md",
     ".hermes.md",
     "CONTRIBUTING.md",
     "AGENTS.md",
     "changelog.d/README.md"
   ],
-  "topics": [
-    {
-      "id": "decision-routing",
-      "home": "WORKFLOW.md",
-      "where": "P5",
-      "sentences": [
-        "Cold documented rule-application -> Scruffy (agy); FALSE is final, file a dated receipt, never re-ask for TRUE."
-      ],
-      "pointers": {
-        ".hermes.md": "WORKFLOW.md P5",
-        "CONTRIBUTING.md": "WORKFLOW.md P5"
-      }
-    },
-    {
-      "id": "the-freeze",
-      "home": "WORKFLOW.md",
-      "where": "§3",
-      "sentences": [
-        "`testing/promote.py` is the sole writer of that file (R13); the 15-minute deploy tick serves `git archive <the pin>`."
-      ],
-      "pointers": {
-        ".hermes.md": "WORKFLOW.md §3",
-        "CONTRIBUTING.md": "WORKFLOW.md §3"
-      }
-    },
-    {
-      "id": "idea-intake",
-      "home": "WORKFLOW.md",
-      "where": "§6",
-      "sentences": [
-        "An idea is intake, not dispatch (.hermes.md, R1): a new idea becomes a triage card via `hermes kanban create --triage`, never an inline build in the turn it arrives."
-      ],
-      "pointers": {
-        ".hermes.md": "WORKFLOW.md §6",
-        "CONTRIBUTING.md": "WORKFLOW.md §6"
-      }
-    },
-    {
-      "id": "done-bar",
-      "home": "WORKFLOW.md",
-      "where": "§7",
-      "sentences": [
-        "Every claim above traces to a file/line or a gate output in this tree.",
-        "`python3 testing/docs_gate.py` PASS, `python3 testing/capability_gate.py` PASS, `python3 testing/claims.py --check-debt` PASS, `python3 testing/roadmap_gate.py --check-board` PASS, `python3 testing/card_contract.py --board` PASS, `python3 testing/promote.py --check` PASS"
-      ],
-      "pointers": {
-        ".hermes.md": "WORKFLOW.md §7",
-        "CONTRIBUTING.md": "WORKFLOW.md §7"
-      }
-    },
-    {
-      "id": "deploy-tick",
-      "home": "WORKFLOW.md",
-      "where": "P4",
-      "sentences": [
-        "main is the deploy trunk; the deploy tick runs every 15 minutes (`git archive origin/main`), so a green merge is live within 15 minutes"
-      ],
-      "pointers": {
-        "CONTRIBUTING.md": "WORKFLOW.md P4"
-      }
-    }
-  ]
+  "topics": []
 }

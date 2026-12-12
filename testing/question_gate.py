@@ -525,7 +525,7 @@ def truth_facts(con, con_read, case):
 
     Each fact is a named query over the pinned tables. `found` is True when the
     tables hold it, False when Forever does not have it — which makes the right
-    answer "not in Forever", a correct refusal (WORKFLOW.md §2 scope ruling).
+    answer "not in Forever", a correct refusal.
     """
     slots = case.get("slots", {})
     facts = []

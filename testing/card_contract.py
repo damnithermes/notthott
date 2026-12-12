@@ -452,6 +452,18 @@ def audit_needs(card: dict, primary: Path, fail: list[dict], accepted: list[dict
             })
 
 
+def assignable_profiles() -> set[str]:
+    """The assignees the dispatcher can spawn, borrowed from the board check.
+
+    One definition, two readers: `board_health.py` reports the live board and
+    this audit refuses the same name before promotion. `teammates` is the
+    plugin's lane; a crew nickname is chosen with teammate_assign, not here.
+    """
+    import board_health
+
+    return board_health.profiles_on_disk()
+
+
 def audit(cards: list[dict], primary: Path | None = None,
           include_inactive: bool = False) -> dict:
     """Audit card rows. Returns {"fail": [...], "warn": [...], "data": [...]}.
@@ -475,6 +487,26 @@ def audit(cards: list[dict], primary: Path | None = None,
         live = list(cards)
     else:
         live = [c for c in cards if (c.get("status") or "") in LIVE_STATUSES]
+
+    # A card assigned to a name no profile answers to is a card the dispatcher
+    # skips as a terminal lane. This runs over every open card, not only the
+    # live lanes: triage is exempt from the template, not from being
+    # dispatchable, and triage is where a crew nickname gets typed in. Crew
+    # nicknames live in the teammate layer; the board takes `teammates` and
+    # nothing else from it.
+    known = assignable_profiles()
+    for card in cards:
+        if (card.get("status") or "") in ("done", "archived"):
+            continue
+        cid = card.get("id") or "?"
+        assignee = (card.get("assignee") or "").strip()
+        if assignee and assignee not in known:
+            fail.append({
+                "kind": "unassignable", "id": cid,
+                "detail": f"{cid} is assigned to {assignee!r}, which the dispatcher "
+                          f"cannot spawn; assign 'teammates' and choose the crew "
+                          f"member with teammate_assign",
+            })
 
     for card in live:
         cid = card.get("id") or "?"
@@ -587,7 +619,7 @@ def card_row_by_id(task_id: str) -> list[dict]:
     Specifying a triage card moves it to `todo`; this is the check to run on the
     body that is about to make that trip.
     """
-    db = os.environ.get("HERMES_KANBAN_DB") or str(Path.home() / ".hermes" / "kanban.db")
+    db = os.environ.get("HERMES_KANBAN_DB") or str(board_path())
     if not Path(db).exists():
         raise SystemExit(f"no board at {db}; set HERMES_KANBAN_DB")
     con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
@@ -595,6 +627,7 @@ def card_row_by_id(task_id: str) -> list[dict]:
         con.row_factory = sqlite3.Row
         rows = con.execute(
             "SELECT id, title, status, body, workspace_kind, workspace_path, created_at, "
+            "assignee, "
             "(SELECT summary FROM task_runs WHERE task_id = tasks.id "
             " ORDER BY id DESC LIMIT 1) AS summary "
             "FROM tasks WHERE id = ?", (task_id,),
@@ -630,6 +663,7 @@ def board_rows() -> list[dict]:
         con.row_factory = sqlite3.Row
         rows = con.execute(
             "SELECT id, title, status, body, workspace_kind, workspace_path, created_at, "
+            "assignee, "
             "(SELECT summary FROM task_runs WHERE task_id = tasks.id "
             " ORDER BY id DESC LIMIT 1) AS summary "
             f"FROM tasks WHERE status IN ({placeholders})",
@@ -1061,6 +1095,33 @@ def self_test() -> int:
         return 1
     print("ok   canary merge claim in a body")
 
+    # A crew nickname is not a profile. The board takes `teammates` and the
+    # dispatcher routes it; `bender` on the board is a card nobody picks up.
+    named = merge_case("", body=GOOD)
+    named["assignee"] = "bender"
+    result = audit([named], primary=primary)
+    if not any(f["kind"] == "unassignable" for f in result["fail"]):
+        print(f"FAIL canary crew nickname on the board: {json.dumps(result)}")
+        return 1
+    print("ok   canary crew nickname on the board")
+
+    lane = merge_case("", body=GOOD)
+    lane["assignee"] = "teammates"
+    result = audit([lane], primary=primary)
+    if any(f["kind"] == "unassignable" for f in result["fail"]):
+        print(f"FAIL canary teammates lane still fired: {json.dumps(result)}")
+        return 1
+    print("ok   canary teammates lane accepted")
+
+    triaged = merge_case("", body=GOOD)
+    triaged["assignee"] = "bender"
+    triaged["status"] = "triage"
+    result = audit([triaged], primary=primary)
+    if not any(f["kind"] == "unassignable" for f in result["fail"]):
+        print(f"FAIL canary triage crew nickname on the board: {json.dumps(result)}")
+        return 1
+    print("ok   canary triage crew nickname on the board")
+
     history = merge_case("The #161 head was merged with a failing check, "
                          "which is why the rule exists.")
     result = audit([history], primary=primary)
@@ -1075,13 +1136,14 @@ def self_test() -> int:
     def _write_board(path: Path, cards: list[dict]) -> None:
         con = sqlite3.connect(path)
         con.execute("CREATE TABLE tasks (id TEXT PRIMARY KEY, title TEXT, body TEXT, "
-                    "status TEXT, workspace_kind TEXT, workspace_path TEXT, created_at INTEGER)")
+                    "status TEXT, workspace_kind TEXT, workspace_path TEXT, created_at INTEGER, "
+                    "assignee TEXT)")
         con.execute("CREATE TABLE task_runs (id INTEGER PRIMARY KEY, task_id TEXT, summary TEXT)")
         for c in cards:
-            con.execute("INSERT INTO tasks VALUES (?,?,?,?,?,?,?)",
+            con.execute("INSERT INTO tasks VALUES (?,?,?,?,?,?,?,?)",
                         (c["id"], c["title"], c["body"], c["status"],
                          c.get("workspace_kind", ""), c.get("workspace_path", ""),
-                         c.get("created_at", 0)))
+                         c.get("created_at", 0), c.get("assignee", "teammates")))
             con.execute("INSERT INTO task_runs (task_id, summary) VALUES (?,?)",
                         (c["id"], c.get("summary", "")))
         con.commit()
