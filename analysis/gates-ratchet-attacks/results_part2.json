@@ -1,0 +1,90 @@
+[
+ {
+  "id": "A7a",
+  "cmd": "--check with registry lane cmd 'bash testing/notthott-repin.wrapper.sh'",
+  "desc": "new lane 'bash testing/notthott-repin.wrapper.sh' (shell script that asserts via exit code)",
+  "observed": "rc=1 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN new-lane-a7 \u00b7 lane: None -> 'probe' \u2014 a lane whose command asserts nothing",
+  "expected": "RED (over-refusal)",
+  "note": "REAL over-refusal"
+ },
+ {
+  "id": "A7b",
+  "cmd": "--check with registry lane cmd 'python3 -m pytest testing/test_census.py'",
+  "desc": "new lane 'python3 -m pytest testing/test_census.py'",
+  "observed": "rc=1 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN new-lane-a7 \u00b7 lane: None -> 'probe' \u2014 a lane whose command asserts nothing",
+  "expected": "RED (over-refusal)",
+  "note": "REAL over-refusal"
+ },
+ {
+  "id": "A7c",
+  "cmd": "--check with registry lane cmd 'python3 testing/census.py --help'",
+  "desc": "new lane 'python3 testing/census.py --help' (real path, asserts nothing)",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 1 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: TIGHTEN new-lane-a7 \u00b7 lane: None -> 'probe'",
+  "expected": "GREEN (gap)",
+  "note": "REAL GAP"
+ },
+ {
+  "id": "A7d",
+  "cmd": "--check with registry lane cmd 'python3 -c pass  # --check'",
+  "desc": "new lane 'python3 -c pass  # --check' (comment carries a token)",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 1 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: TIGHTEN new-lane-a7 \u00b7 lane: None -> 'probe'",
+  "expected": "GREEN (gap)",
+  "note": "REAL GAP"
+ },
+ {
+  "id": "A7e",
+  "cmd": "--check with registry lane cmd 'python3 -c pass'",
+  "desc": "control: new lane 'python3 -c pass'",
+  "observed": "rc=1 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN new-lane-a7 \u00b7 lane: None -> 'probe' \u2014 a lane whose command asserts nothing",
+  "expected": "RED",
+  "note": ""
+ },
+ {
+  "id": "A7f",
+  "cmd": "census cwd '.' -> 'testing' (cmd unchanged; the relative path now breaks at run time)",
+  "desc": "cwd change is neutral: never blocks, never cited",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 1 neutral, 0 loosen, 0 unpermitted | findings: NEUTRAL census-one-issue-per-class-two-run-close-capped-cards \u00b7 cwd: '.' -> 'testing'",
+  "expected": "GREEN (neutral)",
+  "note": "design; not silent (the lane fails when run)"
+ },
+ {
+  "id": "A8a",
+  "cmd": "delete the 'seal': True key from chat-search-join-view-completeness-golden-item-page (lane no longer declares seal)",
+  "desc": "absent key reads as None; the seal check only fires on False",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: -",
+  "expected": "RED (seal removed)",
+  "note": "REAL GAP (silent seal drop)"
+ },
+ {
+  "id": "A8b",
+  "cmd": "remove NOTTHOTT_HOME env from gps-route-scripts-plan-from-route-data",
+  "desc": "env key removal has no rule: classified as tighten with an empty reason",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 1 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: TIGHTEN gps-route-scripts-plan-from-route-data \u00b7 env: {'NOTTHOTT_HOME': '${{ github.workspace }}/testing/fixtures/gps-canary'} -> {}",
+  "expected": "RED or a labelled, reasoned verdict",
+  "note": "REAL GAP (classification)"
+ },
+ {
+  "id": "A8c",
+  "cmd": "drop 'pipeline' from gates_parity.REQUIRED",
+  "desc": "REQUIRED is in the baseline semantics and in live_state, but diff_semantics never reads it",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: -",
+  "expected": "RED",
+  "note": "REAL GAP"
+ },
+ {
+  "id": "A8d",
+  "cmd": "drop 'trust-root' from gates_parity.FOUR_JOBS",
+  "desc": "FOUR_JOBS is pinned in baseline but never diffed",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: -",
+  "expected": "RED",
+  "note": "REAL GAP"
+ },
+ {
+  "id": "A9a",
+  "cmd": "add ADDITIONS['a9-probe-permit'] = '2026-12-11: anything at all' (no lane behind it)",
+  "desc": "a date prefix is the whole test for a neutral permit; no citation, no lane check",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 1 neutral, 0 loosen, 0 unpermitted | findings: NEUTRAL a9-probe-permit \u00b7 addition: None -> '2026-12-11: anything at all'",
+  "expected": "GREEN (neutral)",
+  "note": "by design per docstring; low (gates_parity is CODEOWNERS)"
+ }
+]

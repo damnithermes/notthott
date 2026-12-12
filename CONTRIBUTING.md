@@ -37,6 +37,85 @@ agreeing without merging them.
   merge or commit references with nothing recorded on it since. It reports;
   closing stays a person's act.
 
+## Contributing a fact: the ground-truth template
+
+One issue is one fact: a single value on a single page, filed through
+`.github/ISSUE_TEMPLATE/ground-truth.yml`. The form asks the four things a
+player can state about themselves — character name, class, race and ruleset —
+plus the page, the section of that page, the field and the value. Attribution
+is in-game, not an email address: a contributor is their WoW character (owner
+decision, 2026-12-12), and the character answers travel together as the row's
+credit, checkable against the Armory importer.
+
+Every question on the form is one field of a ledger row, and the mapping
+between the two vocabularies is written down in the comment at the top of the
+template file, so a filed issue can be read by machine without a human
+re-typing it. The row format itself is fixed by the ground-truth brief (card
+`t_c561c4d9`); the gate that judges rows is a separate card (`t_c6e2c20b`) and
+is not this file's subject.
+
+The one rule, in the contributor's words: **the client decides the value.** If
+what you saw disagrees with the pinned client export, the row is refused —
+every time, no exceptions — and the refusal names a code. That is a property
+of the judge, not a verdict on anyone: a mistaken filing cannot put a wrong
+fact on the site, because the export decides the value. A correction is a
+fresh filing; rows are not edited.
+
+What the form deliberately lacks: a notes box, an "other" option on any
+closed list, and any question whose answer is not a field of the row. Prose
+around a fact is how a refusal becomes an argument; the row admits none.
+
+An example issue, filled — how GitHub renders the form's answers (the static
+guidance block the form prepends is omitted here; the character is
+illustrative, the numbers are the ones `docs/data-precedence.md` records for
+item 19019):
+
+```text
+### Character name
+
+Thalestra
+
+### Class
+
+Mage
+
+### Race
+
+Gnome
+
+### Ruleset
+
+Normal
+
+### Page
+
+/item/19019
+
+### Section of the page
+
+From the game client (1.60.1.71139)
+
+### Field
+
+item.sell_price
+
+### Value
+
+255355
+
+### How you saw it
+
+vendor-window
+
+### Evidence
+
+https://example.invalid/vendor-window-19019.png
+
+### Client query (optional)
+
+SELECT SellPrice FROM ItemSparse WHERE ID = 19019;
+```
+
 ## Commits
 
 - Conventional prefixes: `feat:`, `fix:`, `docs:`, `test:`, `build:`, `chore:`,
