@@ -405,6 +405,16 @@ SOURCES = [
     (4242, "drop", 10, "Zeta Warden", 28, 28, "Ashenvale", "elite", 9.5),
     (4242, "vendor", 3999, "alpha vendor", None, None, "Darnassus", None, None),
     (4242, "drop", 30, "alpha beast", 26, 26, "The Barrens", "rare", 2.0),
+    # The flip reader's own pairs, on item 13349 (Scepter of the Unholy), a
+    # page no scanned gate reads:
+    # - (99 -> 13349) is a pair the dump also holds, so the flip index's row
+    #   replaces this one and the KB's 3.5 travels in the row's `stale`.
+    # - (3074 -> 13349) vendor is KB-only: the dump holds no row for it, and
+    #   the page must still draw it rather than drop it.
+    (13349, "drop", 99, "Morgaine the Sly", 10, 10, "Elwynn Forest", None, 3.5),
+    (13349, "vendor", 99, "Morgaine the Sly", 10, 10, "Elwynn Forest", None, None),
+    (13349, "vendor", 3074, "Varia Hardhide", None, None, "Mulgore",
+     "Leather Armor Merchant", None),
 ]
 
 SET_BUILD = "1.60.1.71139"
@@ -589,6 +599,80 @@ OVERLAY = [
      "quest-only drop", None),
 ]
 
+# The flip index slice this fixture commits. The real index is gitignored and
+# keyed by the dump's sha256 — `loot_vendor_diff.py --export` rebuilds it on
+# demand — so the fixture carries a committed slice shaped exactly as the
+# writer shapes it: the same schema, the same row fields, the same counts,
+# serialized the same way (`_flip_body`). The dump's name and build are the
+# pinned dump's; the sha256 values are synthetic, like the overlay's — a real
+# hash here would claim these rows came from those bytes.
+#
+# The slice covers exactly the pairs the flip cases draw, and nothing a
+# numbers_gate-scanned page reads:
+#
+# - (99 -> 13349), a pair the KB also holds: the server's chance is 1.5, a
+#   grouped reference row's derived share (3 across 2 rows — the Chance=0
+#   formula the writer's `derived_group_match` family reproduces), and the
+#   KB's 3.5 travels in `stale` exactly where the writer keeps a displaced
+#   percentage.
+# - (3074 -> 13349) drops, a pair only the dump holds: the KB never indexed
+#   it, and the page draws it with the KB's own name vocabulary resolved.
+#   2.5 is likewise a derived share (5 across 2 rows).
+# - (99 -> 13349) vendor: the dump's `npc_vendor` row, with the stock columns
+#   the KB has no counterpart for.
+#
+# The (3074 -> 13349) vendor pair is deliberately NOT in the index: the
+# knowledge base holds it alone, and the item page must still draw it rather
+# than drop it. The rows are one object each, shared between the by-item and
+# by-NPC indexes, exactly as the writer shares them.
+FLIP_DUMP_FILE = "TDB_full_world_forever_2026_10_14.sql"
+FLIP_SHA256 = hashlib.sha256(b"chat fixture flip index").hexdigest()
+FLIP_KB_SHA256 = hashlib.sha256(b"chat fixture flip kb").hexdigest()
+FLIP_BUILD = "1.60.1.71139"
+FLIP_CHECKED_AT = "2026-10-14"
+
+_flip_drop_morgaine = {"npc": 99, "item": 13349, "chance": 1.5,
+                       "stale": {"chance": 3.5}}
+_flip_drop_varia = {"npc": 3074, "item": 13349, "chance": 2.5}
+_flip_vendor_morgaine = {"vendor": 99, "item": 13349, "maxcount": 2,
+                         "incrtime": 600, "extended_cost": 0, "type": 1}
+
+FLIP_INDEX = {
+    "schema": "notthott-server-flip/1",
+    "source": {
+        "dump": {"file": FLIP_DUMP_FILE, "sha256": FLIP_SHA256, "bytes": 0},
+        "kb": {"file": "wow_forever.db", "sha256": FLIP_KB_SHA256},
+        "build": FLIP_BUILD,
+        "dump_build": None,
+        "content_checked_at": FLIP_CHECKED_AT,
+    },
+    "tables": {},
+    "drops": {
+        "by_item": {"13349": [_flip_drop_morgaine, _flip_drop_varia]},
+        "by_npc": {"99": [_flip_drop_morgaine], "3074": [_flip_drop_varia]},
+        "rows": 2,
+        "pairs": 2,
+        "items": 1,
+        "npcs": 2,
+        "quest_required_rows": 0,
+        "quest_required_pairs": 0,
+        "stale_pairs": 1,
+        "missing_reference_entries": [],
+        "reference_chain_entries": [],
+        "other_item_type_rows": 0,
+    },
+    "vendor": {
+        "by_item": {"13349": [_flip_vendor_morgaine]},
+        "by_vendor": {"99": [_flip_vendor_morgaine]},
+        "rows": 1,
+        "vendors": 1,
+        "items": 1,
+        "maxcount_rows": 1,
+        "incrtime_rows": 1,
+        "extended_cost_rows": 0,
+    },
+}
+
 
 def _insert(conn, table, rows):
     if not rows:
@@ -764,6 +848,14 @@ def build(path=DB):
               f"sets {COUNTS['sets']}, sources {len(SOURCES)}")
     finally:
         conn.close()
+    # The flip index slice, serialized exactly as `loot_vendor_diff.py`'s
+    # writer serializes it (`_flip_body`): compact separators, no ASCII
+    # escaping, one trailing newline.
+    flip_path = HERE / "flip-index.json"
+    flip_path.write_text(
+        json.dumps(FLIP_INDEX, separators=(",", ":"), ensure_ascii=False)
+        + "\n", encoding="utf-8", newline="")
+    print(f"built {flip_path}")
 
 
 if __name__ == "__main__":
