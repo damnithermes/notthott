@@ -1,0 +1,94 @@
+
+== 0 baseline unmutated copy
+   expect: PASS rc=0
+   rc=0
+   | PASS verify-anchor: wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3 sha256 b23b6f73f3a7b7e985d2cd5d5bc2caee68dd4eb13a0746191d806e6581b59cbc recomputed independently of the derivat
+   | PASS verify-anchor: re-derived byte-identical to the blob committed at HEAD (2 files, 11 pinned tables)
+
+== 1 count-changing: one r_zones row deleted
+   expect: FAIL naming r_zones, rc=1
+   rc=1
+   | PASS verify-anchor: wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3 sha256 b23b6f73f3a7b7e985d2cd5d5bc2caee68dd4eb13a0746191d806e6581b59cbc recomputed independently of the derivat
+   | FAIL verify-anchor: wow-sync/databases/recipes/wow-forever-db/wow_read.db: table r_zones 1404 -> 1403 rows, d445bb0bfdaf... -> 3a5c332ec926...
+
+== 2 same count, one value changed (rowid 1 and 2)
+   expect: FAIL naming r_zones, rc=1
+   rc=1
+   | PASS verify-anchor: wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3 sha256 b23b6f73f3a7b7e985d2cd5d5bc2caee68dd4eb13a0746191d806e6581b59cbc recomputed independently of the derivat
+   | FAIL verify-anchor: wow-sync/databases/recipes/wow-forever-db/wow_read.db: table r_zones 1404 -> 1404 rows, d445bb0bfdaf... -> 99885e2e7439...
+
+== 3 r_items.built_at (existing column, 32011 rows) rewritten to per-row values
+   expect: FAIL if built_at is data; PASS means blind spot, rc=0
+   rc=0
+   | PASS verify-anchor: wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3 sha256 b23b6f73f3a7b7e985d2cd5d5bc2caee68dd4eb13a0746191d806e6581b59cbc recomputed independently of the derivat
+   | PASS verify-anchor: re-derived byte-identical to the blob committed at HEAD (2 files, 11 pinned tables)
+
+== 4 plain table r_price_fts (name ends _fts) with rows
+   expect: FAIL if rows matter; PASS = unpinned, rc=0
+   rc=0
+   | PASS verify-anchor: wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3 sha256 b23b6f73f3a7b7e985d2cd5d5bc2caee68dd4eb13a0746191d806e6581b59cbc recomputed independently of the derivat
+   | PASS verify-anchor: re-derived byte-identical to the blob committed at HEAD (2 files, 11 pinned tables)
+
+== 5 fts5 virtual table notes_fts with content (no r_notes source)
+   expect: PASS = content unpinned and no gap named, rc=0
+   rc=1
+   | PASS verify-anchor: wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3 sha256 b23b6f73f3a7b7e985d2cd5d5bc2caee68dd4eb13a0746191d806e6581b59cbc recomputed independently of the derivat
+   | FAIL verify-anchor: wow-sync/databases/recipes/wow-forever-db/wow_read.db: table notes_fts_content added (2 rows)
+
+== 6 read_model_meta.hotfix_stale changed
+   expect: PASS = dropped from digest (documented exclusion), rc=0
+   rc=0
+   | PASS verify-anchor: wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3 sha256 b23b6f73f3a7b7e985d2cd5d5bc2caee68dd4eb13a0746191d806e6581b59cbc recomputed independently of the derivat
+   | PASS verify-anchor: re-derived byte-identical to the blob committed at HEAD (2 files, 11 pinned tables)
+
+== 7 garbage bytes as wow_read.db
+   expect: non-zero rc, no PASS
+   rc=1
+   |                                ~~~~~~~~~~~^
+   |         "SELECT name FROM sqlite_master WHERE type = 'table' "
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |         "ORDER BY name")]
+   |         ^^^^^^^^^^^^^^^^
+   | sqlite3.DatabaseError: file is not a database
+
+== 8 zero-byte wow_read.db
+   expect: non-zero rc, no PASS
+   rc=1
+   | FAIL verify-anchor: wow-sync/databases/recipes/wow-forever-db/wow_read.db: table r_quest_rewards dropped
+   | FAIL verify-anchor: wow-sync/databases/recipes/wow-forever-db/wow_read.db: table r_quests dropped
+   | FAIL verify-anchor: wow-sync/databases/recipes/wow-forever-db/wow_read.db: table r_sets dropped
+   | FAIL verify-anchor: wow-sync/databases/recipes/wow-forever-db/wow_read.db: table r_spells dropped
+   | FAIL verify-anchor: wow-sync/databases/recipes/wow-forever-db/wow_read.db: table r_zones dropped
+   | FAIL verify-anchor: wow-sync/databases/recipes/wow-forever-db/wow_read.db: table read_model_meta dropped
+
+== 9 client sqlite missing
+   expect: UNVERIFIED rc=3
+   rc=3
+   | UNVERIFIED verify-anchor: missing /home/ian/.hermes/cache/scratch/dwight-atk-xauyonom/home/wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3
+   | UNVERIFIED verify-anchor: missing /home/ian/.hermes/cache/scratch/dwight-atk-xauyonom/home/wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3
+
+== 10 --home empty dir
+   expect: UNVERIFIED rc=3
+   rc=3
+   | UNVERIFIED verify-anchor: missing /home/ian/.hermes/cache/scratch/dwight-empty-bkgd0pbn/wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3
+   | UNVERIFIED verify-anchor: missing /home/ian/.hermes/cache/scratch/dwight-empty-bkgd0pbn/wow-sync/databases/recipes/wow-forever-db/wow_read.db
+
+== 11 control: client sqlite tables ['meta', 'items', 'icon', 'models']
+   expect: PASS rc=0
+   rc=0
+   | PASS verify-anchor: wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3 sha256 b23b6f73f3a7b7e985d2cd5d5bc2caee68dd4eb13a0746191d806e6581b59cbc recomputed independently of the derivat
+   | PASS verify-anchor: re-derived byte-identical to the blob committed at HEAD (2 files, 11 pinned tables)
+
+== 12 --home /home/ian/notthott (live)
+   expect: PASS rc=0
+   rc=0
+   | PASS verify-anchor: wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3 sha256 b23b6f73f3a7b7e985d2cd5d5bc2caee68dd4eb13a0746191d806e6581b59cbc recomputed independently of the derivat
+   | PASS verify-anchor: re-derived byte-identical to the blob committed at HEAD (2 files, 11 pinned tables)
+
+== 13a same-code: buggy recorder + buggy verifier, real r_zones row deleted
+   expect (if same-code proves little): PASS rc=0 -> rc=0
+   | PASS verify-anchor: re-derived byte-identical to the blob committed at HEAD (2 files, 11 pinned tables)
+== 13b same committed text, unpatched verifier
+   rc=1
+   | PASS verify-anchor: wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3 sha256 b23b6f73f3a7b7e985d2cd5d5bc2caee68dd4eb13a0746191d806e6581b59cbc recomputed independently of the derivat
+   | FAIL verify-anchor: wow-sync/databases/recipes/wow-forever-db/wow_read.db: table r_zones 0 -> 1403 rows, x... -> cf7a4ea74b2c...

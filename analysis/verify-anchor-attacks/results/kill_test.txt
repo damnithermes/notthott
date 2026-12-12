@@ -1,0 +1,9 @@
+clean before: True fixture digest c9b7feb7c41a
+kill@0.05s alive=True repo_clean=True fixture_same=True temp_left=0
+kill@0.3s alive=False repo_clean=True fixture_same=True temp_left=0
+kill@0.7s alive=False repo_clean=True fixture_same=True temp_left=0
+kill@1.2s alive=False repo_clean=True fixture_same=True temp_left=0
+kill@1.8s alive=False repo_clean=True fixture_same=True temp_left=0
+signal SIGINT rc=0 repo_clean=True
+signal SIGTERM rc=0 repo_clean=True
+clean after: True
