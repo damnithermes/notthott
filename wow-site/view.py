@@ -907,9 +907,10 @@ def _dataset_label(entry):
 def _provenance_note(label, entry):
     """One line naming what a labelled section is and where its rows came from.
 
-    Every overlay row carries this, so the text is read off the row rather than
-    looked up: a row whose provenance could not be printed would not be in the
-    table at all.
+    Every labelled row carries this, so the text is read off the row rather
+    than looked up: a row whose provenance could not be printed would not be
+    in the table at all. The flip index's rows name the dump they were indexed
+    from; an overlay row names the dataset's own file.
     """
     file = entry.get("source_file") or "an unnamed file"
     revision = ""
@@ -921,11 +922,44 @@ def _provenance_note(label, entry):
         revision = f" at {release or commit[:12]}"
     digest = entry.get("source_sha256") or ""
     hash_line = f", file sha256 {digest}" if digest else ""
+    if entry.get("dataset") == search.FLIP_DATASET:
+        return (f"The rows marked {label} are not knowledge-base rows. They "
+                f"come from {file} — the pinned Forever world dump — through "
+                f"the flip index, which indexes the dump's own loot and vendor "
+                f"tables{hash_line}. Their chances and flags are the server's "
+                f"own; the knowledge base's rows stand only where the dump "
+                f"holds no pair.")
     return (f"The rows marked {label} are not knowledge-base rows. They come "
             f"from {file} in the pinned dataset{revision}{hash_line}. The "
             f"builder that produces the knowledge base's item sources discards "
             f"every quest-only loot row, so these rows exist only in that "
             f"dataset and are read from it on each rebuild.")
+
+
+def _stale_chance_note(entries):
+    """The knowledge base's displaced chances a flip section keeps as stale.
+
+    Where the dump also holds a pair the knowledge base recorded with a
+    different chance, the flip index draws the server's chance and keeps the
+    knowledge base's figure in the row's `stale`, the way the quest facts keep
+    a displaced description. The page quotes the loser beside the count instead
+    of dropping it: a percentage that was recorded and is not drawn is named as
+    stale, never shown as if it stood.
+    """
+    pairs = []
+    for entry in entries:
+        stale = entry.get("stale") or {}
+        chance = stale.get("chance")
+        if chance in (None, ""):
+            continue
+        pairs.append(
+            f"{entry.get('name') or '(name unresolved)'} {percent(chance)}")
+    if not pairs:
+        return None
+    return {"kind": "notice", "text": (
+        f"The server's rows displace the knowledge base's recorded chance for "
+        f"{len(pairs)} of these drops; the knowledge base's figures are kept "
+        "as stale rather than drawn: " + "; ".join(pairs) + ".")}
 
 
 def _has_quest_category(entries):
@@ -2308,6 +2342,13 @@ def item_page(document):
                     "dataset": label,
                 })
             rendered = True
+            # A drop section whose rows the flip index answered quotes the
+            # knowledge base's displaced percentages beside the count, the way
+            # the quest facts keep a displaced description.
+            if kind == "drop":
+                stale_note = _stale_chance_note(group)
+                if stale_note is not None:
+                    blocks.append(stale_note)
             if label:
                 provenance.setdefault(label, group[0])
     if aggregates:
@@ -2340,11 +2381,18 @@ def item_page(document):
         # game. The builder discards every quest-only loot row, so 1,035 of
         # 2,837 quest-objective items (t_bcbc8fbd) have a source in a dataset
         # we pin while this table holds none for them. Say what was checked and
-        # that the answer is unverified; never say the item has no source.
+        # that the answer is unverified; never say the item has no source. Where
+        # the flip index was read, it was checked too, and the notice says so:
+        # what was checked is part of the answer.
+        checked = ("the knowledge base's item_sources index holds no "
+                   "row for it, and the Forever dump's flip index the site "
+                   "reads holds none either"
+                   if search.load_flip_index() is not None else
+                   "the knowledge base's item_sources index holds no "
+                   "row for it")
         blocks.append({"kind": "notice",
-                       "text": ("Source is unverified for this item: the "
-                                "knowledge base's item_sources index holds no "
-                                f"row for it ({_item_provenance(document)}). An "
+                       "text": ("Source is unverified for this item: " + checked
+                                + f" ({_item_provenance(document)}). An "
                                 "absent row in a sampled index is a coverage "
                                 "gap, not evidence about the item.")})
         blocks.append({"kind": "notice",
@@ -5668,6 +5716,52 @@ def _npc_teaches_block(npc, detail, document):
         "claimed.")}
 
 
+def _drops_coverage_notice(document, loot):
+    """The coverage admission beside a creature's loot count.
+
+    The knowledge base's `item_sources` is a sampled index: an item absent
+    from its rows is a gap in the recording, never proof the creature does not
+    drop it. The flip index is the dump's own loot table, but its writer names
+    the rows it could not index — an unresolvable reference, a reference
+    inside a reference, a row that is not an item — so the list as a whole is
+    still not proof of every pair, and the admission stays. What changes is
+    the composition: the notice names which index drew which rows, so a visitor
+    reading the count can see whose table answered it.
+    """
+    total = len(loot)
+    flipped = [entry for entry in loot
+               if entry.get("dataset") == search.FLIP_DATASET]
+    if not flipped:
+        return {"kind": "notice", "tier": "server", "text": (
+            f"Drops coverage: these {total} rows are the drops recorded "
+            "for this NPC in the knowledge base's item_sources index "
+            f"({_kb_stamp(document)}); that index is partial, so an item "
+            "absent from this list is not proof this NPC does not drop "
+            "it.")}
+    index = search.load_flip_index() or {}
+    source = index.get("source") or {}
+    dump = source.get("dump") or {}
+    dump_file = dump.get("file") or "the pinned dump"
+    checked_at = source.get("content_checked_at") or ""
+    checked = f", content checked {checked_at}" if checked_at else ""
+    rows_word = "" if len(flipped) == 1 else "s"
+    kb_word = "" if total - len(flipped) == 1 else "s"
+    if len(flipped) < total:
+        return {"kind": "notice", "tier": "server", "text": (
+            f"Drops coverage: these {total} rows are drawn from the Forever "
+            f"dump's flip index ({len(flipped)} row{rows_word}, from "
+            f"{dump_file}{checked}) and from the knowledge base's "
+            f"item_sources index ({total - len(flipped)} row{kb_word}, "
+            f"{_kb_stamp(document)}); the writer names the dump's rows it "
+            "could not index, so an item absent from this list is not proof "
+            "this NPC does not drop it.")}
+    return {"kind": "notice", "tier": "server", "text": (
+        f"Drops coverage: these {total} rows are the Forever dump's own loot "
+        f"table for this NPC ({dump_file}{checked}) through the flip index; "
+        "the writer names the rows it could not index, so an item absent "
+        "from this list is still not proof this NPC does not drop it.")}
+
+
 def npc_page(document):
     """One creature: who it is, what it drops, what it sells, what it asks.
 
@@ -5710,20 +5804,30 @@ def npc_page(document):
     if teaches_block is not None:
         blocks.append(teaches_block)
     if loot:
-        blocks.append({"kind": "section", "title": f"Drops ({len(loot)})",
-                       "columns": ["Item", "Item level", "Slot", "Chance"],
-                       "rows": _npc_item_rows(loot), "tier": "server"})
+        # One section per dataset, exactly as the item page draws its sources:
+        # the rows the flip index answered are labelled with the dataset that
+        # answered them, and the knowledge base's rows keep the heading they
+        # have always had.
+        groups = {}
+        for entry in loot:
+            groups.setdefault(_dataset_label(entry), []).append(entry)
+        for label in [""] + [key for key in groups if key]:
+            group = groups.get(label)
+            if not group:
+                continue
+            blocks.append({
+                "kind": "section",
+                "title": (f"Drops ({len(group)})" if not label
+                          else f"Drops ({len(group)}) · {label}"),
+                "columns": ["Item", "Item level", "Slot", "Chance"],
+                "rows": _npc_item_rows(group), "tier": "server"})
+            stale_note = _stale_chance_note(group)
+            if stale_note is not None:
+                blocks.append(stale_note)
         # The count in the heading is the recorded rows, not the creature's
-        # whole loot table: `item_sources` is a sampled index, so the list
-        # carries its coverage admission beside the count. An item absent
-        # here is a gap in the recording, named as one, never proof the
-        # creature does not drop it.
-        blocks.append({"kind": "notice", "tier": "server", "text": (
-            f"Drops coverage: these {len(loot)} rows are the drops recorded "
-            "for this NPC in the knowledge base's item_sources index "
-            f"({_kb_stamp(document)}); that index is partial, so an item "
-            "absent from this list is not proof this NPC does not drop "
-            "it.")})
+        # whole loot table, so the list carries its coverage admission beside
+        # the count — and the admission names which index drew which rows.
+        blocks.append(_drops_coverage_notice(document, loot))
     else:
         blocks.append({"kind": "notice", "tier": "server",
                        "text": "No drops recorded for this NPC."})
@@ -5810,11 +5914,22 @@ def npc_page(document):
                                    "ledger, not adjudicated in-game). "
                                    "Neither value is picked silently.")})
                 break
-        blocks.append({"kind": "section",
-                       "title": f"Vendor stock ({len(vendor)})",
-                       "columns": ["Item", "Item level", "Slot", "Price"],
-                       "rows": _npc_item_rows(vendor, priced=True),
-                       "tier": "server"})
+        # One section per dataset, as the loot list above: the rows the flip
+        # index answered are labelled, the knowledge base's keep the heading.
+        groups = {}
+        for entry in vendor:
+            groups.setdefault(_dataset_label(entry), []).append(entry)
+        for label in [""] + [key for key in groups if key]:
+            group = groups.get(label)
+            if not group:
+                continue
+            blocks.append({
+                "kind": "section",
+                "title": (f"Vendor stock ({len(group)})" if not label
+                          else f"Vendor stock ({len(group)}) · {label}"),
+                "columns": ["Item", "Item level", "Slot", "Price"],
+                "rows": _npc_item_rows(group, priced=True),
+                "tier": "server"})
         # The repair answer rides the pinned dump's creature_template
         # npcflag evidence (`_can_repair_notice`): a decoded bitmask
         # where the dump was queried, an explicit unknown naming the
