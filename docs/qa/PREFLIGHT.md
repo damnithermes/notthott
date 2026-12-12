@@ -147,15 +147,27 @@ read the fields — the shape refusal is what tells a worker why.
 
 ### `evidence-mismatched-script`
 
-Two causes, one name. The `Script:` a block names is not the script a command
-runs, or is not a path the diff touches. This is the objection `agy` raised by
-hand on 2026-12-05 — a proof whose command exercised `lab/voice/echo.py` while
-the body claimed a change to `testing/design_reference.py` — moved to the
-cheapest moment.
+Two causes on the deterministic side, one name. The `Script:` a block names is
+not the script a command runs, or is not a path the diff touches. This is the
+objection `agy` raised by hand on 2026-12-05 — a proof whose command exercised
+`lab/voice/echo.py` while the body claimed a change to `testing/design_reference.py`
+— moved to the cheapest moment.
 
 A block whose `Script:` is absent from the changed paths is no longer skipped
 silently: the block proves something about a file the pull request does not
 change, and that is the finding.
+
+Since 2026-12-11 the same code guards the adversarial side: an `Attack
+command:` whose tokenizer-visible script is outside the changed set — including
+an absolute or `..`-escaping path, such as an ephemeral `/tmp` script nobody
+provided — is refused as a named finding before an adjudication item is built.
+The check reuses the deterministic side's tokenizer, so a script named in a
+shell comment cannot fake a match. Ten of the eleven cached UNDECIDED rulings
+over 2026-12-05..11 were adversarial items, four decided by exactly this path
+comparison, each costing a model call and a clause supplied by hand. What the
+checks cannot decide — a bare module invocation, no visible script — still goes
+to `agy`: the semantic ruling stays the adjudicator's job, and the
+`not-applicable` path is untouched.
 
 ## `agy` as author, not only as judge
 

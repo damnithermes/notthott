@@ -1,5 +1,5 @@
 {
- "source": "hand-written from the proof-gate's card and PR canaries (2026-12-05), with the skill-use headers removed when that contract retired on 2026-12-11; every expectation is the verdict the contract requires, not output dumped from this tool",
+ "source": "hand-written from the proof-gate's card and PR canaries (2026-12-05), with the skill-use headers removed when that contract retired on 2026-12-11; every expectation is the verdict the contract requires, not output dumped from this tool; the adversarial pre-filter canary (2026-12-11) is hand-written from the UNDECIDED rulings it replaces: an attack command whose tokenizer-visible script sits outside the changed set",
  "cases": [
   {
    "name": "both-proofs-pass",
@@ -139,6 +139,20 @@
    "expect": {
     "verdict": "not-applicable",
     "codes": []
+   }
+  },
+  {
+   "name": "adversarial-proves-another-script",
+   "body": "Script: testing/demo.py\nSelf-test: python3 testing/demo.py --self-test\nReplay: python3 testing/demo.py --replay testing/fixtures/demo.json\nFixture source: testing/fixtures/demo.json, rows hand-checked from farm.csv\nBindings: python3 testing/demo.py --check-bindings\nHeader: python3 testing/demo.py --header\n\nAttack: replay one verdict under an item id the caller did not ask for\nAttack command: python3 lab/voice/echo.py --replay testing/fixtures/demo.json\nAttack output: exit 0, \"replay: PASS 3 row(s)\" — but the second id was never a row\nForced change: the cache key now hashes the item id, so a replayed id misses\n",
+   "changed": [
+    "testing/demo.py"
+   ],
+   "replies": {},
+   "expect": {
+    "verdict": "blocked",
+    "codes": [
+     "evidence-mismatched-script"
+    ]
    }
   }
  ]

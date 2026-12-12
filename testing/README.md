@@ -511,7 +511,8 @@ Two block-shape faults are refused by shape rather than by symptom, because both
 cost a CI cycle each on 2026-12-05 and the message named the symptom:
 `block-truncated` (a blank line inside a block, so the fields after it read as
 absent) and `evidence-mismatched-script` (the `Script:` a block names is not the
-script its command runs, or is not a path the diff touches). Both live in the
+script its command runs, or is not a path the diff touches; since 2026-12-11 also
+an `Attack command:` running a script outside the changed set). Both live in the
 gate, so every consumer gets them.
 
 # Preflight: the body before the pull request

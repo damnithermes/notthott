@@ -494,9 +494,15 @@ def self_test() -> int:
 
     # The attack path: agy's draft is appended and assessed; when agy cannot
     # answer the result is adjudicator-unavailable and the exit code blocks.
+    # Since 2026-12-11 a draft whose command proves a script outside the changed
+    # set is refused by name before an adjudication item is built, so the append
+    # path is proven with a draft that names the changed script.
     packet = agy_packet.build_packet(claim="the preflight refuses a bad body",
                                      changed=["testing/demo.py"], diff="+ x")
-    draft_reply = agy_packet._reply(packet["id"])
+    draft_reply = agy_packet._reply(
+        packet["id"],
+        command="python3 testing/demo.py --replay testing/fixtures/demo.json")
+    mismatched_reply = agy_packet._reply(packet["id"])  # runs testing/foo.py
     attack_tree = process_watchdog.demo_tree(Path(tempfile.mkdtemp(
         prefix="preflight-attack-")))
     try:
@@ -511,6 +517,12 @@ def self_test() -> int:
             adjudicator=process_watchdog.FakeAdjudicator({"*": "TRUE"}),
             timeout=30, attack_timeout=10,
             runner=agy_packet.FakeRunner(draft_reply))
+        mismatched, mismatched_combined = draft_and_check(
+            document=attack_document, body=clean["body"], packet=packet,
+            root=attack_tree["root"],
+            adjudicator=process_watchdog.FakeAdjudicator({"*": "TRUE"}),
+            timeout=30, attack_timeout=10,
+            runner=agy_packet.FakeRunner(mismatched_reply))
         failed_attack, unchanged = draft_and_check(
             document=attack_document, body=clean["body"], packet=packet,
             root=attack_tree["root"],
@@ -525,6 +537,14 @@ def self_test() -> int:
           and combined["adjudication"]["items"] == 2,
           f"{attack['status']} {combined['verdict']} "
           f"items {combined['adjudication'].get('items')} {codes(combined)}")
+    check("a draft proving another script is refused before an item is built",
+          mismatched["status"] == "drafted"
+          and mismatched_combined["verdict"] == "blocked"
+          and "evidence-mismatched-script" in codes(mismatched_combined)
+          and mismatched_combined["adjudication"]["items"] == 1,
+          f"{mismatched['status']} {mismatched_combined['verdict']} "
+          f"items {mismatched_combined['adjudication'].get('items')} "
+          f"{codes(mismatched_combined)}")
     check("an author that cannot answer is adjudicator-unavailable, never a pass",
           failed_attack["findings"][0]["code"] == "adjudicator-unavailable"
           and unchanged["verdict"] == attack_document["verdict"],
