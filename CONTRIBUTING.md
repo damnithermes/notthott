@@ -230,9 +230,9 @@ the card's own workspace — `testing/card_contract.py` refuses a card whose
 declared `Data` cannot be resolved there. The audit resolves each one and refuses the card when
 it cannot, because a worker that cannot reach its data should hear it from the
 audit, not from a traceback 0.28 s into the run. `Existing capability` is the
-line that stops a card from paying for work twice. `Evidence` is what the handoff
-must contain; a card without it closes on a claim, and a branch is proof the work
-is correct, never proof the work is reachable.
+line that stops a card from paying for work twice. `Evidence` is what the handoff must contain; a card without it closes on a
+claim, and a branch is proof the work is correct, never proof the work is
+reachable — `testing/card_contract.py` refuses a card that drops the line.
 
 A trailing parenthetical on any `Owns:` or `Data:` entry is an annotation, not
 part of the value — `python3 testing/card_contract.py` strips it (and the
