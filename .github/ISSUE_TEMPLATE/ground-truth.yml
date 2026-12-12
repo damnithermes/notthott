@@ -1,0 +1,206 @@
+# Ground-truth contribution form — one issue, one fact, one ledger row.
+#
+# The row format is fixed field by field by the accepted oracle brief (card
+# t_c561c4d9, section 2). The gate that judges rows is card t_c6e2c20b and
+# lives elsewhere in the tree; nothing in this file implements it.
+#
+# FIELD MAPPING — form id -> ledger row field. GitHub issue-form ids cannot
+# carry dots, so the ids mirror the row's names with dots written as hyphens;
+# this comment is the binding mapping. Two vocabularies for one fact is the
+# defect this repository keeps catching, so the row's names are the
+# template's names:
+#
+#   character-name      ->  confirmed.by    (the four character fields below
+#   character-class     ->   travel as one credit — owner decision
+#   character-race      ->   2026-12-12: a contributor IS their WoW
+#   character-ruleset   ->   character; attribution is in-game, not an
+#                            email address, and is checkable against the
+#                            Armory importer)
+#   page                ->  page            (a shipped CAPABILITIES.md route)
+#   renders-section     ->  renders.section
+#   field               ->  field           (a matrix row in docs/data-precedence.md)
+#   value               ->  value           (one typed literal)
+#   confirmed-how       ->  confirmed.how   (closed enum; the dropdown enforces it)
+#   confirmed-evidence  ->  confirmed.evidence
+#                            One link OR one repo-relative path. Where a
+#                            screenshot file lives is deliberately
+#                            unanswered — do not add an upload field or a
+#                            storage claim here.
+#   client-query        ->  client.query    (optional; the gate re-derives its
+#                            own read from the census and never trusts this text)
+#
+# Row fields a contributor never types, derived or written by the gate at
+# admission: id (from page+surface+field+value), surface (from the route at
+# page), tier (`client` in v1), client.table / client.column / client.key /
+# client.build (against the census index.json and the pinned build's meta),
+# confirmed.at, confirmed.attribution, renders.formatter, renders.expect and
+# supersedes. A contributor-typed renders.expect would be the free-text door
+# in another coat.
+#
+# Refused by design — do not add back: a free-text notes box, an "other"
+# option on any closed list, and any field that is not on the row.
+
+name: Ground truth
+description: >-
+  One fact from your running client — a value on a page — in the shape the
+  ledger reads. The client decides the value; if it disagrees with you, the
+  row is refused.
+title: "ground-truth: "
+labels: ["data"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **One issue, one fact**: a single value on a single page, in the shape
+        the ledger reads. Each field below is one field of the ledger row; the
+        mapping between the two is written down beside this form in the
+        repository, so what you type here can be read by machine without a
+        human re-typing it.
+
+        **The client decides the value.** Every row is judged by re-running a
+        read against the pinned client build, and where the export disagrees
+        with what you saw, the row is refused — every time, without exception,
+        and the refusal names a code. That is not a verdict on you: the
+        client, not the contributor, decides the value, so a mistaken filing
+        cannot put a wrong fact on the site. A correction is a fresh filing —
+        rows are not edited.
+
+        A row without a client query that reproduces is not a fact, it is a
+        comment. You do not have to write the query yourself: the judge
+        derives its own. If you happen to know it, pasting it at the end only
+        shortcuts review.
+
+  - type: input
+    id: character-name
+    attributes:
+      label: Character name
+      description: >-
+        The name your character answers to. Attribution here is in-game, not
+        an email address.
+    validations:
+      required: true
+
+  - type: input
+    id: character-class
+    attributes:
+      label: Class
+      description: Your character's class, spelled as the client spells it.
+      placeholder: Mage
+    validations:
+      required: true
+
+  - type: input
+    id: character-race
+    attributes:
+      label: Race
+      description: Your character's race.
+      placeholder: Gnome
+    validations:
+      required: true
+
+  - type: input
+    id: character-ruleset
+    attributes:
+      label: Ruleset
+      description: >-
+        The Forever ruleset your character plays on — the ruleset this
+        project's market scope names (region, faction, ruleset), not a retail
+        server name.
+      placeholder: Normal
+    validations:
+      required: true
+
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: >-
+        The URL a visitor would land on — e.g. /item/19019 or /quest/4126. A
+        page that is not a shipped route is refused at intake (no-such-page).
+      placeholder: /item/19019
+    validations:
+      required: true
+
+  - type: input
+    id: renders-section
+    attributes:
+      label: Section of the page
+      description: >-
+        The heading the value appears under on that page — e.g. "Sold by" on
+        an item page. Naming the section is what stops a buy price being
+        satisfied by a sell price: both are copper, and only one is in the
+        section you mean.
+      placeholder: Sold by
+    validations:
+      required: true
+
+  - type: input
+    id: field
+    attributes:
+      label: Field
+      description: >-
+        The matrix field from docs/data-precedence.md — e.g. item.buy_price
+        or quest.xp. A field with no matrix row cannot be contributed; the
+        precedence gate refuses it at intake.
+      placeholder: item.buy_price
+    validations:
+      required: true
+
+  - type: input
+    id: value
+    attributes:
+      label: Value
+      description: >-
+        One typed literal, exactly one — copper as a whole number of copper,
+        an integer, an id, or a short string printed verbatim. No ranges, no
+        estimates, no "about": the gate re-runs the read and compares.
+      placeholder: "400000"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: confirmed-how
+    attributes:
+      label: How you saw it
+      description: >-
+        The mode that showed you the value. The list is the ledger's closed
+        enum for confirmed.how and the dropdown enforces it — there is no
+        "other". vendor-window is a vendor's buy or sell window; npc-gossip
+        is an NPC's gossip line; a screenshot is the sighting itself, and its
+        evidence below is still a link or a repo-relative path. A mode
+        outside this list cannot back a client row.
+      options:
+        - vendor-window
+        - character-sheet
+        - tooltip
+        - quest-log
+        - npc-gossip
+        - screenshot
+    validations:
+      required: true
+
+  - type: input
+    id: confirmed-evidence
+    attributes:
+      label: Evidence
+      description: >-
+        One artefact, not a gallery: a link, or a path relative to the
+        repository root. One fact carries one artefact.
+      placeholder: "https://… or docs/evidence/…"
+    validations:
+      required: true
+
+  - type: textarea
+    id: client-query
+    attributes:
+      label: Client query (optional)
+      description: >-
+        If you know it: the exact single SELECT that reads this value from
+        the pinned client export, verbatim. The gate derives its own read
+        from the census table and column and executes that instead — yours
+        shortcuts review, it is never the authority. A multi-statement query,
+        an ATTACH or a PRAGMA is refused (no-client-query).
+      render: sql
+      placeholder: SELECT BuyPrice FROM ItemSparse WHERE ID = 19019;
+    validations:
+      required: false
