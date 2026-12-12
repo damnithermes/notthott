@@ -1,5 +1,5 @@
 diff --git a/testing/gates_parity.py b/testing/gates_parity.py
-index 2939f3b..e32069f 100644
+index 2939f3bc..00d81f6a 100644
 --- a/testing/gates_parity.py
 +++ b/testing/gates_parity.py
 @@ -1,34 +1,39 @@
@@ -73,7 +73,7 @@ index 2939f3b..e32069f 100644
  
  # A step may be renamed only through an explicit, dated permit. The frozen
  # pre-refactor snapshot stays frozen: the permit is the visible record of a
-@@ -50,27 +58,219 @@ RENAMES = {
+@@ -50,27 +58,235 @@ RENAMES = {
          "lane now reports a delta and proves the mechanism"),
  }
  
@@ -83,6 +83,11 @@ index 2939f3b..e32069f 100644
 +# Explicit, dated registry additions beyond the frozen 57-step pre-refactor
 +# fixture. Every unlisted extra lane still refuses.
 +ADDITIONS = {
++    'contract-tier-selection': "2026-12-10: Cubert approved contract preconditions, card t_b7baee68; no process lane demotion",
++    'contract-live-reproducibility': "2026-12-10: Cubert approved contract preconditions, card t_b7baee68; no process lane demotion",
++    'contract-independent-sqlite-anchor': "2026-12-10: Cubert approved contract preconditions, card t_b7baee68; no process lane demotion",
++    'contract-absence-evidence': "2026-12-10: Cubert approved contract preconditions, card t_b7baee68; no process lane demotion",
++
 +    "limbo-enforcers-queue-watchdog-silent-queue-detection": (
 +        "2026-12-09: charter item 25 (build/limbo-enforcers 7dd3969) — "
 +        "silent merge-queue watchdog lane added by Stage-3 rebuild PR"),
@@ -126,7 +131,18 @@ index 2939f3b..e32069f 100644
 +# the witness, so this exemption is fail-closed and visible rather than silent.
 +COMMIT_IDENTITY_LANE = "commit-identity-no-trailer-credits-an-address-we-do-not-own"
 +EXPLORATION_LANE = "exploration-capture-names-rects-or-refuses-completeness"
-+WITNESS_LANES = frozenset({COMMIT_IDENTITY_LANE, EXPLORATION_LANE})
++# The four data-contract witnesses also ship no per-lane step: their `cmd` is a
++# multi-command chain and the pinned --full witness executes each one. ci.yml
++# still provisions what they read (the world dump and the contract home) in its
++# own step, and the receipt check names every one of them.
++CONTRACT_WITNESS_LANES = frozenset({
++    "contract-tier-selection",
++    "contract-live-reproducibility",
++    "contract-independent-sqlite-anchor",
++    "contract-absence-evidence",
++})
++WITNESS_LANES = frozenset({COMMIT_IDENTITY_LANE, EXPLORATION_LANE}
++                          | set(CONTRACT_WITNESS_LANES))
 +
  LANE_STATUSES = {"pass", "cached", "skip", "fail", "timeout", "crash"}
 +NOOP_RUN_RE = re.compile(r"^(?:echo\b|true\b|:)(?:\s|$)")
@@ -231,7 +247,7 @@ index 2939f3b..e32069f 100644
 +            multiline_block_indent = None
 +            multiline_buf = []
 +            continue
- 
++
 +        step_run_m = re.match(r"^      - run:\s*(.+?)\s*$", line)
 +        if step_run_m:
 +            current_step = {
@@ -256,7 +272,7 @@ index 2939f3b..e32069f 100644
 +            current_step = {"name": "", "run": "", "uses": ""}
 +            jobs[current_job]["steps"].append(current_step)
 +            continue
-+
+ 
 +        if current_step is not None:
 +            sub_name_m = re.match(r"^        name:\s*(.+?)\s*$", line)
 +            if sub_name_m and not current_step["name"]:
@@ -277,12 +293,12 @@ index 2939f3b..e32069f 100644
 +            if uses_m:
 +                current_step["uses"] = _strip_outer_quotes(uses_m.group(1))
 +                continue
-+
-+    finish_multiline()
-+    return jobs
  
 -def check_permit_names():
 -    text = open(PERMIT).read()
++    finish_multiline()
++    return jobs
++
 +
 +def check_permit_names(expected=REQUIRED, permit_path=None):
 +    """Assert `REQUIRED_CHECKS` in the autonomy permit names every expected check."""
@@ -302,7 +318,7 @@ index 2939f3b..e32069f 100644
      for j in range(i, len(text)):
          if text[j] == "(":
              depth += 1
-@@ -78,19 +278,70 @@ def check_permit_names():
+@@ -78,19 +294,70 @@ def check_permit_names():
              depth -= 1
              if depth == 0:
                  break
@@ -314,17 +330,17 @@ index 2939f3b..e32069f 100644
          return ["REQUIRED_CHECKS is not a literal tuple"]
 -    return [f"required job name missing from the permit: {n}" for n in REQUIRED if n not in names]
 +    return [f"required job name missing from the permit: {n}" for n in expected if n not in names]
- 
- 
--def pipeline_mode(steps):
--    """legacy, grouped, or unknown. Half-migrated matches neither on purpose."""
++
++
 +def classify_workflow(ci_text):
 +    """Classify a workflow strictly: legacy, grouped, four-job, or unknown.
-+
+ 
 +    Fail-closed: four-job is NEVER a fallback. A half-migrated workflow
 +    (e.g., 3 of 4 jobs, pipeline + a new job, or mixed --lane / --full steps)
 +    classifies as `unknown` and is refused.
-+
+ 
+-def pipeline_mode(steps):
+-    """legacy, grouped, or unknown. Half-migrated matches neither on purpose."""
 +    Four-job is checked by its exact four job keys BEFORE scanning steps for
 +    `testing/highway.py`, so the highway witness step in `reproducible-inference`
 +    never flips classification to `grouped`.
@@ -378,7 +394,7 @@ index 2939f3b..e32069f 100644
          return "grouped"
      return "unknown"
  
-@@ -101,8 +352,12 @@ def registry_problems(old):
+@@ -101,8 +368,12 @@ def registry_problems(old):
      Returns (problems, notes, lanes, by_name)."""
      problems, notes = [], []
      lanes = {l["id"]: l for l in gates.ALL}
@@ -393,7 +409,7 @@ index 2939f3b..e32069f 100644
  
      by_name = {l["name"]: l for l in gates.ALL}
      if len(by_name) != len(gates.ALL):
-@@ -132,6 +387,12 @@ def registry_problems(old):
+@@ -132,6 +403,12 @@ def registry_problems(old):
          want_id = ci_steps.unique_ids(old)[old.index(s)]
          if l["id"] != want_id and not permit:
              problems.append(f"lane id renamed (orphans census/permit keys): {l['id']} != {want_id}")
@@ -406,7 +422,7 @@ index 2939f3b..e32069f 100644
      for l in gates.ALL:
          if l["name"] not in {s["name"] for s in old} and l["id"] not in permitted_new_ids:
              problems.append(f"lane has no CI step: {l['id']}")
-@@ -178,6 +439,150 @@ def grouped_problems(new):
+@@ -178,6 +455,150 @@ def grouped_problems(new):
      return problems
  
  
@@ -557,7 +573,7 @@ index 2939f3b..e32069f 100644
  def receipt_problems(doc, require_execution=None):
      """The run's own JSON, against the registry, in both directions.
  
-@@ -236,13 +641,114 @@ def _fake_receipt(ids, **overrides):
+@@ -236,13 +657,114 @@ def _fake_receipt(ids, **overrides):
      return doc
  
  
@@ -674,7 +690,7 @@ index 2939f3b..e32069f 100644
      checks.append(("a receipt carrying exactly the registry is green",
                     receipt_problems(_fake_receipt(want), require_execution=True) == []))
  
-@@ -286,7 +792,194 @@ def self_test():
+@@ -286,7 +808,194 @@ def self_test():
      p = receipt_problems(_fake_receipt(want, header={"source": "elsewhere"}), require_execution=True)
      checks.append(("a receipt from another source is refused", any("source" in x for x in p)))
  
@@ -870,7 +886,7 @@ index 2939f3b..e32069f 100644
  
  
  def main(argv=None):
-@@ -294,14 +987,18 @@ def main(argv=None):
+@@ -294,14 +1003,18 @@ def main(argv=None):
      never inherit the caller's own command line."""
      p = argparse.ArgumentParser(description="the pipeline/registry gate")
      p.add_argument("--receipt", metavar="PATH",
@@ -892,7 +908,7 @@ index 2939f3b..e32069f 100644
          for f in failures:
              print(f"  FAIL  {f}")
          print("VERDICT:", "RED" if failures else "GREEN")
-@@ -309,39 +1006,53 @@ def main(argv=None):
+@@ -309,39 +1022,53 @@ def main(argv=None):
  
      problems = []
      old = ci_steps.old_steps()
@@ -966,7 +982,7 @@ index 2939f3b..e32069f 100644
  
      if args.receipt:
          try:
-@@ -359,12 +1070,21 @@ def main(argv=None):
+@@ -359,12 +1086,21 @@ def main(argv=None):
          return 1
      for n in notes:
          print(f"  note: {n}")
