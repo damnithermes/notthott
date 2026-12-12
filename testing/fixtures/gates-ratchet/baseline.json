@@ -1,5 +1,7 @@
 {
-  "citations": {},
+  "citations": {
+    "semantics::witness_lanes": "2026-12-11: Cubert approved folding the four contract lanes into the pinned --full highway witness (#434, card t_b7baee68); the witness runs each chained cmd, so the lanes move to the stronger witness — no process lane demotion"
+  },
   "lanes": {
     "absences-six-judged-surfaces-each-naming-what-is-missing": {
       "cmd": "python testing/absence_gate.py --self-test\npython testing/absence_gate.py",
