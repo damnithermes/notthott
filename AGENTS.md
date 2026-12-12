@@ -147,7 +147,9 @@ Load the skills found within the wow-assistant folder here.
 - Recipe & AH tools: the staged data tree `wow-sync/databases/recipes/recipe-db/` on this host — `recipe_tool.py`, `recipes.db`, `blizzard_forever.py`, `sniper.py`, `fetch_alliance_ah.py`, `build_blizzard_index.py`, `xcheck_blizzard_api.py`, `vendor/wow_forever.db`. It is gitignored, about 700 M and reproducible from the release assets (`RELEASES/0.3.md`), so it exists only where the data has been staged; where it is absent the recipe commands below are unavailable by name, not broken. The old `/home/ian/src/wow-tools/recipe-db/` checkout is gone — do not go looking for it.
 - Wowhead MCP: `wow-sync/databases/wowhead-mcp/` — upstream clone plus uncommitted local patch; `LOCAL-CHANGES.md` lists what to reapply after a pull. Gitignored too.
 - Scheduled jobs are host-local, not in this tree: `hermes cron list` is the record, and a document that names a job which is absent from that list is describing a host that is not this one — `wow-kb-refresh` is the standing example, recorded in `wow-sync/schedule/README.md`. The scripts live under `~/.hermes/scripts/`.
-- Blizzard credentials live in the tool environment. `blizzard_forever.py creds` reports only yes/no; never print values.
+- Blizzard credentials live in the tool environment. `blizzard_forever.py creds` reports only yes/no; never print values
+(convention: agent discipline — no gate can read what a terminal prints; the
+tool's own report shape is the control).
 
 ## Build & test (exact invocations, each verified on this host)
 
