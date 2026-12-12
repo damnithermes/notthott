@@ -248,12 +248,13 @@ def profiles_on_disk(root: Path = PROFILES) -> set[str]:
     """Every assignee the dispatcher can actually spawn.
 
     `default` is the profile this host always has; the rest are directories under
-    the profiles root. `teammates` is the plugin's lane rather than a profile
-    directory — `hermes kanban assignees` lists it and the dispatcher routes the
-    card to a teammate — so it is assignable and must not be reported as a name
-    the board invented. Everything else is.
+    the profiles root. `teammates` used to be accepted here as the teammate
+    plugin's lane; the plugin is uninstalled and the crew seats are profiles now,
+    so a card still assigned to it is a card nothing can spawn — the same
+    finding as any invented name. `hermes kanban assignees` keeps listing it
+    only because closed rows carry it.
     """
-    found = {"default", "teammates"}
+    found = {"default"}
     if root.is_dir():
         found |= {p.name for p in root.iterdir() if p.is_dir()}
     return found
