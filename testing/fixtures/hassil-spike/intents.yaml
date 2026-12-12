@@ -1,0 +1,44 @@
+# intents.yaml — the spike's sentence templates: ten of the 54 bare refusals
+# (docs/qa/torture/ledger.json, ask:unrouted#unreadable) ported onto the door's
+# own intent names. Engine: vendored hassil 3.13.1 (Apache-2.0), see
+# vendor/MANIFEST.json. Spike t_760b8c2d / branch subagent-sa-0-73ddf04a —
+# nothing lands; the refusal-shape card consumes this evidence.
+#
+# Two rules the templates hold to, both from wow-site/ask.py's contract:
+#   - an intent name is a name in BY_NAME, never invented;
+#   - a slot is a route field the intent declares, never invented — what a
+#     template captures beyond them (a zone, a quest name, an item) is the
+#     seam's to drop, not the route's to fill.
+language: en
+intents:
+  leveling:
+    data:
+      - sentences:
+          - "where can i go to quest at level {0..60:level}"
+          - "[i] just hit level {0..60:level}"
+          - "im level {0..60:level} where am i supposed to go"
+          - "where do i quest at level {0..60:level}"
+  search:
+    data:
+      - sentences:
+          - "where does {q} come from"
+          - "where does {q} drop"
+  quest:
+    data:
+      - sentences:
+          - "does this quest give reputation"
+  turnins:
+    data:
+      - sentences:
+          - "where do i turn in {quest_name}"
+  auction_plan:
+    data:
+      - sentences:
+          - "is {item} worth it with {0..1000000:budget_g} gold"
+lists:
+  q:
+    wildcard: true
+  quest_name:
+    wildcard: true
+  item:
+    wildcard: true

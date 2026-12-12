@@ -908,6 +908,79 @@ def parse(line, read_conn=None):
                     read_conn=read_conn)
 
 
+# --------------------------------------------------------------- spike seam
+# SPIKE ONLY (t_760b8c2d / subagent-sa-0-73ddf04a) — nothing lands on main.
+#
+# One line through the vendored engine is a Result in BY_NAME's names and
+# _clean_slots' validation, or the menu. This is the integration point the
+# refusal-shape card grows from; parse() above is untouched, so every gate
+# that reads the regex door reads the same door as before.
+#
+# Two facts the spike established about the engine's bytes:
+#   - a range slot arrives as the engine's own float string ('33.0'), so the
+#     coercion is exact: only '<digits>.0+' becomes the integer, and '33.5'
+#     is not a level;
+#   - a template may capture what the route does not declare (a zone, a quest
+#     name, an item); those entities are dropped here, never invented into a
+#     slot.
+# The templates and the probes they answer live in
+# testing/fixtures/hassil-spike/. The engine loads lazily — importing ask.py
+# never touches vendor/ — and vendor/ goes on sys.path the way server.py
+# puts it there for the site.
+
+_FLOAT_TAIL = re.compile(r"^(\d+)\.0+$")
+
+_SPIKE_ENGINE = None
+
+
+def _spike_engine():
+    """The vendored engine, loaded once: vendor/ on sys.path, then hassil."""
+    import sys
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    vendor = root / "vendor"
+    if str(vendor) not in sys.path:
+        sys.path.insert(0, str(vendor))
+    from hassil.intents import Intents
+    from hassil.recognize import recognize_best
+    templates = root / "testing" / "fixtures" / "hassil-spike" / "intents.yaml"
+    return Intents.from_files([templates]), recognize_best
+
+
+def parse_engine(line):
+    """One line through the vendored engine -> a Result. Spike-only.
+
+    Unmatched input is the menu, never a guess. A template that names an
+    intent the table does not carry is a template bug and raises: the table
+    is the contract, and a silent fallback would be the guess this door
+    exists to refuse.
+    """
+    global _SPIKE_ENGINE
+    text = _normalise(line)
+    if _SPIKE_ENGINE is None:
+        _SPIKE_ENGINE = _spike_engine()
+    intents, recognize = _SPIKE_ENGINE
+    best = recognize(text, intents)
+    if best is None:
+        return Result("menu", None, {}, (), text)
+    name = best.intent.name
+    if name not in BY_NAME:
+        raise ValueError(f"template intent {name!r} is not in BY_NAME — the "
+                         "templates name an intent the table does not carry")
+    intent = BY_NAME[name]
+    declared = intent.slots + intent.optional
+    groups = {}
+    for slot, entity in best.entities.items():
+        if slot not in declared:
+            continue
+        value = str(entity.value)
+        exact = _FLOAT_TAIL.match(value)
+        groups[slot] = exact.group(1) if exact else value
+    slots = _clean_slots(groups, match=None)
+    if slots is None:
+        return Result("menu", None, {}, (), text)
+    return Result("matched", name, slots, (), text)
+
 
 # ---------------------------------------------------------------- the manifest
 

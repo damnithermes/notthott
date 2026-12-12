@@ -1,0 +1,166 @@
+{
+  "about": "Ten of the 54 bare refusals (docs/qa/torture/ledger.json, ask:unrouted#unreadable) ported as hassil sentence templates. Each probe carries an excerpt of the verbatim post the door refused, the distilled sentence the template answers, the expectation in the door's own vocabulary, and a deliberately weird phrasing that must read as the menu, never a guess. Spike t_760b8c2d / branch subagent-sa-0-73ddf04a \u2014 nothing lands: the refusal-shape card consumes this evidence.",
+  "templates": "intents.yaml",
+  "engine": {
+    "package": "hassil",
+    "version": "3.13.1",
+    "licence": "Apache-2.0",
+    "upstream": "https://github.com/OHF-Voice/hassil"
+  },
+  "corpus": "testing/fixtures/question-corpus/questions.json",
+  "probes": [
+    {
+      "id": "ported-A01",
+      "derived_from": "A01",
+      "family": "route",
+      "excerpt": "I am unsure of where I can really go to quest now that I am in that ball park. Alliance since that might matter. I tried STV but it was sla\u2026",
+      "line": "where can i go to quest at level 33",
+      "expect": {
+        "intent": "leveling",
+        "slots": {
+          "level": 33
+        }
+      },
+      "weird": "the ball park of my questing soul",
+      "note": "The corpus slot reads level 33 (ball park). The regex door reads this distilled line as the menu \u2014 its leveling rules want 'where do i quest at X', not 'where can i go to quest at level X' \u2014 so the engine adds the reach; the template adds no slot the route does not declare."
+    },
+    {
+      "id": "ported-A02",
+      "derived_from": "A02",
+      "family": "route",
+      "excerpt": "I just hit level 50. I play on Horde side. Would anyone be able to help me figure out the fastest route to reach level 60 please? Raids are\u2026",
+      "line": "i just hit level 50",
+      "expect": {
+        "intent": "leveling",
+        "slots": {
+          "level": 50
+        }
+      },
+      "weird": "horde speed running the end game",
+      "note": "The corpus declares level 50 ('I just hit level 50'); the verbatim also names a target of 60, but the leveling route takes one level, so the attested slot is the answer. The regex door reads 'i just hit level 50' as the menu \u2014 its rule wants 'hit <n>' with no 'level' between."
+    },
+    {
+      "id": "ported-A05",
+      "derived_from": "A05",
+      "family": "route",
+      "excerpt": "im level 20, did a bunch of westfall stuff, but i just feel so confused on where i'm even supposed to go now? is there a main story quest t\u2026",
+      "line": "im level 20 where am i supposed to go",
+      "expect": {
+        "intent": "leveling",
+        "slots": {
+          "level": 20
+        }
+      },
+      "weird": "westfall stuff confused me so much",
+      "note": "The corpus reads level 20; the confusion is the demand, the zone and race are not route fields. The regex door reads this line as the menu."
+    },
+    {
+      "id": "ported-A06",
+      "derived_from": "A06",
+      "family": "route",
+      "excerpt": "how can I find quests when I am for example in Loch Modan, level 15, out of quests, if I do not have anything else available on the map and\u2026",
+      "line": "where do i quest at level 15",
+      "expect": {
+        "intent": "leveling",
+        "slots": {
+          "level": 15
+        }
+      },
+      "weird": "loch modan has no quests for me maybe",
+      "note": "Parity probe: the regex door already answers this distilled line (level 15); the Loch Modan zone in the corpus is a facet, not a route field. The engine must reach the same route, not a different one."
+    },
+    {
+      "id": "ported-G05",
+      "derived_from": "G05",
+      "family": "character",
+      "excerpt": "Just Hit 60? - Everything You NEED To Know",
+      "line": "just hit level 60",
+      "expect": {
+        "intent": "leveling",
+        "slots": {
+          "level": 60
+        }
+      },
+      "weird": "sixty is a big number for a character",
+      "note": "The corpus reads level 60 from the title. The regex door reads 'just hit level 60' as the menu \u2014 its rule wants 'hit <n>' with no 'level' between \u2014 the template layer reaches the same route."
+    },
+    {
+      "id": "ported-B04",
+      "derived_from": "B04",
+      "family": "item-source",
+      "excerpt": "For me it was ornate spyglass ...",
+      "line": "where does ornate spyglass come from",
+      "expect": {
+        "intent": "search",
+        "slots": {
+          "q": "ornate spyglass"
+        }
+      },
+      "weird": "spyglass was ornate for me",
+      "note": "A name is not an id: the term is preserved on search, which is what the regex door also does (parity). Resolving the name to an id is the read model's job, never the matcher's."
+    },
+    {
+      "id": "ported-B02",
+      "derived_from": "B02",
+      "family": "item-source",
+      "excerpt": "In order to craft a Sewing Machine, you need the Blueprint: Sewing Machine dropping at 3% on f**king Vectus (yes, the 0.5 gated boss that y\u2026",
+      "line": "where does sewing machine drop",
+      "expect": {
+        "intent": "search",
+        "slots": {
+          "q": "sewing machine"
+        }
+      },
+      "weird": "my sewing machine is broken again",
+      "note": "The corpus slots are item Sewing Machine and source Vectus; the route takes q, the source is context. Parity with the regex door on the distilled line."
+    },
+    {
+      "id": "ported-B01",
+      "derived_from": "B01",
+      "family": "quest-detail",
+      "excerpt": "Does this quest give steamwheedle cartel rep?",
+      "line": "does this quest give reputation",
+      "expect": {
+        "intent": "quest",
+        "missing": [
+          "id"
+        ]
+      },
+      "weird": "steamwheedle cartel is nice",
+      "note": "Refusal shape: 'this quest' is anaphoric \u2014 the text names no quest. The corpus reading (Into the Depths) comes from the Wowhead page context, not the words. The engine matches the intent and refuses by naming the missing id and the route /quest/{id}; it never guesses."
+    },
+    {
+      "id": "ported-C07",
+      "derived_from": "C07",
+      "family": "quest-chain",
+      "excerpt": "Bit stuck. Unable to complete the Work Well Done quest chain. Have done the commands to see if I have completed either the start of the cha\u2026",
+      "line": "where do i turn in work well done",
+      "expect": {
+        "intent": "turnins",
+        "missing": [
+          "ids"
+        ]
+      },
+      "weird": "work well done is done",
+      "note": "Refusal shape: Work Well Done is a name; the route takes ids. Without the read model the name stays unresolved and the refusal names the missing ids. Parity: the regex door refuses this same line the same way; the engine proves the shape survives the move to templates."
+    },
+    {
+      "id": "ported-D03",
+      "derived_from": "D03",
+      "family": "economy",
+      "excerpt": "Im a lvl 55 disc/holy priest with about 215 gold to my name. Is it worth it at this level to get dual spec, and have a purely healing spec\u2026",
+      "line": "is dual spec worth it with 215 gold",
+      "expect": {
+        "intent": "auction_plan",
+        "missing": [
+          "character",
+          "race",
+          "professions",
+          "realm"
+        ]
+      },
+      "weird": "dual spec costs gold",
+      "note": "Refusal shape: D03 asks whether a 215g spend is worth it \u2014 a purse judgement. The door's shipped market routes (auction_plan, auction_report, recipe_flips) all resolve to /plan and all take character/race/professions/realm; the budget_g facet (215) is captured as the optional field it is, and the refusal names the four missing inputs and the route. The dual-spec->purse-plan mapping is the fixture's declared reading, recorded here."
+    }
+  ]
+}

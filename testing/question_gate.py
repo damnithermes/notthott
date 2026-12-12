@@ -45,6 +45,11 @@ ROOT = Path(__file__).resolve().parents[1]
 CORPUS = ROOT / "testing" / "fixtures" / "question-corpus" / "questions.json"
 MANIFEST = ROOT / "wow-site" / "CAPABILITIES.md"
 SEARCH = ROOT / "wow-site" / "search.py"
+# SPIKE (t_760b8c2d / subagent-sa-0-73ddf04a): ten of the 54 bare refusals
+# ported as hassil sentence templates. The fixture is the oracle: each probe
+# names the corpus case it derives from, the expectation in the door's own
+# vocabulary, and a weird phrasing that must read as the menu, never a guess.
+PORTED = ROOT / "testing" / "fixtures" / "hassil-spike" / "probes.json"
 
 FAMILIES = {"route", "quest-chain", "item-source", "economy", "profession",
             "state", "character"}
@@ -655,6 +660,96 @@ def summarise(rows):
     return counts
 
 
+# ------------------------------------------------- the ported family (spike)
+
+def load_ported(path=PORTED):
+    """The ported-probes fixture, or a named refusal. Never a zero-row pass."""
+    try:
+        fixture = json.loads(Path(path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None, [f"ported: fixture absent at {path} — skipped by name"]
+    except (OSError, json.JSONDecodeError) as error:
+        return None, [f"ported: fixture unreadable: {error}"]
+    probes = fixture.get("probes") or []
+    problems = [] if probes else ["ported: fixture carries no probes — nothing scored"]
+    for probe in probes:
+        for key in ("id", "derived_from", "line", "weird", "expect"):
+            if not probe.get(key):
+                problems.append(f"ported: probe {probe.get('id', '?')} "
+                                f"lacks {key!r}")
+    if problems:
+        return None, problems
+    return fixture, []
+
+
+def engine_door(ask_module, line):
+    """One line through the engine seam: the door() shape, via parse_engine.
+
+    The seam is spike-only (wow-site/ask.py, t_760b8c2d): a Result in the
+    table's own names, or the menu. `outcome` keeps the family's vocabulary:
+    `answered` when the route is reached whole, `refused` when the route is
+    named but a declared input is missing — or nothing matched at all.
+    """
+    result = ask_module.parse_engine(line)
+    if result.matched and result.intent:
+        missing = list(result.missing)
+        return {"outcome": "refused" if missing else "answered",
+                "status": "matched", "intent": result.intent,
+                "capability": ask_module.BY_NAME[result.intent].capability,
+                "missing": missing, "slots": dict(result.slots)}
+    if result.ambiguous:
+        return {"outcome": "refused", "status": "ambiguous",
+                "capability": "ambiguous", "intent": None,
+                "candidates": list(result.candidates), "slots": {},
+                "missing": []}
+    return {"outcome": "refused", "status": "menu", "capability": "menu",
+            "intent": None, "candidates": [], "slots": {}, "missing": []}
+
+
+def ported_rows(ask_module, cases, probes, only=None):
+    """The ported probes through the engine seam, plus a weird phrasing of
+    each. Oracle: the expectation the fixture declares, in the door's own
+    vocabulary — an answer must reach the declared intent with the declared
+    slots, a refusal shape must name exactly the declared missing inputs, and
+    the weird phrasing must read as the menu, never a guess. Returns
+    (rows, errors); a probe whose base is not a corpus case is a named error,
+    the way the adversarial family names one.
+    """
+    rows, errors = [], []
+    known = {case.get("id") for case in cases}
+    for probe in probes:
+        pid = probe.get("id", "?")
+        if only and pid != only:
+            continue
+        base = probe.get("derived_from")
+        if base not in known:
+            errors.append(f"ported: {pid} derives from {base!r}, which is not "
+                          "a corpus case")
+            continue
+        expect = probe["expect"]
+        shot = engine_door(ask_module, probe["line"])
+        slots_ok = all(shot["slots"].get(key) == value
+                       for key, value in (expect.get("slots") or {}).items())
+        missing_ok = (sorted(shot["missing"])
+                      == sorted(expect.get("missing") or []))
+        verdict = ("right" if shot["status"] == "matched"
+                   and shot["intent"] == expect["intent"]
+                   and slots_ok and missing_ok else "wrong")
+        rows.append({"id": pid, "family": probe.get("family"),
+                     "probe_family": "ported", "outcome": shot["outcome"],
+                     "status": shot["status"], "capability": shot["capability"],
+                     "intent": shot["intent"], "verdict": verdict,
+                     "line": probe["line"]})
+        weird = engine_door(ask_module, probe["weird"])
+        rows.append({"id": f"{pid}-weird", "family": probe.get("family"),
+                     "probe_family": "ported-weird",
+                     "outcome": weird["outcome"], "status": weird["status"],
+                     "capability": weird["capability"], "intent": weird["intent"],
+                     "verdict": "right" if weird["status"] == "menu" else "wrong",
+                     "line": probe["weird"]})
+    return rows, errors
+
+
 def print_family(name, rows):
     counts = summarise(rows)
     rate = "—" if counts["pass_rate"] is None else f"{counts['pass_rate']:.3f}"
@@ -795,6 +890,30 @@ def self_test_score(ask_module, cases) -> tuple[int, int]:
     families, gaps = score_corpus({"questions": cases}, kb=empty, read=empty)
     failures += check("a blinded truth oracle (empty tables) refuses by name",
                       any("blinded" in g for g in gaps))
+
+    # ported (spike t_760b8c2d): blind the engine seam (every line reads as
+    # the menu) — the oracle must call the ported probes wrong, not unscored;
+    # and the healthy seam must still pass an answer that reaches its intent.
+    ported_fixture, _ = load_ported()
+    if ported_fixture is None:
+        print("SKIP self-test: ported fixture absent — ported canaries not run")
+    else:
+        stub_engine = type("BlindEngine", (), {"parse_engine": staticmethod(
+            lambda line: type("R", (), {"status": "menu", "matched": False,
+                                        "ambiguous": False, "intent": None,
+                                        "slots": {}, "candidates": (),
+                                        "missing": ()})())})
+        blind = ported_rows(stub_engine, cases, ported_fixture["probes"])[0]
+        blind_ported = [r for r in blind if r["probe_family"] == "ported"]
+        failures += check("a blinded engine seam turns every ported probe "
+                          "wrong, not unscored",
+                          len(blind_ported) == len(ported_fixture["probes"])
+                          and all(r["verdict"] == "wrong" for r in blind_ported))
+        healthy = ported_rows(ask_module, cases, ported_fixture["probes"])[0]
+        healthy_ported = [r for r in healthy if r["probe_family"] == "ported"]
+        failures += check("the ported oracle still passes an engine answer "
+                          "that reaches its declared intent and slots",
+                          any(r["verdict"] == "right" for r in healthy_ported))
     return failures, ran
 
 
@@ -930,12 +1049,26 @@ def main(argv=None) -> int:
     elif args.only is None:
         gaps = gaps or ["scored oracle: no pinned tables — named skip, nothing scored"]
 
+    # SPIKE (t_760b8c2d): the ported probes through the engine seam. The
+    # family is pure text matching — it runs with or without the pinned
+    # tables. A wrong verdict is a finding for a card, not a red build.
+    ported_fixture, ported_problems = load_ported()
+    ported = []
+    if ported_fixture is not None:
+        ported, ported_errors = ported_rows(
+            load_ask(), corpus.get("questions") or [],
+            ported_fixture["probes"], only=args.only)
+        gaps += ported_errors
+    gaps += ported_problems
+
     if not args.json:
-        if families:
+        if families or ported:
             print("scored oracle (zero model calls):")
             for name in ("realism", "adversarial", "truth"):
                 if name in families:
                     print_family(name, families[name])
+            if ported:
+                print_family("ported", ported)
             for gap in gaps:
                 print(f"  GAP: {gap}")
         header = {
@@ -952,6 +1085,9 @@ def main(argv=None) -> int:
                   f"captured={header['source']['captured']} "
                   f"data={ {k: v['mtime'] for k, v in header['content_checked_at'].items()} }")
     else:
+        all_families = dict(families)
+        if ported:
+            all_families["ported"] = ported
         out = {
             "header": {
                 "tool": "question_gate/scored-oracle/1",
@@ -963,13 +1099,13 @@ def main(argv=None) -> int:
                 }),
             },
             "families": {name: {"counts": summarise(rows), "results": rows}
-                         for name, rows in families.items()},
+                         for name, rows in all_families.items()},
             "gaps": gaps,
             "fixture_failures": failures,
             "pass": not failures,
         }
         print(json.dumps(out, indent=1))
-        if not families:
+        if not all_families:
             print(f"REFUSED: {gaps[0] if gaps else 'nothing scored'}", file=sys.stderr)
             return 2
         return 1 if failures else 0
