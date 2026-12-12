@@ -1,34 +1,29 @@
 ## What changed
 
-CI hardening on `fix/gates-green`. The four-gate `ci.yml` gains `pipeline`, `portability` and `vendor` jobs (seven total), and the pipeline runs the importer mutation self-test before the live suite. The item-sweep gate lane is wired and not blind: `testing/item_sweep_gate.py` plus its lane in `testing/gates.py`, and the addon wiring it checks (`Sections/ItemSweep.lua`, `Snapshot.lua`, `Commands.lua`, `Notthott.toc`). The item-sweep lane is now a frozen capability entry in `.determinism.toml` with its reason, rather than an unfrozen new file. The character vault's generated runtime state and armory dumps stop being tracked: thirty-five files untracked and gitignored, kept on disk as the vault for testing and assistance; the addon source under `router/notthott/` stays tracked. `wow-sync/router/characters.json` is refreshed.
+The gates ratchet's first true positive, permitted by dated citation. #434 folded the four contract lanes out of their own CI steps into the pinned `--full` highway witness, and the ratchet correctly read that as a loosen: `semantics · witness_lanes: 2 -> 6 — a lane exempted from its own CI step`. The approval (Cubert, card `t_b7baee68`) now lives where the ratchet already reads permits — the dated `citations` map in `testing/fixtures/gates-ratchet/baseline.json`, keyed on the exact `semantics::witness_lanes` — naming #434 and the reason: the pinned `--full` witness executes each chained `cmd`, so the lanes move to the stronger witness, they are not demoted.
 
-The two capability scripts gain real proof surfaces, replacing the canned PASS stubs:
+No second permit mechanism was invented and no pinned script was edited. The switch found: `docs/qa/autonomy/permits/` belongs to `autonomy_permit.py`'s unattended-merge subsystem and the ratchet never reads it; the ratchet's only permit channel is `baseline.json`'s `citations`, applied by `resolve()` at the exact `key::field` (RATCHET-G08). Neither `testing/gates_ratchet.py`, its fixtures, nor `changelog.d/` are in `gate.PINNED` or in the signed-manifest adaptation targets, so this PR touches no signed-set byte: `signed_set_check.py --check` was run on this tree and is GREEN (verified, not assumed — the card's red-on-trust-root prediction applied to editing `gates_parity.py` or adding a permit JSON, neither of which this takes). No signature was regenerated; if the owner's view of the trust root differs, the re-sign decision stays theirs.
 
-- `testing/design_capture.py`: named refusals for malformed `--surfaces`/`--viewports` and missing inputs; `--self-test` 15/15; `--replay` re-captures and requires 6/6 byte-identical probes; `--check-bindings` flips a row in each database and requires the probes to move with restored controls matching; `--header` with source/build/generated_at/content_checked_at/bindings.
-- `testing/signed_set_check.py`: real `--replay` over six recorded scenarios (clean green; workflow/ruleset byte flips, unlisted/missing patch, manifest digest removed each red for the named reason); `--check-bindings` flips `workflow_sha256` and requires red naming the workflow; corrected 33/33 planted-defect self-test; `--header`.
+Behaviour change in `resolve()`: a dated citation on the exact `key::field` now reports the cited loosening as NEUTRAL — the finding keeps its name, its was/now, its reason and its citation, and is never silenced — while an undated or missing citation refuses exactly as before. The loose direction is untouched: the same append without a citation is still LOOSEN, proven by replay case W02 and by a self-test probe.
 
-The signed set is re-pinned to this branch's `ci.yml` (`76e97aeb...`), the new verifier (`25849a96...`), and a regenerated `gates-enforcer-lanes.patch` that includes the item-sweep lane (patch `89b290e2...`, `testing/gates.py` `b2c08f25...`). The verifier now requires the four ruleset jobs to be present and named while allowing the three gatekeeper-only hardening jobs — the manifest pins the whole `ci.yml` digest, so those jobs are signed by it. `.determinism.toml` retires the two stale frozen entries and freezes `item_sweep_gate.py` with its reason.
+Baseline re-record was NOT run. The citation alone fixed the classification: `--check` on this tree prints `RATCHET: GREEN — 4 tighten, 5 neutral, 0 loosen, 0 unpermitted`, with the witness fold shown as NEUTRAL carrying its dated citation. The baseline still pins the pre-#434 state, so the four contract-lane TIGHTENs remain visible findings, as the card requires. If the owner later re-records, the carry-forward logic preserves the citation.
 
-Skill-use: deterministic-answers
-Script: testing/design_capture.py
-Self-test: python3 testing/design_capture.py --self-test
-Replay: python3 testing/design_capture.py --replay testing/fixtures/design_capture/replay.json
-Fixture source: testing/fixtures/design_capture/replay.json plus the six probe documents in testing/fixtures/design_capture/probes, recorded from a live capture against the committed read model and knowledge base; replay re-captures and requires byte-identical probes
-Bindings: python3 testing/design_capture.py --check-bindings
-Header: python3 testing/design_capture.py --header
+`cases.json` gains the two-direction pair for this exact move (the fixture's one-case-per-expectation format cannot hold both directions in one entry): W01 — appending the four lanes to `WITNESS_LANES` with a dated citation on `semantics::witness_lanes` is NEUTRAL; W02 — the same append without one is LOOSEN. The fixture's `source` names the extension and its hand-derived provenance.
 
-Skill-use: deterministic-answers
-Script: testing/signed_set_check.py
-Self-test: python3 testing/signed_set_check.py --self-test
-Replay: python3 testing/signed_set_check.py --replay testing/fixtures/signed_set_check/replay.json
-Fixture source: testing/fixtures/signed_set_check/replay.json, six hand-written scenarios against the landed signed set (clean, workflow byte flip, ruleset byte flip, unlisted patch, missing patch, manifest digest removed)
-Bindings: python3 testing/signed_set_check.py --check-bindings
-Header: python3 testing/signed_set_check.py --header
+Trust-root status, measured on this tree: `signed_set_check.py --self-test` 33/33 GREEN; `--check` GREEN (workflow `a2fd0c9c...`, ruleset `33e402f1...`, 8 patches / 11 landed targets verified); `determinism.py --ratchet` 87/87 frozen identities, 0 refusals (`gates_ratchet.py` is a frozen identity entry, not a byte pin, so the edit passes); `docs_gate`, `capability_gate`, `claims --check-debt` all PASS; `changelog.py --check` PASS (170 fragments).
 
-Skill-use: adversarial
-Attack: a generated vault dump reintroduced into the tree while its .gitignore rule looks correct
-Attack command: git check-ignore wow-character/douglas-falcon/.lastsynced wow-character/say-vandelay/wow-armory-say-vandelay.json wow-character/elan-sleazebagano/wow-armory-elan-sleazebagano.log
-Attack output: exit 0, prints all three paths as ignored, and `git ls-files --error-unmatch` on each reports not tracked
-Forced change: the .gitignore rules and the 35 tracked dumps removed from the index
+The attack run against this change, live on this tree: the date was struck from the `semantics::witness_lanes` citation in a copy of `baseline.json` (`Cubert approved folding...`, no leading `YYYY-MM-DD`) and `--check` was re-run against it. The fold came back as a blocking refusal, named: `LOOSEN semantics · witness_lanes: ... — a lane exempted from its own CI step; the citation '...' carries no date, so it is not a citation`, then `RATCHET: RED — 4 tighten, 4 neutral, 1 loosen, 1 unpermitted`, exit 1. Conversion to NEUTRAL requires the date; the loose direction lost nothing.
 
-Verification run on this tree: design-capture self-test 15/15, replay 6/6, bindings PASS, header JSON; signed-set self-test 33/33, check GREEN (7 jobs, 8 patches, 11 targets, 81 mapped scripts), replay 6/6, bindings PASS; item-sweep self-test green; gates-parity self-test green. The determinism ratchet retires the two stale entries and freezes item_sweep_gate.py; both retire lines are in this commit message.
+Attack: strike the date from the #434 permit citation in baseline.json and require the ratchet to refuse the witness fold anyway — an undated approval must not convert a loosening to NEUTRAL, so the loose direction must be provably untouched by the conversion rule.
+Attack command: sed 's/2026-12-11: Cubert/Cubert/' testing/fixtures/gates-ratchet/baseline.json > /tmp/ratchet-undated-baseline.json && python3 testing/gates_ratchet.py --check --baseline /tmp/ratchet-undated-baseline.json
+Attack output: RATCHET: RED — 4 tighten, 4 neutral, 1 loosen, 1 unpermitted, exit 1; the named refusal reads "LOOSEN semantics · witness_lanes: [...] -> [...] — a lane exempted from its own CI step; the citation 'Cubert approved folding the four contract lanes...' carries no date, so it is not a citation"
+Forced change: resolve() converts only dated, exact key::field citations to reported NEUTRAL; with the date struck, the same fold returns to the blocking set named by key, field, pinned value and live value — an undated reason refuses exactly as before, so the conversion cannot smuggle a loosening past the gate.
+
+Script: testing/gates_ratchet.py
+Self-test: python3 testing/gates_ratchet.py --self-test
+Replay: python3 testing/gates_ratchet.py --replay testing/fixtures/gates-ratchet/cases.json
+Fixture source: testing/fixtures/gates-ratchet/cases.json — the pre-existing 28 cases were hand-written from the attack runs (#441, the Dwight Conrad G01..G15 attack, the #434 mode-coverage blind spot); W01/W02 added 2026-12-11 for the #434 witness fold, expectations hand-derived from the card, never dumped from tool output
+Bindings: python3 testing/gates_ratchet.py --check-bindings
+Header: python3 testing/gates_ratchet.py --header
+
+Verification run on this tree: gates_ratchet self-test 54/54, replay 30/30, `--check` GREEN (4 tighten, 5 neutral, 0 loosen, 0 unpermitted); signed_set_check self-test 33/33 and check GREEN; determinism ratchet 87/87; docs_gate, capability_gate, claims debt-check and changelog fragment check all PASS.
