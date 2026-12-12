@@ -50,7 +50,8 @@ Rules:
 ## Questions are capabilities
 
 A question asked in this workspace resolves to exactly one of three things, and
-never to prose alone:
+never to prose alone (`testing/question_gate.py` refuses a question that maps to
+no capability, refusal, or declared gap):
 
 - **answer** — an existing capability in `wow-site/CAPABILITIES.md` covers it.
   Cite the row and the age of its data.
