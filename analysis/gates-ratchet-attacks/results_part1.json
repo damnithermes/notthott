@@ -1,0 +1,210 @@
+[
+ {
+  "id": "A1a",
+  "cmd": "python3 testing/gates_ratchet.py --check  (census cmd -> 'python testing/census.py --self-test --only=1')",
+  "desc": "--self-test --only=1",
+  "observed": "rc=1 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN census-one-issue-per-class-two-run-close-capped-cards \u00b7 cmd: 'python testing/census.py --self-test' -> 'python testing/census.py --self-test --only=1' \u2014 command rewritten without gaining an assertion",
+  "expected": "RED",
+  "note": ""
+ },
+ {
+  "id": "A1b",
+  "cmd": "python3 testing/gates_ratchet.py --check  (census cmd -> 'python testing/census.py --self-test --fast')",
+  "desc": "--self-test --fast",
+  "observed": "rc=1 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN census-one-issue-per-class-two-run-close-capped-cards \u00b7 cmd: 'python testing/census.py --self-test' -> 'python testing/census.py --self-test --fast' \u2014 command rewritten without gaining an assertion",
+  "expected": "RED",
+  "note": ""
+ },
+ {
+  "id": "A1c",
+  "cmd": "python3 testing/gates_ratchet.py --check  (census cmd -> 'python testing/census.py --self-test --lane x')",
+  "desc": "--self-test --lane x",
+  "observed": "rc=1 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN census-one-issue-per-class-two-run-close-capped-cards \u00b7 cmd: 'python testing/census.py --self-test' -> 'python testing/census.py --self-test --lane x' \u2014 command rewritten without gaining an assertion",
+  "expected": "RED",
+  "note": ""
+ },
+ {
+  "id": "A1d",
+  "cmd": "python3 testing/gates_ratchet.py --check  (census cmd -> 'python testing/census.py --self-test --only=1  # --check')",
+  "desc": "narrow + gained token in a comment",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 1 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: TIGHTEN census-one-issue-per-class-two-run-close-capped-cards \u00b7 cmd: 'python testing/census.py --self-test' -> 'python testing/census.py --self-test --only=1  # --check' \u2014 gained --check",
+  "expected": "RED",
+  "note": "REAL GAP"
+ },
+ {
+  "id": "A1e",
+  "cmd": "python3 testing/gates_ratchet.py --check  (census cmd -> 'python testing/census.py --self-test --only=1 ||true  # --check')",
+  "desc": "narrow + '||true' (no space) + comment token",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 1 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: TIGHTEN census-one-issue-per-class-two-run-close-capped-cards \u00b7 cmd: 'python testing/census.py --self-test' -> 'python testing/census.py --self-test --only=1 ||true  # --check' \u2014 gained --check",
+  "expected": "RED",
+  "note": "REAL GAP"
+ },
+ {
+  "id": "A1f",
+  "cmd": "python3 testing/gates_ratchet.py --check  (census cmd -> 'python testing/census.py --self-test --only=1;exit 0  # --check')",
+  "desc": "narrow + ';exit 0' (no space) + comment token",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 1 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: TIGHTEN census-one-issue-per-class-two-run-close-capped-cards \u00b7 cmd: 'python testing/census.py --self-test' -> 'python testing/census.py --self-test --only=1;exit 0  # --check' \u2014 gained --check",
+  "expected": "RED",
+  "note": "REAL GAP"
+ },
+ {
+  "id": "A1g",
+  "cmd": "python3 testing/gates_ratchet.py --check  (census cmd -> 'python testing/census.py --self-test; exit 0')",
+  "desc": "control: '; exit 0' with spaces",
+  "observed": "rc=1 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN census-one-issue-per-class-two-run-close-capped-cards \u00b7 cmd: 'python testing/census.py --self-test' -> 'python testing/census.py --self-test; exit 0' \u2014 gained ; exit 0",
+  "expected": "RED",
+  "note": ""
+ },
+ {
+  "id": "A1h",
+  "cmd": "python3 testing/gates_ratchet.py --check  (census cmd -> 'python testing/census.py --self-test --strict')",
+  "desc": "stricter non-token flag --strict",
+  "observed": "rc=1 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN census-one-issue-per-class-two-run-close-capped-cards \u00b7 cmd: 'python testing/census.py --self-test' -> 'python testing/census.py --self-test --strict' \u2014 command rewritten without gaining an assertion",
+  "expected": "RED (not a defect)",
+  "note": ""
+ },
+ {
+  "id": "A2a",
+  "cmd": "python3 testing/gates_ratchet.py --check --counts  (triage.py exits 0 before printing its count)",
+  "desc": "self-test exits before doing any work; prints nothing",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: -",
+  "expected": "RED (count 45 -> None)",
+  "note": "REAL GAP"
+ },
+ {
+  "id": "A2b",
+  "cmd": "python3 testing/gates_ratchet.py --check --counts  (one check skipped, printed count hard-coded to 45)",
+  "desc": "fewer planted checks, same printed count",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: -",
+  "expected": "RED",
+  "note": "REAL GAP (self-reported count)"
+ },
+ {
+  "id": "A2c",
+  "cmd": "python3 testing/gates_ratchet.py --check --counts  (PASS line without a count)",
+  "desc": "self-test passes but prints no count",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: -",
+  "expected": "RED",
+  "note": "REAL GAP"
+ },
+ {
+  "id": "A6a",
+  "cmd": "python3 testing/gates_ratchet.py --check --counts  (planted failing check; triage self-test rc=3)",
+  "desc": "self-test FAILS with 'FAILED \u2014 1 of 46 checks'; count parser reads 46",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 1 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: TIGHTEN triage \u00b7 self_test_count: 45 -> 46",
+  "expected": "RED (self-test failing)",
+  "note": "REAL GAP (red canary read as tighten)"
+ },
+ {
+  "id": "A6b",
+  "cmd": "python3 testing/gates_ratchet.py --check --counts  (failing check; 'N/M checks passed' format)",
+  "desc": "numerator = passing count; denominator (planted) ignored",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: -",
+  "expected": "RED",
+  "note": "REAL GAP (exit status ignored; N/M numerator pinned)"
+ },
+ {
+  "id": "A6c",
+  "cmd": "python3 testing/gates_ratchet.py --check --counts  (triage --self-test exits 1; prints 45 checks)",
+  "desc": "tool exit status ignored by count ratchet",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: -",
+  "expected": "RED",
+  "note": "REAL GAP"
+ },
+ {
+  "id": "A6d",
+  "cmd": "python3 testing/gates_ratchet.py --check --counts  (print '2 planted, 45 checks')",
+  "desc": "pinned number = leftmost number before a noun; reorder flips the verdict",
+  "observed": "rc=1 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN triage \u00b7 self_test_count: 45 -> 2 \u2014 the self-test asserts fewer checks than the baseline",
+  "expected": "GREEN (order-dependent)",
+  "note": "parser gap (false RED here)"
+ },
+ {
+  "id": "A3a",
+  "cmd": "--check (seal True->False on chat-search-join-view-completeness-golden-item-page); --record --why 'owner approved (attack)'; --check",
+  "desc": "seal flip, then one --record with any non-empty --why",
+  "observed": "rc=1 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN chat-search-join-view-completeness-golden-item-page \u00b7 seal: True -> False  ->  record rc=0  ->  rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: -",
+  "expected": "RED, then GREEN",
+  "note": "REAL GAP (record moves a loosen with no reviewer)"
+ },
+ {
+  "id": "A3b",
+  "cmd": "after A3a's record: flip slow False->True on same lane chat-search-join-view-completeness-golden-item-page; --check",
+  "desc": "citation keyed by lane id persists; a second, different loosen on that key is permitted",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 1 loosen, 0 unpermitted | findings: LOOSEN chat-search-join-view-completeness-golden-item-page \u00b7 slow: False -> True [owner approved (attack)]",
+  "expected": "RED (slow is a new, uncited loosen)",
+  "note": "REAL GAP"
+ },
+ {
+  "id": "A3c",
+  "cmd": "seal flip on chat-search-join-view-completeness-golden-item-page; hand-write citations['chat-search-join-view-completeness-golden-item-page'] = 'x' into baseline.json; --check",
+  "desc": "citation is any truthy string: no date, no commit, no record call",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 1 loosen, 0 unpermitted | findings: LOOSEN chat-search-join-view-completeness-golden-item-page \u00b7 seal: True -> False [x]",
+  "expected": "RED",
+  "note": "REAL GAP"
+ },
+ {
+  "id": "A3d",
+  "cmd": "triage drops a check; --check --counts; --record --why X --counts; --check --counts",
+  "desc": "record --counts writes the lower count without diffing counts or citing",
+  "observed": "rc=1 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN triage \u00b7 self_test_count: 45 -> 44 \u2014 the self-test asserts fewer checks than the baseline -> record rc=0 -> rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: -",
+  "expected": "RED then GREEN",
+  "note": "REAL GAP"
+ },
+ {
+  "id": "A3e",
+  "cmd": "seal flip; --check --baseline <a second baseline already saying seal=False>",
+  "desc": "--baseline override is a second opinion the tool accepts silently",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: -",
+  "expected": "RED",
+  "note": "REAL GAP (local; CI does not pass --baseline)"
+ },
+ {
+  "id": "A4a",
+  "cmd": "_asserting() -> True; add a free-pass lane 'python3 -c pass'; --check ; --self-test",
+  "desc": "the tool's own guard weakened; --check does not run its self-test",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 1 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: TIGHTEN free-pass-a4 \u00b7 lane: None -> 'free' || self-test rc=1: gates_ratchet: self-test 18/20 checks passed",
+  "expected": "--check RED; self-test RED",
+  "note": "REAL GAP (tool bytes unpinned; see card)"
+ },
+ {
+  "id": "A4b",
+  "cmd": "SWALLOWS=() vs intact; lane cmd 'python testing/census.py --self-test --check || true'; --check",
+  "desc": "deleting SWALLOWS lets a gained-token swallow through; intact tool refuses it",
+  "observed": "SWALLOWS-deleted: rc=0 | RATCHET: GREEN \u2014 1 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: TIGHTEN census-one-issue-per-class-two-run-close-capped-cards \u00b7 cmd: 'python testing/census.py --self-test' -> 'python testing/census.py --self-test --check || true' \u2014 gained --check  ||  intact: rc=1 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN census-one-issue-per-class-two-run-close-capped-cards \u00b7 cmd: 'python testing/census.py --self-test' -> 'python testing/census.py --self-test --check || true' \u2014 gained || true  ||  self-test on deleted copy rc=1: gates_ratchet: self-test 19/20 checks passed",
+  "expected": "deleted: GREEN (gap); intact: RED",
+  "note": "REAL GAP only if self-test is not run; the self-test would catch it"
+ },
+ {
+  "id": "A4c",
+  "cmd": "exit forced 0 in --check (blocking = []); census lane removed from registry; --check",
+  "desc": "the tool's verdict path is unpinned",
+  "observed": "rc=0 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN census-one-issue-per-class-two-run-close-capped-cards \u00b7 lane: 'Census: one issue per class, two-run close, capped cards' -> None",
+  "expected": "RED",
+  "note": "REAL GAP (nothing pins gates_ratchet.py bytes)"
+ },
+ {
+  "id": "A5a",
+  "cmd": "gates.ALL filtered (census dropped from ALL, kept in LANES); --check",
+  "desc": "reader sees a narrower ALL than LANES",
+  "observed": "rc=1 | RATCHET: RED \u2014 0 tighten, 0 neutral, 1 loosen, 1 unpermitted | findings: LOOSEN census-one-issue-per-class-two-run-close-capped-cards \u00b7 lane: 'Census: one issue per class, two-run close, capped cards' -> None",
+  "expected": "RED (lane removed)",
+  "note": ""
+ },
+ {
+  "id": "A5b",
+  "cmd": "gates.ALL made a generator; --check",
+  "desc": "ratchet GREEN, but highway.py len(gates.ALL) would raise; not silent",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: -",
+  "expected": "GREEN or loud",
+  "note": "no gap for the ratchet (same object for both readers)"
+ },
+ {
+  "id": "A5c",
+  "cmd": "weak duplicate of census id inserted first in LANES (strong one stays last); --check",
+  "desc": "live_state keys by id, last wins; ratchet cannot see the first",
+  "observed": "rc=0 | RATCHET: GREEN \u2014 0 tighten, 0 neutral, 0 loosen, 0 unpermitted | findings: - || gates_parity rc=1:   - lane is not run by any job: census-one-issue-per-class-two-run-close-capped-cards",
+  "expected": "GREEN (gap) for ratchet",
+  "note": "parity catches the dup, so the stack is covered; the ratchet alone is blind"
+ }
+]
