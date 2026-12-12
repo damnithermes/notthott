@@ -76,7 +76,9 @@ under `wow-sync/databases` that `db_paths.py` does not resolve.
 The test is not "is this question new" — it is **"is this about a class of
 objects"**. Spells, items, quests, recipes, characters, prices, zones: all
 classes. One instance is a sample of the class, so the capability must answer
-the whole set (all nine classes, every profession), not the one asked about.
+the whole set (all nine classes, every profession), not the one asked about
+(convention: a design discipline no gate measures — the manifest audit checks
+that a row exists and answers, not that it covers every class).
 
 Demand is measured, not assumed: `testing/fixtures/question-corpus/questions.json`
 holds 62 real player questions with their sources, and `testing/question_gate.py`
