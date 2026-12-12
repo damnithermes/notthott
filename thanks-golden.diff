@@ -1,0 +1,24 @@
+--- a/testing/fixtures/chat-read-model/golden/thanks.html
++++ b/testing/fixtures/chat-read-model/golden/thanks.html
+@@ -130,6 +130,21 @@
+ <span class="credits__note">MIT, vendor/bootstrap/LICENSE; pinned by sha256 and by the npm tarball&#x27;s sha512 in vendor/MANIFEST.json</span>
+ <span class="credits__where">every page&#x27;s stylesheet link, served from /vendor/bootstrap.min.css, and the manifest entry beside it</span>
+ </dd>
++<dt><a href="https://github.com/OHF-Voice/hassil" rel="noopener noreferrer">HassIL (hassil) 3.13.1 — the Home Assistant intent language parser</a></dt>
++<dd>
++<span class="credits__note">Apache-2.0, vendor/hassil/LICENSE.md; pinned byte-exact in vendor/MANIFEST.json (sha256 per file, upstream tag recorded)</span>
++<span class="credits__where">the /ask engine&#x27;s template matcher; credited beside the engine&#x27;s own proof pages</span>
++</dd>
++<dt><a href="https://github.com/yaml/pyyaml" rel="noopener noreferrer">PyYAML 6.0.4 (vendored closure of hassil)</a></dt>
++<dd>
++<span class="credits__note">MIT, vendor/yaml/LICENSE; pinned byte-exact in vendor/MANIFEST.json</span>
++<span class="credits__where">the YAML reader for the engine&#x27;s sentence templates, part of the hassil closure</span>
++</dd>
++<dt><a href="https://github.com/rhasspy/unicode-rbnf" rel="noopener noreferrer">unicode-rbnf 2.5.2 (vendored closure of hassil)</a></dt>
++<dd>
++<span class="credits__note">MIT, vendor/unicode_rbnf/LICENSE.md; pinned byte-exact in vendor/MANIFEST.json</span>
++<span class="credits__where">number-word rules behind the engine&#x27;s template matching, part of the hassil closure</span>
++</dd>
+ <dt><a href="https://github.com/ladislav-zezula/CascLib" rel="noopener noreferrer">CascLib, vendored by TrinityCore</a></dt>
+ <dd>
+ <span class="credits__note">the idx bucket rule — the XOR of the nine encoding-key bytes, then (x &amp; 0xf) ^ (x &gt;&gt; 4) — and what a missing file looks like when an archive slot holds another one (ERROR_FILE_NOT_FOUND)</span>
