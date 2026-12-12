@@ -51,15 +51,22 @@ the most are refused **by name** rather than by symptom:
                                 The finding names the stranded fields.
     evidence-mismatched-script  the `Script:` a block names is not the script its
                                 command runs, or is not a path the diff touches.
-                                The finding names both scripts.
+                                The finding names both scripts. An
+                                `Attack command:` whose tokenizer-visible script
+                                is outside the changed set — including an
+                                absolute or `..`-escaping path — is refused by
+                                the same code before an adjudication item is
+                                built (2026-12-11).
 
 The watchdog **runs** the declared commands, so a proof is a measurement, not a
 claim: `--self-test` must exit 0 and print an assertion count or a planted-defect
 line; `--replay` must pass against a fixture whose own `source` names where the
 rows came from; the script must declare `BINDINGS` and `--check-bindings` must
-pass; the header must carry an origin and an age. The adversarial block is a
-judgement no script can settle, so it is sent to `agy` — batched with every other
-ambiguous item on the same card into **one** content-addressed call.
+pass; the header must carry an origin and an age. What no script can settle about
+an adversarial block — whether the output is what the command observed, and did
+the attack force the named change — is sent to `agy`, batched with every other
+ambiguous item on the same card into **one** content-addressed call; only the
+consistency a tokenizer can decide is refused by name first.
 
 Fail closed. An unreachable, throttled or slow adjudicator is
 `adjudicator-unavailable` and never a pass. That makes `agy` a named single point
@@ -656,7 +663,43 @@ def check_deterministic(block: dict, root: Path, run=run_command,
     return findings, evidence
 
 
-def check_adversarial(block: dict) -> tuple[list, dict]:
+def _token_is_outside(token: str) -> bool:
+    """A path token that resolves outside the repository the diff names."""
+    return (token.startswith("/") or token.startswith("~")
+            or any(part == ".." for part in token.split("/")))
+
+
+def attack_script_problems(command: str, changed: list[str]) -> list[str]:
+    """The scripts a command runs that the changed set does not name.
+
+    The adversarial side of `evidence-mismatched-script`, over the same
+    tokenizer as the deterministic side (`executed_scripts`), so a script
+    named in a shell comment is not a match. A token that resolves outside
+    the repository (absolute, `~`, or `..`-escaping) never matches: the diff
+    speaks repo-relative paths, and an ephemeral `/tmp` script is evidence
+    nobody provided. A bare module name (`python3 -m pytest`) proves nothing
+    either way and is left undecided. An empty answer means the command ran
+    no script this checker can see — which is not a match either: the block
+    goes to the adjudicator as before.
+    """
+    norms = {path.replace("\\", "/").lstrip("./") for path in changed}
+    problems: list[str] = []
+    for script in dict.fromkeys(executed_scripts(command)):
+        token = script.replace("\\", "/")
+        if _token_is_outside(token):
+            problems.append(script)
+            continue
+        if "/" not in token and not token.endswith(".py"):
+            continue                     # a module name, not a path
+        hit = any(token == path or token.endswith("/" + path)
+                  or path.endswith("/" + token) for path in norms)
+        if not hit:
+            problems.append(script)
+    return problems
+
+
+def check_adversarial(block: dict,
+                      changed: list[str] | None = None) -> tuple[list, dict]:
     findings = []
     for key, minimum in ATTACK_MIN.items():
         value = (block.get(key) or "").strip()
@@ -666,6 +709,18 @@ def check_adversarial(block: dict) -> tuple[list, dict]:
             findings.append(finding(code,
                                     f"`{key.title()}:` is missing, a placeholder, "
                                     f"or shorter than {minimum} characters"))
+    command = (block.get("attack command") or "").strip()
+    if changed is not None and command:
+        wrong = attack_script_problems(command, changed)
+        if wrong:
+            detail = (f"`Attack command:` runs {', '.join(wrong)}, which is not "
+                      f"a path this change touches "
+                      f"({', '.join(sorted(changed)[:6]) or 'no changed path'})")
+            if any(_token_is_outside(path.replace("\\", "/")) for path in wrong):
+                detail += ("; an absolute or ..-escaping path resolves outside "
+                           "the repository the diff names")
+            findings.append(finding("evidence-mismatched-script", detail,
+                                    ", ".join(wrong)))
     return findings, {"block": block}
 
 
@@ -802,7 +857,7 @@ def assess(*, scope: str, subject: str, body: str, changed: list[str],
                                     "a capability script was touched and no "
                                     "attack block records one"))
         for block in parsed["adversarial"]:
-            problems, evidence = check_adversarial(block)
+            problems, evidence = check_adversarial(block, changed)
             findings.extend(problems)
             proofs["adversarial"].append({**evidence, "ok": not problems})
             if not problems:
@@ -819,7 +874,7 @@ def assess(*, scope: str, subject: str, body: str, changed: list[str],
             not_applicable = na
     elif plan:
         for block in parsed["adversarial"]:
-            problems, evidence = check_adversarial(block)
+            problems, evidence = check_adversarial(block, changed)
             findings.extend(problems)
             proofs["adversarial"].append({**evidence, "ok": not problems})
             if not problems:
@@ -1462,6 +1517,75 @@ def self_test(quiet: bool = False) -> int:
                               ["testing/demo.py"], tree["root"], FakeAdjudicator())
         check("an attack without observed output blocks",
               "adversarial-attack-output-empty" in codes(doc["findings"]))
+
+        # The adversarial pre-filter (2026-12-11): ten of the eleven cached
+        # UNDECIDED rulings over 2026-12-05..11 were adversarial items, and four
+        # state exactly what a path comparison decides. A command that proves a
+        # different script is refused by name, before an adjudication item exists.
+        fake = FakeAdjudicator()
+        wrong_command = ADVERSARIAL_BLOCK.replace(
+            "Attack command: python3 testing/demo.py --replay testing/fixtures/demo.json",
+            "Attack command: python3 lab/voice/echo.py --replay testing/fixtures/demo.json")
+        doc = _assess_fixture(deterministic_block() + "\n" + wrong_command,
+                              ["testing/demo.py"], tree["root"], fake)
+        check("an attack proving another script is evidence-mismatched-script",
+              "evidence-mismatched-script" in codes(doc["findings"]),
+              json.dumps(codes(doc["findings"])))
+        check("the mismatched attack adds zero adjudication items",
+              doc["verdict"] == "blocked" and doc["adjudication"]["items"] == 0
+              and not fake.requests,
+              json.dumps(doc["adjudication"]))
+        commented_attack = wrong_command.replace(
+            "--replay testing/fixtures/demo.json",
+            "--replay testing/fixtures/demo.json # testing/demo.py")
+        doc = _assess_fixture(deterministic_block() + "\n" + commented_attack,
+                              ["testing/demo.py"], tree["root"], FakeAdjudicator())
+        check("a comment naming the changed script does not launder the attack",
+              "evidence-mismatched-script" in codes(doc["findings"]),
+              json.dumps(codes(doc["findings"])))
+        tmp_attack = ADVERSARIAL_BLOCK.replace(
+            "Attack command: python3 testing/demo.py --replay testing/fixtures/demo.json",
+            "Attack command: python3 /tmp/ephemeral-attack.py --self-test")
+        doc = _assess_fixture(deterministic_block() + "\n" + tmp_attack,
+                              ["testing/demo.py"], tree["root"], FakeAdjudicator())
+        check("an attack invoking an ephemeral /tmp script is refused by name",
+              "evidence-mismatched-script" in codes(doc["findings"]),
+              json.dumps(codes(doc["findings"])))
+        check("attack_script_problems reads paths, not substrings",
+              attack_script_problems("python3 testing/demo.py --x",
+                                     ["testing/demo.py"]) == []
+              and attack_script_problems("python3 lab/voice/echo.py",
+                                         ["testing/demo.py"]) == ["lab/voice/echo.py"]
+              and attack_script_problems("cd testing && python3 demo.py",
+                                         ["testing/demo.py"]) == []
+              and attack_script_problems("python3 -m pytest -q",
+                                         ["testing/demo.py"]) == []
+              and attack_script_problems("python3 /tmp/x.py", ["x.py"])
+              == ["/tmp/x.py"],
+              json.dumps([attack_script_problems(c, ["testing/demo.py"])
+                          for c in ("python3 testing/demo.py --x",
+                                    "python3 lab/voice/echo.py",
+                                    "cd testing && python3 demo.py",
+                                    "python3 -m pytest -q")]))
+        fake = FakeAdjudicator()
+        doc = _assess_fixture(deterministic_block() + "\n" + ADVERSARIAL_BLOCK,
+                              ["testing/demo.py"], tree["root"], fake)
+        check("an attack whose command runs the changed script still goes to agy",
+              "evidence-mismatched-script" not in codes(doc["findings"])
+              and len(fake.requests) == 1
+              and fake.requests[0]["items"][0]["id"].startswith("adversarial:"),
+              json.dumps(codes(doc["findings"])))
+        fake = FakeAdjudicator()
+        module_attack = ADVERSARIAL_BLOCK.replace(
+            "Attack command: python3 testing/demo.py --replay testing/fixtures/demo.json",
+            "Attack command: python3 -m pytest -q")
+        doc = _assess_fixture(deterministic_block() + "\n" + module_attack,
+                              ["testing/demo.py"], tree["root"], fake)
+        check("a module invocation decides nothing and still goes to agy",
+              "evidence-mismatched-script" not in codes(doc["findings"])
+              and len(fake.requests) == 1,
+              json.dumps(codes(doc["findings"])))
+
         doc = _assess_fixture(deterministic_block(), ["testing/demo.py"],
                               tree["root"], FakeAdjudicator())
         check("a proof with no attack blocks",
