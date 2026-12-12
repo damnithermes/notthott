@@ -67,7 +67,8 @@ a plausible guess — `testing/numbers_gate.py` goes red on a number no row
 of the pinned build carries.
 
 The Wowhead MCP is a verification oracle with an hourly quota, never a runtime
-source. Needing it at answer time means a capability row or a data row is
+source — `testing/no_model_gate.py` refuses a network client or an unproved
+dispatch in the served loop, so no external oracle can be a runtime source there. Needing it at answer time means a capability row or a data row is
 missing — card it. Resolve database paths through `db_paths.py`, never by
 globbing `databases/*.db`.
 
