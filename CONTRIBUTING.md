@@ -180,7 +180,9 @@ after it merged.
   its own `changelog.d/<card>-<slug>.md`, so the one file every card used to
   append to is gone (see *The card template*).
 - **A lane never walks on another lane's branch.** No rebasing, force-pushing or
-  resetting a branch this card did not create. If a card needs an unmerged
+  resetting a branch this card did not create (convention: no gate reads git
+  history to catch a rebase, force-push, or reset; dispatch discipline, not a
+  gated rule). If a card needs an unmerged
   change, it is gated by a parent card link, never by stacking on that branch.
   Stacked branches also die at the squash merge: rebasing three of them through
   one merge is where conflicts get resolved by whoever pushes last.
