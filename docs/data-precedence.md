@@ -175,9 +175,9 @@ this field's rank, highest first; **note** carries the measured evidence and any
 | `set.bonuses` | set-page | no | no | yes | no | kb | kb>void | `census:ItemSetSpell` holds 1,505 rows and no reader reads it, and the server has 0 rows; the 1,505 `db2_item_set_spells` threshold rows answer, and 1,496 name their spell (the rest print the spell id). |
 | `item.wowhead` | item-page, item-tooltip | no | no | yes | no | kb | kb>void | A URL the KB records; no client table carries it. |
 | `item.source_summary` | item-page | no | yes | yes | yes | kb | server>kb | reason: the summary is composed from `item_sources`, which the KB builds from loot tables; the server owns the facts behind it (see `source.drop`). |
-| `source.drop` | item-page, npc-page | no | yes | yes | no | kb | server>kb>void | reason: measured 2026-12-06 by `wow-sync/router/scripts/loot_vendor_diff.py`: 24,587 of the KB's 24,649 pairs (99.75%) exist in the dump after reference expansion, 62 are KB-only, 1,565,737 server pairs (over 4,951 items) are unindexed, and the KB has no `QuestRequired`, count or comment column. Flip card t_45b3baa1. |
-| `source.chance` | item-page, npc-page | no | yes | yes | no | kb | server>kb>void | reason: chance is a column of the same server rows the KB copies; no separate chance diff has run. |
-| `source.vendor` | item-page, npc-page | no | yes | yes | no | kb | server>kb>void | reason: measured 2026-12-06 by the same tool: 12,065 of 12,551 KB pairs (96.13%) exist in `npc_vendor`, 486 are KB-only, 38,349 server pairs (over 12,529 items) are unindexed, and the KB carries no `maxcount`, `incrtime` or `ExtendedCost`. Flip card t_45b3baa1. |
+| `source.drop` | item-page, npc-page | no | yes | yes | no | kb | server>kb>void | reason: the flip's indexing work landed on card #231: `loot_vendor_diff.py --export` writes `index.json` beside the diff document, indexing every server drop pair — the 1,565,737 the KB never held included — with the chance drawn by its group semantics, the KB's displaced percentages (1,526 pairs) kept in `stale`, and the `QuestRequired`, count and comment columns recorded per row. Measured 2026-12-06, re-measured 2026-12-12 on the same pin: 24,587 of the KB's 24,649 pairs (99.75%) exist in the dump after reference expansion, 62 are KB-only. The page still draws the KB's rows until the read model consumes the index. |
+| `source.chance` | item-page, npc-page | no | yes | yes | no | kb | server>kb>void | reason: the 2026-12-06 re-measurement ran the chance diff: 8,831 KB chances equal a server row, 15,696 are the KB's own arithmetic (`creature chance / rows in the reference group`, 14,230 reproduce exactly), 60 agree with nothing. Card #231's index draws the server's chance with those group semantics and keeps each displaced KB percentage in `stale`; the page still draws the KB's number until the read model consumes the index. |
+| `source.vendor` | item-page, npc-page | no | yes | yes | no | kb | server>kb>void | reason: card #231's index carries every `npc_vendor` row — the 38,349 server pairs the KB never indexed included — with the `maxcount` (1,709 rows), `incrtime` (1,676) and `ExtendedCost` (17,640) columns the KB has no counterpart for, beside `type`. Measured 2026-12-06: 12,065 of 12,551 KB pairs (96.13%) exist in `npc_vendor`, 486 are KB-only. The page still draws the KB's rows until the read model consumes the index. |
 | `source.quest` | item-page | partial | yes | yes | no | kb | server>kb>void | reason: the KB's quest rows come from loot rows with a non-negative chance, so quest-only rows (`chance < 0`) are discarded (card t_bcbc8fbd). 897 of 2,837 quest-objective items (31.6%) have any source row. A builder defect under a server-owned field, not a ladder disagreement. |
 | `source.object` | item-page | partial | yes | yes | no | kb | server>kb>void | reason: gameobject loot lives on the server (`gameobject_loot_template`); the KB's 12,267 rows have not been diffed. |
 | `source.container` | item-page | no | yes | yes | no | kb | server>kb>void | reason: 4,046 KB rows; `item_loot_template` has not been diffed. |
@@ -336,7 +336,12 @@ expansion runs in CI without the 600 MB dump; the numbers below come from the re
 dump, which is the only thing that can answer this question. An `--export` run
 writes the same document under `wow-sync/databases/server-loot/`, in a directory
 keyed by the dump's stem and sha256 and gitignored: reproducible from the dump in
-one command, never carried in a checkout.
+one command, never carried in a checkout. The same run writes `index.json` beside
+it — the flip's indexed rows (card #231): every server drop pair by item and by
+NPC with the chance drawn by its group semantics, the KB's displaced percentages
+kept in `stale`, the quest-only, count and comment columns recorded, and every
+vendor pair with its stock columns. `--check` byte-compares the index as well as
+the document.
 
 ### Drops: the pairs agree, the coverage does not
 
@@ -363,7 +368,9 @@ Fifteen KB NPCs have no pair in the loot table at all (314, 412, 572, 583, 643,
 698, …), and the KB's 4,002 world-drop rows are one aggregate per item ("19
 creatures"), which no server pair can match. The ladder's answer for a drop is the
 server row; migrating means indexing 1.57 million pairs the KB never had, not
-correcting the 62.
+correcting the 62 — card #231 landed that indexing: the 2026-12-12 re-export
+indexes 1,591,542 rows over the same 1,590,324 pairs, 7,778 items and 4,275
+creatures, with 1,526 pairs carrying the KB's displaced percentage in `stale`.
 
 ### Chance: copied for one agreeing pair in three, derived for the rest
 
@@ -383,9 +390,10 @@ source.chance · 2624/2718 · "?" · 0.450 (kb) · 90 (server) · differ
 A reference row's `Chance` is the group's share, so the per-item chance is the
 creature row's chance divided by the rows in that reference group. The KB computed
 that number rather than copying a column, which is why the `source.chance` row's
-note is wrong: a flip must draw the server's `Chance` with its group semantics and
-keep the KB's derived percentage in `stale`, the way the quest facts keep a
-displaced description.
+note used to be wrong. Card #231 landed the fix the note owed: the flip's index
+draws the server's `Chance` with those group semantics and keeps the KB's derived
+percentage in `stale` wherever it agrees with neither a server row nor a group
+derivation, the way the quest facts keep a displaced description.
 
 ### Fields the KB has no column for
 
@@ -398,8 +406,10 @@ displaced description.
 The upstream comment is the dump's own provenance: `VMaNGOS 1.12` on 236,928 rows,
 `quest item of the creature query (drop not seen in the sniffs)` on 386, the
 Captain Truman copy note on 122, and sniff counts (`sniff: 1 of 2 kills`, and 20
-more wordings) on the rest. A flip that moves only the pair list leaves all three
-unrecorded.
+more wordings) on the rest. A flip that moves only the pair list would leave all
+three unrecorded; card #231's index records all three per row — the quest-only
+flag, the count where it is not 1/1, and the comment — beside the vendor side's
+`maxcount`, `incrtime` and `ExtendedCost`.
 
 ### Vendor stock: agreement on the KB's own rows, a large unindexed rest
 
@@ -472,13 +482,16 @@ tier, and the two rows where a higher tier can answer carry the reason.
 
 ## What the diff report orders next
 
-1. **Drops and vendor stock from the server dump.** The extractor exists
-   (`wow-sync/router/scripts/loot_vendor_diff.py`) and the measurement is in this
-   document: the pairs agree (24,587 of 24,649 on drops, 12,065 of 12,551 on
-   vendor stock), but the dump holds 1,565,737 drop pairs and 38,349 vendor pairs
-   the KB never indexed, the KB's chance is derived rather than copied, and the
-   quest-only and stock columns have no KB column at all. Flipping is that
-   indexing work, not a data correction; card t_45b3baa1 owns it.
+1. **Drops and vendor stock from the server dump — the index has landed.**
+   Card #231 carried the flip's indexing work: `loot_vendor_diff.py --export`
+   writes `index.json` beside the diff document, indexing every server drop pair
+   the KB never held (1,590,324 over 7,778 items and 4,275 creatures) and every
+   `npc_vendor` row (50,775), with the chance drawn by its group semantics, the
+   displaced KB percentages (1,526 pairs) in `stale`, and the quest-only, count,
+   comment and stock columns recorded. What remains is the read model consuming
+   the index — the page still draws the KB's rows — and correcting the KB-only
+   pairs the diff counts (62 drop, 486 vendor), which are builder defects, not
+   indexing work.
 2. **Numeric enums the client already carries**: required level, bind type, slot,
    class, speed, unique. Each is a display change (an id-to-sentence map for
    binding/slot/class, a new client cell for required level), not a data risk; the

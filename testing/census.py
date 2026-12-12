@@ -15,6 +15,14 @@ it does not try. It files one issue per *class* of failure — every instance of
 from two consecutive healthy runs, and creates at most three cards a day. It
 never dispatches, promotes, blocks or completes a card.
 
+A create call that returns is not a card created: the board is idempotent on
+the class key, so a re-detected class whose earlier card is *done* gets that
+card's id back (#417). Only a card carrying this run's id counts in
+`cards_created`; a done card holding the class key does not block the refile —
+a fresh card is filed under the run-scoped key `census:<case>:<class>#<run>`,
+because no CLI move reopens a done card — and a returned open card is reported
+as reused, never as created.
+
 A class is `(case, class)`: the gate case that failed (`links-resolve`,
 `gaps-matrix-agreement`, `age-arithmetic`) and the failure class the producer
 measured — the HTTP status a link answered, the refusal kind a route reported,
@@ -826,16 +834,49 @@ def today():
     return datetime.now().astimezone().date().isoformat()
 
 
+def run_scoped_key(key, run_id_value):
+    """The refile key for a class whose card is done (#417).
+
+    `census:<case>:<class>#<run>` collides with neither the class key nor
+    another run's refile, so the create call behind it always makes a card.
+    """
+    return f"{key}#{run_id_value}"
+
+
+def card_created_by(task, run_id_value):
+    """True when the task dict is a card this run's create call wrote (#417).
+
+    The board is idempotent on the key: an existing non-archived card comes
+    back whole on a hit, shaped exactly like a fresh create, so the return
+    value alone cannot say which happened. The card body census writes names
+    the run that filed it, so the run's own id inside the returned body is
+    the proof — a body carrying another run's id is an older card handed
+    back, whatever its status. A task with no readable body proves nothing
+    and counts as not created: an unprovable create is never reported as
+    work the board gained.
+    """
+    body = task.get("body") if isinstance(task, dict) else None
+    if not isinstance(body, str) or not body:
+        return False
+    return f"run `{run_id_value}`" in body
+
+
 def create_card(hermes, board, assignee, priority, group, issue, source,
                 run_id_value, key):
     """Create this class's card under the key the census computed for it.
 
     `key` is passed in, never rebuilt here: the card's idempotency key and the
     issue's identity are the same string, so a card can only carry a key the
-    census computed for a class it is filing (#97).
+    census computed for a class it is filing (#97) — or, for a refile after a
+    done card (#417), its run-scoped variant.
+
+    Returns the task dict the CLI printed. The return value is *not* a
+    creation: on an idempotency hit the board hands back an older card under
+    the same key, so callers prove the create with `card_created_by` (#417).
     """
-    if key != group.key:
-        raise Unreadable(f"card key {key!r} is not the class key {group.key!r}")
+    if key != group.key and key != run_scoped_key(group.key, run_id_value):
+        raise Unreadable(f"card key {key!r} is not the class key {group.key!r} "
+                         f"nor its run-scoped refile")
     command = [hermes, "kanban", "--board", board, "create",
                "--assignee", assignee, "--priority", str(priority),
                "--idempotency-key", key,
@@ -846,9 +887,14 @@ def create_card(hermes, board, assignee, priority, group, issue, source,
         raise Unreadable(f"hermes kanban create failed: "
                          f"{(done.stderr or done.stdout).strip()[:400]}")
     try:
-        return json.loads(done.stdout).get("id", "")
-    except ValueError:
-        return ""
+        task = json.loads(done.stdout)
+    except ValueError as exc:
+        raise Unreadable(f"hermes kanban create returned no readable task: "
+                         f"{done.stdout.strip()[:200]!r}") from exc
+    if not isinstance(task, dict) or not task.get("id"):
+        raise Unreadable(f"hermes kanban create returned no card id: "
+                         f"{done.stdout.strip()[:200]!r}")
+    return task
 
 
 def verify_card_keys(created, groups):
@@ -856,20 +902,119 @@ def verify_card_keys(created, groups):
 
     A card carrying a key the census never produces would look, on the next
     run, like a card nobody filed — the dedupe misses silently and the board
-    duplicates the work (#97).
+    duplicates the work (#97). The row's `key` is always the class key; a
+    run-scoped refile (#417) records its actual board key in `idempotency_key`
+    and is checked against the class it claims to serve.
     """
     expected = {group.key for group in groups}
     for row in created:
-        if row.get("key") not in expected:
+        key = row.get("key")
+        used = row.get("idempotency_key", key)
+        if key not in expected:
             raise Unreadable(
-                f"a card was created with key {row.get('key')!r}, which this run "
+                f"a card was created with key {key!r}, which this run "
                 f"did not compute; computed: {sorted(expected)}")
+        run = row.get("run", "")
+        if used != key and not (run and used == run_scoped_key(key, run)):
+            raise Unreadable(
+                f"a card filed for class {key!r} carries board key {used!r}, "
+                f"which is neither that key nor its run-scoped refile")
+
+
+def refuse_card(tracker, actions, issue, group, source, run, key, detail):
+    """Record a card the board refused; the filed issue keeps the record (#79).
+
+    The issue is filed and is the durable record; a board that refuses the
+    card must not erase that, and the refusal is part of the record a reader
+    needs.
+    """
+    actions.setdefault("card_errors", []).append(
+        {"key": key, "issue": issue["number"], "detail": detail})
+    tracker.comment(
+        issue["number"],
+        f"census: the card for this class was refused in run "
+        f"`{run}` — {detail}")
+    tracker.update(issue["number"], group, source, refused=detail)
+
+
+def file_card(tracker, args, cfg, group, issue, source, run, key,
+              created_today, actions):
+    """Create this class's card and record what the board actually did.
+
+    Every outcome lands in `actions`; the create's return value is never
+    trusted as a creation (#417), because the board is idempotent on the key
+    and hands an older card back on a hit. Only a task whose body carries
+    this run's id (`card_created_by`) is counted in `cards_created`. A done
+    card holding the class key triggers a refile under the run-scoped key —
+    the recorded choice, because no CLI move reopens a done card. An open
+    card holding the class key means the work is already on the board: it is
+    reported as reused and commented on the issue, never counted.
+    """
+    try:
+        task = create_card(args.hermes, cfg.board, cfg.assignee,
+                           cfg.card_priority, group, issue, source,
+                           run, key)
+    except Unreadable as exc:
+        refuse_card(tracker, actions, issue, group, source, run, key,
+                    str(exc))
+        return
+    if card_created_by(task, run):
+        # The create wrote this card: the board gained work, the count is
+        # honest.
+        created_today.append(key)
+        actions["cards_created"].append(
+            {"key": key, "issue": issue["number"],
+             "card": task.get("id", ""), "idempotency_key": key,
+             "run": run})
+        return
+    if task.get("status") == "done":
+        # #417: a re-detected class whose earlier card is done gets that
+        # card back instead of a new one. Refile under a run-scoped key,
+        # which collides with no earlier card.
+        scoped = run_scoped_key(key, run)
+        replaced = task.get("id", "")
+        try:
+            task = create_card(args.hermes, cfg.board, cfg.assignee,
+                               cfg.card_priority, group, issue, source,
+                               run, scoped)
+        except Unreadable as exc:
+            refuse_card(tracker, actions, issue, group, source, run, key,
+                        str(exc))
+            return
+        if card_created_by(task, run):
+            created_today.append(scoped)
+            actions["cards_created"].append(
+                {"key": key, "issue": issue["number"],
+                 "card": task.get("id", ""), "idempotency_key": scoped,
+                 "run": run, "replaces": replaced})
+        else:
+            # Only a reused --run-id could land here: a card under this
+            # run's scoped key that this run did not write. Count nothing,
+            # claim nothing.
+            actions.setdefault("cards_reused", []).append(
+                {"key": key, "issue": issue["number"],
+                 "card": task.get("id", ""),
+                 "status": task.get("status", "")})
+        return
+    # An open card already holds the class key: the work is on the board.
+    # Nothing was created, so nothing is counted — say so instead of
+    # claiming the board gained work it did not (#417).
+    actions.setdefault("cards_reused", []).append(
+        {"key": key, "issue": issue["number"],
+         "card": task.get("id", ""),
+         "status": task.get("status", "")})
+    tracker.comment(
+        issue["number"],
+        f"census: the card for this class is already open "
+        f"({task.get('id', '?')}, {task.get('status', '?')}) — "
+        f"no card was created in run `{run}` (#417).")
 
 
 def apply(state, findings, source, healthy, args, cfg) -> dict:
     """File, comment, close and create cards; return the actions and exit code."""
     actions = {"filed": [], "already_open": [], "updated": [], "closed": [],
-               "cards_created": [], "card_cap_reached": [], "card_errors": []}
+               "cards_created": [], "cards_reused": [],
+               "card_cap_reached": [], "card_errors": []}
     run = args.run_id
     groups = group_findings(findings)
     tracker = None
@@ -907,26 +1052,8 @@ def apply(state, findings, source, healthy, args, cfg) -> dict:
             open_issues[key] = issue
             created_today = state.document["cards"].setdefault(today(), [])
             if len(created_today) < cfg.card_cap:
-                try:
-                    card = create_card(args.hermes, cfg.board, cfg.assignee,
-                                       cfg.card_priority, group, issue, source,
-                                       run, key)
-                except Unreadable as exc:
-                    # The issue is filed and is the durable record; a board that
-                    # refuses the card must not erase that, and the refusal is
-                    # part of the record a reader needs (#79).
-                    detail = str(exc)
-                    actions.setdefault("card_errors", []).append(
-                        {"key": key, "issue": issue["number"], "detail": detail})
-                    tracker.comment(
-                        issue["number"],
-                        f"census: the card for this class was refused in run "
-                        f"`{run}` — {detail}")
-                    tracker.update(issue["number"], group, source, refused=detail)
-                else:
-                    created_today.append(key)
-                    actions["cards_created"].append(
-                        {"key": key, "issue": issue["number"], "card": card})
+                file_card(tracker, args, cfg, group, issue, source, run, key,
+                          created_today, actions)
             else:
                 actions["card_cap_reached"].append(
                     {"key": key, "issue": issue["number"]})
@@ -1073,6 +1200,9 @@ def human_report(mode, source, findings, healthy, actions, notes, crashed=False)
                  f"{len(actions['already_open'])} already open, "
                  f"{len(actions['closed'])} closed, "
                  f"{len(actions['cards_created'])} card(s) created")
+        reused = len(actions.get("cards_reused", []))
+        if reused:
+            head += f", {reused} card(s) already open"
     lines.append(head)
     for group in groups:
         lines.append(f"  {group.key}  {len(group.instances)} instance(s)")
@@ -1082,6 +1212,12 @@ def human_report(mode, source, findings, healthy, actions, notes, crashed=False)
                 lines.append(f"        {line}")
     for row in actions.get("card_cap_reached", []):
         lines.append(f"  card cap reached: #{row['issue']} ({row['key']})")
+    # A card the board handed back instead of making (#417): the issue is
+    # filed, the work is already on the board, and the run created nothing.
+    for row in actions.get("cards_reused", []):
+        lines.append(f"  card already open: #{row['issue']} ({row['key']}) — "
+                     f"{row.get('card', '?')} ({row.get('status', '?')}) "
+                     f"holds the class key; nothing was created")
     # A refused card is a finding the census already knows about (#79): the
     # report is what cron delivers, so the reason has to travel in it.
     for row in actions.get("card_errors", []):
@@ -1186,7 +1322,14 @@ sys.exit(f"fake gh: unhandled {args}")
 '''
 
 FAKE_HERMES = '''#!/usr/bin/env python3
-"""A `hermes kanban` shaped like the create call census makes."""
+"""A `hermes kanban` shaped like the create call census makes.
+
+The real CLI prints the whole task dict on create, and on an idempotency hit
+it hands the existing card's dict back — done card included (#417) — shaped
+exactly like a fresh create. So the fake returns {id, title, body, status}
+on both paths and never a bare id: the census proves its creates from the
+returned body, and that proof has to be testable.
+"""
 import json, os, sys
 from pathlib import Path
 store = Path(os.environ["CENSUS_FAKE_HERMES_STORE"])
@@ -1194,17 +1337,24 @@ data = json.loads(store.read_text()) if store.is_file() else {"cards": []}
 args = sys.argv[1:]
 def flag(name, default=""):
     return args[args.index(name) + 1] if name in args else default
+def task_dict(card):
+    return {"id": card["id"], "title": card.get("title", ""),
+            "body": card.get("body", ""),
+            "status": card.get("status", "ready")}
 if "create" in args:
     refusal = os.environ.get("CENSUS_FAKE_HERMES_REFUSE", "")
     if refusal:
         sys.exit(refusal)
     key = flag("--idempotency-key")
     for card in data["cards"]:
-        if card["idempotency_key"] == key:
-            print(json.dumps({"id": card["id"]})); sys.exit(0)
+        # The real lookup skips archived cards; anything else — ready,
+        # running, done — comes back whole instead of a new card (#417).
+        if card["idempotency_key"] == key and card.get("status") != "archived":
+            print(json.dumps(task_dict(card))); sys.exit(0)
     card = {"id": f"t_{len(data['cards']) + 1:08x}",
             "idempotency_key": key, "title": args[-1],
-            "body": sys.stdin.read() if "--body-file" in args else ""}
+            "body": sys.stdin.read() if "--body-file" in args else "",
+            "status": "ready"}
     data["cards"].append(card); store.write_text(json.dumps(data, indent=2))
     # The real CLI writes the card into the board database; a fake that only
     # wrote a JSON store could never move a fingerprint, and the refresh hook
@@ -1216,11 +1366,11 @@ if "create" in args:
         try:
             connection.execute(
                 "INSERT OR REPLACE INTO tasks (id, status, title) VALUES (?, ?, ?)",
-                (card["id"], "ready", card["title"]))
+                (card["id"], card["status"], card["title"]))
             connection.commit()
         finally:
             connection.close()
-    print(json.dumps({"id": card["id"]})); sys.exit(0)
+    print(json.dumps(task_dict(card))); sys.exit(0)
 sys.exit(f"fake hermes: unhandled {args}")
 '''
 
@@ -1439,6 +1589,69 @@ def self_test():
         bad_body = issue_body(group, "fixture://site", "r-test-1")
         check("the key in a body round-trips through the tracker's reader",
               KEY_RE.search(bad_body).group(1) == group.key, bad_body[:120])
+
+        # --------------------------------------------- #417: a done card holds
+        # the class key. The board is idempotent on the key, so the create call
+        # hands the done card back instead of making one. The run must not count
+        # that return as a creation, and it must not leave the re-detected class
+        # without a card. The recorded choice — no CLI move reopens a done card
+        # (promote is todo/blocked, reopen-review is review) — is to refile under
+        # a run-scoped key, which collides with no earlier card.
+        reset()
+        Path(os.environ["CENSUS_FAKE_GH_STORE"]).write_text(
+            json.dumps({"next": 250, "issues": []}))
+        Path(os.environ["CENSUS_FAKE_HERMES_STORE"]).write_text(json.dumps({
+            "cards": [{"id": "t_done417", "idempotency_key": group.key,
+                       "title": "census: links-resolve: 404 — 3 instances",
+                       "body": ("Filed by `testing/census.py` run `r-old` "
+                                "from fixture://site.\n\nRefs #1\n"),
+                       "status": "done"}]}))
+        actions = run(planted, run="r-417-1", source="fixture://site")
+        created = actions["cards_created"]
+        check("a done card holding the class key is not counted as created (#417)",
+              all(row["card"] != "t_done417" for row in created), created)
+        check("the re-detected class is refiled under a run-scoped key (#417)",
+              len(created) == 1
+              and created[0]["key"] == group.key
+              and created[0]["idempotency_key"]
+              == run_scoped_key(group.key, "r-417-1")
+              and created[0]["replaces"] == "t_done417",
+              created)
+        store_cards = cards()
+        check("the done card is left done and the refile is a fresh open card (#417)",
+              len(store_cards) == 2
+              and [c for c in store_cards if c["id"] == "t_done417"][0]["status"]
+              == "done"
+              and [c for c in store_cards if c["id"] != "t_done417"][0]["status"]
+              == "ready",
+              store_cards)
+        report = human_report("live", "fixture://site", list(planted), True,
+                              actions, {})
+        check("the report counts the refiled card, not the done one (#417)",
+              "1 card(s) created" in report
+              and "card already open" not in report, report)
+
+        # An open card holding the class key means the work is already on the
+        # board: the run creates nothing, counts nothing, and says so on the
+        # issue instead of claiming the board gained work it did not (#417).
+        reset()
+        Path(os.environ["CENSUS_FAKE_GH_STORE"]).write_text(
+            json.dumps({"next": 260, "issues": []}))
+        Path(os.environ["CENSUS_FAKE_HERMES_STORE"]).write_text(json.dumps({
+            "cards": [{"id": "t_open417", "idempotency_key": group.key,
+                       "title": "census: links-resolve: 404 — 3 instances",
+                       "body": ("Filed by `testing/census.py` run `r-old` "
+                                "from fixture://site.\n\nRefs #1\n"),
+                       "status": "ready"}]}))
+        actions = run(planted, run="r-417-2", source="fixture://site")
+        check("an open card returned by the board is not counted as created (#417)",
+              not actions["cards_created"]
+              and len(actions["cards_reused"]) == 1
+              and actions["cards_reused"][0]["card"] == "t_open417",
+              actions)
+        check("the issue records that the card was already open (#417)",
+              any("already open" in c for row in issues()
+                  for c in row.get("comments", [])), issues())
 
         # ------------------------------- a legacy issue is claimed, not doubled
         reset()
