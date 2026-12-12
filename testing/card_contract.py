@@ -1107,13 +1107,15 @@ def self_test() -> int:
         return 1
     print("ok   canary unknown assignee on the board")
 
+    # The teammate plugin is uninstalled and the seats are profiles: `teammates`
+    # is no longer a lane anything can spawn, so a card left on it is stuck.
     lane = merge_case("", body=GOOD)
     lane["assignee"] = "teammates"
     result = audit([lane], primary=primary)
-    if any(f["kind"] == "unassignable" for f in result["fail"]):
-        print(f"FAIL canary teammates lane still fired: {json.dumps(result)}")
+    if not any(f["kind"] == "unassignable" for f in result["fail"]):
+        print(f"FAIL canary retired lane is refused: {json.dumps(result)}")
         return 1
-    print("ok   canary teammates lane accepted")
+    print("ok   canary retired teammates lane is refused")
 
     triaged = merge_case("", body=GOOD)
     triaged["assignee"] = "not-a-profile"
@@ -1153,7 +1155,7 @@ def self_test() -> int:
             con.execute("INSERT INTO tasks VALUES (?,?,?,?,?,?,?,?)",
                         (c["id"], c["title"], c["body"], c["status"],
                          c.get("workspace_kind", ""), c.get("workspace_path", ""),
-                         c.get("created_at", 0), c.get("assignee", "teammates")))
+                         c.get("created_at", 0), c.get("assignee", "default")))
             con.execute("INSERT INTO task_runs (task_id, summary) VALUES (?,?)",
                         (c["id"], c.get("summary", "")))
         con.commit()
