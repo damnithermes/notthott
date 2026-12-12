@@ -525,11 +525,43 @@ def p_ruleset_fingerprint_parity() -> dict:
     }
 
 
+def p_head_unfiltered() -> dict:
+    """A proved head the mirror has not fetched refuses as a visibility gap, not drift.
+
+    The mirror holds the merge commit but not the head, so every head-side digest
+    would read "absent" and the merge-resolution comparison would report a false
+    drift (24 "resolved-differently" paths where the true count is zero). The
+    gate must name the unresolvable sha instead with its own refusal code.
+    """
+    with tempfile.TemporaryDirectory(prefix="trustprobe-headless-") as tmp:
+        root, state, doc = _probe_repo(Path(tmp))
+        new = gt._commit(root, "docs/notes.md", "note\n", "docs change")
+        unfetched_head = "f2ed0450727d" + "0" * 28  # a proved head the mirror lacks
+        runs = {unfetched_head: [{"name": n, "conclusion": "success"}
+                                 for n in gt.REQUIRED_CHECKS]}
+        pulls = {new: [{"merged_at": "2026-12-12T00:50:00Z", "number": 437,
+                        "head": {"sha": unfetched_head}, "base": {"ref": "main"}}]}
+        try:
+            gt.verify(root, doc, state,
+                      api=gt.FakeApi(main=new, ruleset="c" * 64,
+                                    pulls=pulls, runs=runs),
+                      check_timer=False)
+            got = "ok"
+        except gt.Refusal as exc:
+            got = exc.code
+    return probe("P16-head-unfiltered",
+                 "a proved head the mirror has not fetched yet",
+                 "the gate names the unresolvable sha as a visibility gap, "
+                 "never trust-root-merge-resolution",
+                 got, "trust-root-head-unfiltered")
+
+
 PROBES = (p_empty_pins, p_absent_bytes, p_null_ruleset, p_version_rollback,
           p_stale_pin, p_audit_tamper, p_clear_without_reason, p_write_retired,
           p_kit_pinned, p_base_ref, p_gatekeeper_digest, p_pin_verifies_first,
           p_replace_object, p_self_approval, p_gatekeeper_privileged,
-          p_latch_unwritable, p_live_verify, p_timer_alive, p_ruleset_fingerprint_parity)
+          p_latch_unwritable, p_live_verify, p_timer_alive,
+          p_ruleset_fingerprint_parity, p_head_unfiltered)
 
 
 # --- provenance, replay, bindings ---------------------------------------------
