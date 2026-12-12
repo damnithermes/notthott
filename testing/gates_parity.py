@@ -83,6 +83,12 @@ ADDITIONS = {
         "2026-12-11: card t_6a863080 — the exploration capture lane was added "
         "to the registry with no ci.yml step (the pinned highway --full witness "
         "runs the registry), so it is a permitted addition to the frozen fixture"),
+    "provenance-recorded-sha256-verified-against-the-real-export": (
+        "2026-12-11: card t_70ec33f9 (#428) — the recorded-sha256-vs-export "
+        "provenance lane was added to the registry with no ci.yml step: the "
+        "data-accuracy invocation is deferred to its own card against ci.yml "
+        "(owned by the parent card), and the pinned highway --full witness "
+        "runs the registry, so this is a permitted addition to the frozen fixture"),
 }
 
 # The grouped / witness commands, pinned command for command. The shared receipt
@@ -115,7 +121,15 @@ CONTRACT_WITNESS_LANES = frozenset({
     "contract-independent-sqlite-anchor",
     "contract-absence-evidence",
 })
-WITNESS_LANES = frozenset({COMMIT_IDENTITY_LANE, EXPLORATION_LANE}
+# The recorded-sha256-vs-export provenance lane (card t_70ec33f9, #428) ships
+# no per-lane step yet: the data-accuracy `--exports` invocation is deferred to
+# a follow-up card against ci.yml, and the lane reads the runner's host install
+# ($HOME/notthott) and the pinned export cache ($HOME/.cache/notthott/avatars/tables)
+# by host path, the same convention the contract staging step uses. Until the
+# step lands, the pinned --full witness is what executes it; a workflow that
+# drops the witness still refuses this lane by name.
+PROVENANCE_EXPORT_LANE = "provenance-recorded-sha256-verified-against-the-real-export"
+WITNESS_LANES = frozenset({COMMIT_IDENTITY_LANE, EXPLORATION_LANE, PROVENANCE_EXPORT_LANE}
                           | set(CONTRACT_WITNESS_LANES))
 
 LANE_STATUSES = {"pass", "cached", "skip", "fail", "timeout", "crash"}

@@ -9,15 +9,15 @@
    }
   },
   "gates-enforcer-lanes.patch": {
-   "patch_sha256": "1e3b4e8b21baa6daea983d5074de188073bcc304be5e4e9294dd77037ceb2026",
+   "patch_sha256": "d467ef7717af71400737cc602ed8beb60efbc1b2bb8a139b1da6f1dc2372b731",
    "targets": {
-    "testing/gates.py": "25b4e09490188432a0f773749fb52424aeb8e6654d2ae1b14fcaa214da87a9a6"
+    "testing/gates.py": "37097238ba39d6eff3a1c052278f74a2e812b9678437364344c3561877ed5c49"
    }
   },
   "gates_parity-4job-shape.patch": {
-   "patch_sha256": "183c2c1fccebc7b09d5a2b8cd659b19832d798940c058d1017d3b8817248de15",
+   "patch_sha256": "9431c4863e5ece7ce22c0856afe00ed058458d875b33955789f408c2d4d4b0ab",
    "targets": {
-    "testing/gates_parity.py": "37ca07d021b056307abcaf29334e906528c6cbdd8b19237d77b746f70fdaf84f"
+    "testing/gates_parity.py": "6accea80a1d095e58f64de66e33482d6394279f2ba8204b014ed1c0f38c06042"
    }
   },
   "hand_step_ledger.patch": {
