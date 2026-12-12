@@ -226,7 +226,8 @@ materialised from — the dispatcher cuts a worktree from the repo's current HEA
 not from the base the card names; `testing/card_contract.py` refuses a card that
 drops the line. `Data` names the paths the card reads but does
 not own: an absolute host path, or a repo-relative path that must exist inside
-the card's own workspace. The audit resolves each one and refuses the card when
+the card's own workspace — `testing/card_contract.py` refuses a card whose
+declared `Data` cannot be resolved there. The audit resolves each one and refuses the card when
 it cannot, because a worker that cannot reach its data should hear it from the
 audit, not from a traceback 0.28 s into the run. `Existing capability` is the
 line that stops a card from paying for work twice. `Evidence` is what the handoff
