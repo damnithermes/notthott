@@ -1,0 +1,141 @@
+[
+  {
+    "name": "green-thunderfury-vendor-charge",
+    "rows": [
+      {
+        "id": "gt1-d0f27557358295a1",
+        "page": "/item/19019",
+        "surface": "item-page",
+        "field": "item.buy_price",
+        "value": 1276777,
+        "tier": "client",
+        "client": {
+          "table": "ItemSparse",
+          "column": "BuyPrice",
+          "key": 19019,
+          "build": "1.60.1.71139",
+          "query": "SELECT BuyPrice FROM ItemSparse WHERE ID = 19019"
+        },
+        "confirmed": {
+          "by": {
+            "name": "Test Pilot",
+            "class": "Mage",
+            "race": "Gnome",
+            "ruleset": "Normal"
+          },
+          "at": "2026-12-02T00:00:00Z",
+          "how": "vendor-window",
+          "evidence": "character:test-pilot@2026-12-02T00:00:00Z",
+          "attribution": "Test Pilot (fixture)"
+        },
+        "renders": {
+          "section": "From the game client",
+          "formatter": "copper"
+        }
+      }
+    ],
+    "expect": {
+      "rows": [
+        {
+          "verdict": "admitted",
+          "expect": "127g 67s 77c"
+        }
+      ]
+    }
+  },
+  {
+    "name": "refused-contradicts-client",
+    "rows": [
+      {
+        "id": "gt1-fe2aba4a907004f0",
+        "page": "/item/19019",
+        "surface": "item-page",
+        "field": "item.buy_price",
+        "value": 1276776,
+        "tier": "client",
+        "client": {
+          "table": "ItemSparse",
+          "column": "BuyPrice",
+          "key": 19019,
+          "build": "1.60.1.71139",
+          "query": "SELECT BuyPrice FROM ItemSparse WHERE ID = 19019"
+        },
+        "confirmed": {
+          "by": {
+            "name": "Off By One",
+            "class": "Warrior",
+            "race": "Orc",
+            "ruleset": "Normal"
+          },
+          "at": "2026-12-02T00:00:00Z",
+          "how": "vendor-window",
+          "evidence": "character:off-by-one@2026-12-02T00:00:00Z",
+          "attribution": "Test Pilot (fixture)"
+        },
+        "renders": {
+          "section": "From the game client",
+          "formatter": "copper"
+        }
+      }
+    ],
+    "expect": {
+      "rows": [
+        {
+          "verdict": "refused",
+          "code": "contradicts-client",
+          "detail_contains": [
+            "1276776",
+            "1276777"
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "refused-not-rendered",
+    "rows": [
+      {
+        "id": "gt1-d0f27557358295a1",
+        "page": "/item/19019",
+        "surface": "item-page",
+        "field": "item.buy_price",
+        "value": 1276777,
+        "tier": "client",
+        "client": {
+          "table": "ItemSparse",
+          "column": "BuyPrice",
+          "key": 19019,
+          "build": "1.60.1.71139",
+          "query": "SELECT BuyPrice FROM ItemSparse WHERE ID = 19019"
+        },
+        "confirmed": {
+          "by": {
+            "name": "Wrong Notation",
+            "class": "Rogue",
+            "race": "Human",
+            "ruleset": "Normal"
+          },
+          "at": "2026-12-02T00:00:00Z",
+          "how": "vendor-window",
+          "evidence": "character:wrong-notation@2026-12-02T00:00:00Z",
+          "attribution": "Test Pilot (fixture)"
+        },
+        "renders": {
+          "section": "From the game client",
+          "formatter": "integer"
+        }
+      }
+    ],
+    "expect": {
+      "rows": [
+        {
+          "verdict": "refused",
+          "code": "not-rendered",
+          "detail_contains": [
+            "does not print"
+          ]
+        }
+      ]
+    }
+  }
+]
