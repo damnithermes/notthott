@@ -304,6 +304,18 @@ LANES = [
         'slow': False,
     },
     {
+        'id': 'provenance-recorded-sha256-verified-against-the-real-export',
+        'name': 'Provenance: recorded sha256 verified against the real export',
+        'cmd': 'python3 testing/provenance_gate.py --self-test\n'
+               'python3 testing/provenance_gate.py --root "$HOME/notthott" '
+               '--exports "$HOME/.cache/notthott/avatars/tables"',
+        'env': {},
+        'cwd': '.',
+        'inputs': ['testing/provenance_gate.py'],
+        'seal': True,
+        'slow': False,
+    },
+    {
         'id': 'serving-keep-alive-backlog-item-cache-visitor-address',
         'name': 'Serving: keep-alive, backlog, item cache, visitor address',
         'cmd': 'python testing/serve_gate.py --self-test\npython testing/serve_gate.py',
