@@ -1,0 +1,2 @@
+### Added
+- `docs/intent/1-0-bar.md`: the owner-approved 1.0 bar — the ask engine in 1.0 on vendored hassil templates, all 63 probes answered or full-rule refused, the design-audit work stream, one-RC release mechanics, and everything-provable-ships. Supersedes the engine-is-v1.1 clause and the two-RC definition with dated notes in `notthott-v1.0.md`, overrules the charter's default parity milestone, and carries a dated correction for the stale `t_a230b7de` pointers and 41/5 counts in the v1.0 baseline.
