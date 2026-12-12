@@ -1,5 +1,5 @@
 {
-  "about": "Every third-party file this project ships: the code under the roots in `scope` — a copy the site may import from vendor/, and the addon fork that leaves in a release zip — named with its version, licence and upstream, with every byte hashed. testing/vendor_gate.py fails when a file under a scope root is missing from here, when a sha256 does not match, when an entry names no version, licence or upstream, when the version an entry records cannot be read back from its `version_file`, when a fork records no upstream base, when a recorded clone's HEAD is not the commit recorded under `clones`, or when the licence is not one this project can carry inside an AGPL tree. Bytes the tree holds and never ships — lab/chat/mockups/framework/pico-2.1.1.min.css, the recorded CSS fallback — are deliberately outside the scope; vendor/README.md says why. python_module is what makes a vendored package importable from wow-site: the site's imports case allows stdlib, its own modules, and the names listed here.",
+  "about": "Every third-party file this project ships: the code under the roots in `scope` \u2014 a copy the site may import from vendor/, and the addon fork that leaves in a release zip \u2014 named with its version, licence and upstream, with every byte hashed. testing/vendor_gate.py fails when a file under a scope root is missing from here, when a sha256 does not match, when an entry names no version, licence or upstream, when the version an entry records cannot be read back from its `version_file`, when a fork records no upstream base, when a recorded clone's HEAD is not the commit recorded under `clones`, or when the licence is not one this project can carry inside an AGPL tree. Bytes the tree holds and never ships \u2014 lab/chat/mockups/framework/pico-2.1.1.min.css, the recorded CSS fallback \u2014 are deliberately outside the scope; vendor/README.md says why. python_module is what makes a vendored package importable from wow-site: the site's imports case allows stdlib, its own modules, and the names listed here.",
   "scope": [
     "vendor",
     "wow-character/router/notthott"
@@ -435,6 +435,647 @@
         {
           "path": "vendor/bootstrap/LICENSE",
           "sha256": "8c14611ae41ac6fd543c13349f22188eb12c69b3e59105c5eca3925a8e4eca3e"
+        }
+      ]
+    },
+    {
+      "name": "hassil",
+      "version": "3.13.1",
+      "licence": "Apache-2.0",
+      "upstream": "https://github.com/OHF-Voice/hassil",
+      "upstream_tag": "v3.13.1",
+      "upstream_commit": "413bb63aaa7ccb5700ef1015b279c21df6a02050",
+      "source_url": "https://files.pythonhosted.org/packages/34/27/d489cb29722fd39f9f87da3f0fd31c7b5735b9ba20136794a57e23326090/hassil-3.13.1.tar.gz",
+      "source_sha256": "b9b8369dee961b44dabf2adec83064971875fe0dfc070459ac001a78bdc2a994",
+      "python_module": "hassil",
+      "files": [
+        {
+          "path": "vendor/hassil/LICENSE.md",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "path": "vendor/hassil/__init__.py",
+          "sha256": "d8da4bec288d85e7d4e5727f1ec5848744d740e4052b909bd253e880ce8e1df6"
+        },
+        {
+          "path": "vendor/hassil/__main__.py",
+          "sha256": "ba8a1d4f054e9891540f1d87457a970ea7c9109fabb715765e860e2377ca895c"
+        },
+        {
+          "path": "vendor/hassil/_resources.py",
+          "sha256": "90c4927a19716ef0cf98a05328b24be10962461a355eb4c51aaec4dab465b33c"
+        },
+        {
+          "path": "vendor/hassil/errors.py",
+          "sha256": "97bea0fbe075cca11806cc49b98f2683d241252e4bf025c42f78615a8b03e698"
+        },
+        {
+          "path": "vendor/hassil/expression.py",
+          "sha256": "5fce77f091b96c90590aa5c847bdc66a87f4a71b4e400a5099406baa651a4298"
+        },
+        {
+          "path": "vendor/hassil/filter.py",
+          "sha256": "df0b3dd4ca6677019b2f473c64b976f9fd97b379d0bccaf6b1e43b6ae34b03dd"
+        },
+        {
+          "path": "vendor/hassil/fst.py",
+          "sha256": "eccd9301b866e593c476ee3731f73098c2e785e162bf992acbdb27ffc8ad8429"
+        },
+        {
+          "path": "vendor/hassil/intents.py",
+          "sha256": "8bdbf745c663262472e1d75a8cbb9a0ee2f779915561139d91fd5eff3454f697"
+        },
+        {
+          "path": "vendor/hassil/models.py",
+          "sha256": "b5a42e58b8961458883dbc71cbbbcf487ee3c3950cd67c82b15fb4d0b8c9cc74"
+        },
+        {
+          "path": "vendor/hassil/numbers.py",
+          "sha256": "f5328ef858e2411f41e0204aea399dbe328c4dd122e9495b523e2c5feca99e1e"
+        },
+        {
+          "path": "vendor/hassil/parse_expression.py",
+          "sha256": "ef4a92fb4fb4236b8141d967026072472a5277381c8862467f6b2bc1803025e3"
+        },
+        {
+          "path": "vendor/hassil/parser.py",
+          "sha256": "512e52470c2a3a7736060ad8013dcd179fdea05f952270084b332461526aee30"
+        },
+        {
+          "path": "vendor/hassil/py.typed",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "vendor/hassil/recognize.py",
+          "sha256": "706a7e1c6877e9cafc3532b2f5404a07e34bb4116c12a0565a1d73deab3d868e"
+        },
+        {
+          "path": "vendor/hassil/sample.py",
+          "sha256": "15f290d073f8d4d1f2efabf84f97b5e4b9863efa7de16058880cfb9a8b523495"
+        },
+        {
+          "path": "vendor/hassil/sample_template.py",
+          "sha256": "b7539920d6f1ae434854ac54f22b49391e40b7352d8ab09800e177f1f42531df"
+        },
+        {
+          "path": "vendor/hassil/string_matcher.py",
+          "sha256": "5010df5907a6bde3f33435ad866dba729c179494426743fa9ff9b84cc67696bc"
+        },
+        {
+          "path": "vendor/hassil/trie.py",
+          "sha256": "31ba56d471219af7224a2686d1b0135e49bfe922101e80eaf19f8439484d992f"
+        },
+        {
+          "path": "vendor/hassil/util.py",
+          "sha256": "4eb4bad1ac5a5bec42233fa699a74f1527b2d467587713f5f33c93a36ae677af"
+        },
+        {
+          "path": "vendor/hassil-3.13.1.dist-info/METADATA",
+          "sha256": "35b837295bdf01f44d25dddc372fcb3a6f3640e238814519430c6e1185232e06"
+        },
+        {
+          "path": "vendor/hassil-3.13.1.dist-info/RECORD",
+          "sha256": "97891241c9045110405b4bfcd709672f1e5b9ff78e3a0b066cb6d1c6d5d40205"
+        },
+        {
+          "path": "vendor/hassil-3.13.1.dist-info/WHEEL",
+          "sha256": "98e75747d0b7c0c568bfb71263c3d8f970b3a374a6996087bc642be5cb09a1aa"
+        },
+        {
+          "path": "vendor/hassil-3.13.1.dist-info/entry_points.txt",
+          "sha256": "465e8160feb46e84b9ef9abb4a8f4311a03ea39743b19716a3d5b625c92b4cfa"
+        },
+        {
+          "path": "vendor/hassil-3.13.1.dist-info/licenses/LICENSE.md",
+          "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+        },
+        {
+          "path": "vendor/hassil-3.13.1.dist-info/top_level.txt",
+          "sha256": "40f126488d6bad7d2c3293e2b7b95cdd62d9238da72c0e28b7b6f57c3545330f"
+        },
+        {
+          "path": "vendor/hassil-3.13.1.dist-info/zip-safe",
+          "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
+        }
+      ]
+    },
+    {
+      "name": "pyyaml",
+      "version": "6.0.4",
+      "licence": "MIT",
+      "upstream": "https://github.com/yaml/pyyaml",
+      "upstream_tag": "6.0.4",
+      "upstream_commit": "575f0e87bcc3b95f4df8da4aaddb0bef4e4553fc",
+      "source_url": "https://files.pythonhosted.org/packages/76/b8/c0b780928e2fb1c87e9e375818c6f121da2398b071012d1747be300b83f4/pyyaml-6.0.4.tar.gz",
+      "source_sha256": "e24bf71af8a432d7808fabff134d38dfe16d3cbb41f2873bb4b1e42422de0a1a",
+      "files": [
+        {
+          "path": "vendor/yaml/LICENSE",
+          "sha256": "8d3928f9dc4490fd635707cb88eb26bd764102a7282954307d3e5167a577e8a4"
+        },
+        {
+          "path": "vendor/yaml/__init__.py",
+          "sha256": "c3033ab8f4197fd044ed55d20afc3f45773c18afbf66d85e1997386a5c911a86"
+        },
+        {
+          "path": "vendor/yaml/composer.py",
+          "sha256": "fcaa37d16afa783594794a5ab94193dcb720f503c19ce3d59539c8311189f453"
+        },
+        {
+          "path": "vendor/yaml/constructor.py",
+          "sha256": "aaad544d91634d2c1b8b7d89642184829994ff429a5ea539b0911fa03d95d4c5"
+        },
+        {
+          "path": "vendor/yaml/cyaml.py",
+          "sha256": "e99ac01bd7c062f7557b614aff0d21997a06ed962ca185306a91bc0a20bbd87d"
+        },
+        {
+          "path": "vendor/yaml/dumper.py",
+          "sha256": "3cb72d66563064ba7b5e679477046ebf89d8399d940670c8532f3e94a7cb17ea"
+        },
+        {
+          "path": "vendor/yaml/emitter.py",
+          "sha256": "8e086d694ede170837d5b1b407b45979aff6f40762f422a65eafd08e04290a44"
+        },
+        {
+          "path": "vendor/yaml/error.py",
+          "sha256": "021f73fada072546c4f63f8cf18a7181244ce4280b09cc15cc980b2d1176171a"
+        },
+        {
+          "path": "vendor/yaml/events.py",
+          "sha256": "e74fd392c810884e2ea7e94aa3f57e9c1cbeb402319083d0c58e6a0e1282787c"
+        },
+        {
+          "path": "vendor/yaml/loader.py",
+          "sha256": "5156becc8aa6905482218abf3e04869b835226db4763645fff3438fdbd5f1cdd"
+        },
+        {
+          "path": "vendor/yaml/nodes.py",
+          "sha256": "80f28d8fca4a09d87677882bde021820d9cf39a3b11a12405226211919cf13ce"
+        },
+        {
+          "path": "vendor/yaml/parser.py",
+          "sha256": "8a55a9e6fbe0a07146cef3990c8b45a068c3e83e369e1959ad9ca30306b4a09a"
+        },
+        {
+          "path": "vendor/yaml/reader.py",
+          "sha256": "d1d9b38ab3a20c6e17a38d519ee412ecaf6b918df18c78956ac7c330d4ea08dc"
+        },
+        {
+          "path": "vendor/yaml/representer.py",
+          "sha256": "22e58ff9c016f6c1ca1274b4802a926bcf78935060e1c813c5a0f021c6d143e6"
+        },
+        {
+          "path": "vendor/yaml/resolver.py",
+          "sha256": "f4bf9561f9b89961f1503d558385fbae30d12bfed565de9bf76c33abb63620a6"
+        },
+        {
+          "path": "vendor/yaml/scanner.py",
+          "sha256": "60433788b652690c17710460da5d91e0c753d3318fd85f5e1e42862a71f25906"
+        },
+        {
+          "path": "vendor/yaml/serializer.py",
+          "sha256": "0a1b85826854d35863e31808f0668abfabdf33606e8f06bd8bb7761401e3edc0"
+        },
+        {
+          "path": "vendor/yaml/tokens.py",
+          "sha256": "953408cd2570f0c83dc2fe39f7e4e388e41eeb05738aa69196a5f6ffcf6ba79e"
+        }
+      ]
+    },
+    {
+      "name": "unicode-rbnf",
+      "version": "2.5.2",
+      "licence": "MIT",
+      "upstream": "https://github.com/rhasspy/unicode-rbnf",
+      "upstream_tag": "v2.5.2",
+      "upstream_commit": "038606f38e4e4f46b2aa8b215ad7dfbbe5736e98",
+      "source_url": "https://files.pythonhosted.org/packages/a8/d1/9525689eca5c731151e5b8505ed424bf94cb2114a7980a9e774208d46580/unicode_rbnf-2.5.2.tar.gz",
+      "source_sha256": "768546f4b0a866aef8ece83e1053e690636eae66284449757cec5b70b0284d37",
+      "files": [
+        {
+          "path": "vendor/unicode_rbnf/LICENSE.md",
+          "sha256": "13746d509d74e55ea2265fbef204bb7cdbf84a8315b0207e988326cb54387028"
+        },
+        {
+          "path": "vendor/unicode_rbnf/__init__.py",
+          "sha256": "2bb004bf0a45f14fc33d120dbfcb7552fcbf5c78fb84457d56c443a68ec7621a"
+        },
+        {
+          "path": "vendor/unicode_rbnf/__main__.py",
+          "sha256": "24a23f0d78473c99fc0f61499076e3552972dbd09006cdc9a23baf795dd30f46"
+        },
+        {
+          "path": "vendor/unicode_rbnf/decimal_format.py",
+          "sha256": "52152dd063019b668f064bcd94571170695544961368b04f33c91e918ab3b96b"
+        },
+        {
+          "path": "vendor/unicode_rbnf/engine.py",
+          "sha256": "6592d7232bf18bce317b8206f832a13c55c7a323d5da5aa89625e00c23d603e4"
+        },
+        {
+          "path": "vendor/unicode_rbnf/ordinals.xml",
+          "sha256": "1993669a0fcca8937a87413df0933d95a73b74816a782b6bf983be6739d15cec"
+        },
+        {
+          "path": "vendor/unicode_rbnf/plural_rules.py",
+          "sha256": "7eb9300fecbf892c029530d4d569080c05225072d78e5371e68def11fa6dd2aa"
+        },
+        {
+          "path": "vendor/unicode_rbnf/plurals.xml",
+          "sha256": "396b08d35a0cec276258fcd2fdc5bb0ee578b232058f91c54e76cc3009217fbd"
+        },
+        {
+          "path": "vendor/unicode_rbnf/py.typed",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/af.xml",
+          "sha256": "04905d52592c85767a6a5526f47b2a17aebc72e8889ebe29ef49686691a27251"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ak.xml",
+          "sha256": "edb43cbb2eef926c99bab2d236b0a87468033f0a69a931252104fa7524923bf7"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/am.xml",
+          "sha256": "e0467ef4602afc287422bc822d6254cffc637c0ffe6ec5006a0e4d25e5b29cc3"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ar.xml",
+          "sha256": "9de7551fd028052085c987c55bd90523b02990bc6d9b697e9fcf8a3656b6b0d9"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/az.xml",
+          "sha256": "d1fb9093ef0e1e01159e27be06ade36c17b3f5d25b7271226f392c84613113d6"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/be.xml",
+          "sha256": "a1bf0fe70ba2dc22c4459a76aa7c2511bbdb872ef89cf1c33638c84eb9cb982e"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/bg.xml",
+          "sha256": "a5e2be64a8d278c997fc41f00b42d093fa692cc1d423b0a1837fb9b5f8577ff9"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/bs.xml",
+          "sha256": "3e7e446161eff743ad67e1259a3986b921f3764c310df31beba122690e2fff53"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ca.xml",
+          "sha256": "6bae3f1733d5491233b469055cc68e3469a476e705b8a5386bb9e4dc33962ca5"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ccp.xml",
+          "sha256": "56ca42e253bba8e73181905cb7eeb9097db1eeeca2974557f119fc278a3b872f"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/chr.xml",
+          "sha256": "1cc411d25896f5770e2d1ab8668213fad6be92303739554317ac9eb74767bc3e"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/cs.xml",
+          "sha256": "7372a0883efd9c124a4e083be438b1b436298b81824d94b9bf33ee450c1e3215"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/cy.xml",
+          "sha256": "fab2dae5f18c35749ce4f09867133250bc91deba5db94fb78b63360a0dba5496"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/da.xml",
+          "sha256": "0070dd4ee4dc08e5a10a847aeb8f58a023554187bebf1720a2a94c392765f41e"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/de.xml",
+          "sha256": "84caf76fd3328d49cefe499c8abb2f23ee85db224d792c115391b52612f381a5"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/de_CH.xml",
+          "sha256": "3ef8784fbe85ef145af29d0e267adfd9353536b8e46876cbf639f3bd60ce971d"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ee.xml",
+          "sha256": "4d641c404e4ea6abfa755c57b8d1b625356e38a440b0cb8dd80d77e2a6a24744"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/el.xml",
+          "sha256": "2ff73d4da0b4f54a1c2d70b3463a8f59d9ce712d3b86a175cda706c69a50fb19"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/en.xml",
+          "sha256": "a8dbc0e11d5904a3c3672dfd3a0d1dbf6934e7c8419c20b06fb4ea166a19a822"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/en_001.xml",
+          "sha256": "27aa4198acfe74626eb24a30a2deac2df9a1314fd03224f5405c30bab374909b"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/en_IN.xml",
+          "sha256": "1ef5b69164f5fe8ecf3edf290f2e732b631d400697d808ce0876b92424915559"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/eo.xml",
+          "sha256": "de7da22d965e2d9a349e064d05341e3918eda7c36aced9efd013a9c636e7f04f"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/es.xml",
+          "sha256": "fae0c0e1180633cbc18d841637f4eae495288fab5f33a7c871146ae04bc70aab"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/es_419.xml",
+          "sha256": "83870fc8bb59d43fccdbdc8ec3e4d78360fb582870db7150f07042b94b6f7487"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/et.xml",
+          "sha256": "dfde43ed830178ddd51abe54544200d038a27092f58cf4639820d6b2eb3ea4a0"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/fa.xml",
+          "sha256": "770f4d0f75ac605a336a2945e5d512e32f68d8ad2e21a0e9f3bfc80f6ab4532f"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/fa_AF.xml",
+          "sha256": "3e279248a0442673d4a33a757b3ad5b9a612cebe9b59d91bb8c6d440c19467fa"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ff.xml",
+          "sha256": "233847bffadbb24359ea3a4fb960088be57af4791ead7636245ba0d0b066ab9c"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/fi.xml",
+          "sha256": "fd35a3d3427fb66b3c5bf3b34761ea7509b21d51adb9e677350dfaa3f9555cb8"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/fil.xml",
+          "sha256": "c05b5d90568ab7cf30268e712c2417bc7d1362c992db307393a4764d71353c3c"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/fo.xml",
+          "sha256": "b1c32b80215cb9d88936b4b40270faeb68c2a76b327dc8e03988e672b892d5af"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/fr.xml",
+          "sha256": "d6d6a9bd88c6f08ead6cdb00a1a815b64a4f4b6970ed425726f55baa5b9d91df"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/fr_BE.xml",
+          "sha256": "5704b9dcff701b75543bb7734eb08284b696e19638a15946b5f0d5754ae3cd29"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/fr_CH.xml",
+          "sha256": "03b89cacd49ae2b4f9cb686f99940adf396457c4d4a49b1bf9529a11944372e1"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ga.xml",
+          "sha256": "363dc11327b18dd51c78fa5082ae08b0df6855e1695cf5d9da611ce3483dfe77"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/he.xml",
+          "sha256": "2865317c33930a45650dd106a469f266cbb12994c6bc5cdbb30e1093895c5a5b"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/hi.xml",
+          "sha256": "54b4bab72710a6251545159ed2f57dd2b354e9103ca0228a5863e41e99eeba86"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/hr.xml",
+          "sha256": "a36af3d125fc7559bbea33671834a54e880c21d7122a320b10e5169f36919b97"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/hu.xml",
+          "sha256": "35aab62ba923cacb28e988a206c83c8b2d1fccbb796ac97bcec3f88de07f4d6b"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/hy.xml",
+          "sha256": "768d941005849cabf7999d75de54f489db01f271c66ab22033e14b924380d2e5"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/id.xml",
+          "sha256": "41f9f6da9fa9b7b7705ae577d6ff241bdd83322acc7b1880646c0e7d8c3a7440"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/is.xml",
+          "sha256": "05a9efef0eed69bf95c851e093ad4281b11a550bab01e062de7dfd40ef510e3f"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/it.xml",
+          "sha256": "aaa5b1cb6118d847f2fd020209d7b2b82d1b6734bdbca8fa3fd3376da7ba8c3d"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ja.xml",
+          "sha256": "309af27ba239cb732c00babd6ccaca9361a08129d26becb63d882657b4947c8c"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ka.xml",
+          "sha256": "d3519dce3ddb751224321e0b587299698d0ad6398f5d6aac2e2491f15a74573e"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/kk.xml",
+          "sha256": "b0643e7ed098b019cbf9f9e2c7851116513c25e3d0df49715701e82313a68422"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/kl.xml",
+          "sha256": "962a6c4c655736abffed496d0f5b7b1339e45569374fa7f192af7e46e0b74de2"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/km.xml",
+          "sha256": "fff3877bf6fefa31aaf994abad104fdcd6170f8c2596bfbcf8028babc67f61e3"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ko.xml",
+          "sha256": "1e28b6f842bcb79dcd88b38e0eddbd6baeb4ac7a2a7500013b346fffbb9f32be"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ky.xml",
+          "sha256": "99207a5490220455c58d7e8802b72f50b3320d9425eb70ece1f2e92d84b530e6"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/lb.xml",
+          "sha256": "0a571428d079981109db8aa486586bbf766ccede67a38af611dba2cda8a41fd2"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/lo.xml",
+          "sha256": "590d949baf80e6b12f2edea64b6e609ef8b957491ca493e0d36abc99d913582c"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/lrc.xml",
+          "sha256": "ede86e4540f80df9890098f951a18fcfa66a4af5115fc850476641474cbc5c66"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/lt.xml",
+          "sha256": "d8aa5c2e5098e17a37f01ccfdadb9d4e072adba6637891a6304edc5f4226e887"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/lv.xml",
+          "sha256": "9584fa5f9ba51d197a957daac50546c83f1cebfa57efa45ca8e662e192ec165b"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/mk.xml",
+          "sha256": "cc3d06778dac325102bea2db1749d871269e197d3438222cea59e5f541768a59"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ms.xml",
+          "sha256": "a06a1601955f17bdce731ae7a5f84c20cf00774978bfc9e609a1bf3d798a0b64"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/mt.xml",
+          "sha256": "26557bed26f071b66b1130452f2560591896824eef7991785eccb9780283a063"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/my.xml",
+          "sha256": "56e89243d5c7ef648be5eeecb4c28736b89fe846e20febf9b768f447d9dc10c7"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/nb.xml",
+          "sha256": "5cfab9ae4887cbafa8ad2e85e4440e62a2212f7675a94bf9bb0cda4caf314334"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ne.xml",
+          "sha256": "d1811e8f71ba74883b8bd992223d1c1b7f4d2a652d42956e87ab4ba3ef1d3691"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/nl.xml",
+          "sha256": "e83b1ff0fcca0ac873cd5430ea55e63dcdc352ef4d90c55976b098034947a9bb"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/nn.xml",
+          "sha256": "2df42d86656e42bd7043be5e09397de29d07aad136a634718c512fda8ce2fbd7"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/no.xml",
+          "sha256": "22d94092eb8a9f4d04c1e72fc24ee0d5438b05cfa5b5e9a529a127ab3d86d415"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/pl.xml",
+          "sha256": "0807610428acf065ff2aa72a3d9804cc475da4d2e0fe63244dea96c9e62fdbaa"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/pt.xml",
+          "sha256": "ec72b930998b8970d6585283da418c499f1ece229f0b09dba88a781179aa8572"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/pt_PT.xml",
+          "sha256": "9568eebd2bf9ad597fe61dbd7c695b27bc3f62966c6f0ccdb94d93f2cf736dfe"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/qu.xml",
+          "sha256": "eaacc21a66a495d9591a42b9eef4fe78d6c9c3066995cef0721b03fefc72b580"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ro.xml",
+          "sha256": "14e5b01885c651409fd216ed8613e6946629a4548c728a66ff0a98507f043768"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/root.xml",
+          "sha256": "7aaf40e62de1c1a6d8a6e4958528024a10ad270cf27e1aa1481e7aee4d0d8668"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ru.xml",
+          "sha256": "df2421bae3da04c4a04d6cd74762ba504492ce673fc5faab9fc481488bfc5f1c"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/se.xml",
+          "sha256": "a53413611b9c046f940817d3292a21767485b3803087f5fb56057c1cd6399f4d"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/sk.xml",
+          "sha256": "59fdc8ff507baed52acdd08094d46d1df659cbc89e93e2923a4ce136d442d3a7"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/sl.xml",
+          "sha256": "52273860fcda602f076547ca24f284a3c44f94abe1adce8af9cda6ead1bfc4e4"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/sq.xml",
+          "sha256": "3cc0809ea4482499045df94bfad55a2bf5d305b84574b9032495f1a8b84b8370"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/sr.xml",
+          "sha256": "13c0782ab5dce92ade357f4a239ef3d46f2d32773ce94ed285d75a978b6e2586"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/sr_Latn.xml",
+          "sha256": "0388383d01f8a9e818337c6cd64cf8f6255834a1bb9004c5dcbb0079bffbd254"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/su.xml",
+          "sha256": "54d7da483db0a2e95ed20b4865b4bfebc4657f6ec2b9d59cbb0c7ea6fdfbc124"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/sv.xml",
+          "sha256": "19e4092869027d8d8ebd22a5a1d12fedbebea7afdc73b269e091ae356ab53416"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/sw.xml",
+          "sha256": "221a6fec70948095eb0e6f98a517ae5b2f7230a41b1a7f992e260a6f580df20e"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/ta.xml",
+          "sha256": "cc025d1fbd401d3afa64025995f59844eb829699ac14eedc53d674068ed140bc"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/th.xml",
+          "sha256": "410f46257626e70aeb19902e1cfdbff8f8631701d1146debf0ee2a2df97e333b"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/tr.xml",
+          "sha256": "716f78c7225f576c28e9d32f6f6bb0f189050385eed0cc87c1cc888e74f34e52"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/uk.xml",
+          "sha256": "01130dc9895d9183239948469e47948d03a169c10cd279796e99fb0140258f53"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/vec.xml",
+          "sha256": "d01e92ee12101e55cdb9e1dd40b98cef7c6bc2a73a2ecaa99b6f3ae19f20eb4a"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/vi.xml",
+          "sha256": "ba44acce04c34a3158de3c6a1188ceda5e37c3e827ae1c448286ce56a13f856f"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/yue.xml",
+          "sha256": "a9730080dd8dfe61d8658ba244ef12160a745fc6c467bc4d92a5374d3127523d"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/yue_Hans.xml",
+          "sha256": "d9c8b754057ee5b2de0146d22dea83b0928d9da19bf3c6804729760e5bc3210a"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/zh.xml",
+          "sha256": "8d08bfc77f6ae22bfc67426af72c48b31fba0130e079d560df54801d8bd94367"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/zh_Hant.xml",
+          "sha256": "c4c5e09eb3c36cb3fe6fc6ec60290c2e6fa3a9d1d43b335c190ed0b4615d72d0"
+        },
+        {
+          "path": "vendor/unicode_rbnf/rbnf/zu.xml",
+          "sha256": "3c592015c0d07a16d07a7ae57abb254cbf5d2d554fad130fe236752dfc25e11f"
+        },
+        {
+          "path": "vendor/unicode_rbnf-2.5.2.dist-info/METADATA",
+          "sha256": "2cf2afba70d8f6b46ab192b9007f594ca8ad2d3846d80bccb812fa2e2b5c7795"
+        },
+        {
+          "path": "vendor/unicode_rbnf-2.5.2.dist-info/RECORD",
+          "sha256": "7e696dd12b8e3144654b6f93fb5d935894ac5d7ab649594dd2deec13896e7fcd"
+        },
+        {
+          "path": "vendor/unicode_rbnf-2.5.2.dist-info/WHEEL",
+          "sha256": "98e75747d0b7c0c568bfb71263c3d8f970b3a374a6996087bc642be5cb09a1aa"
+        },
+        {
+          "path": "vendor/unicode_rbnf-2.5.2.dist-info/licenses/LICENSE.md",
+          "sha256": "13746d509d74e55ea2265fbef204bb7cdbf84a8315b0207e988326cb54387028"
+        },
+        {
+          "path": "vendor/unicode_rbnf-2.5.2.dist-info/top_level.txt",
+          "sha256": "17c02d406887205ef85e092d733c2e0ffbcfc81f67e2cd9c2b81367e79eccbc5"
+        },
+        {
+          "path": "vendor/unicode_rbnf-2.5.2.dist-info/zip-safe",
+          "sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b"
         }
       ]
     }
