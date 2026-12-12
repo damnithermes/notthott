@@ -1,5 +1,5 @@
 diff --git a/testing/gates.py b/testing/gates.py
-index 35f3c658..c0d945ad 100644
+index 35f3c658..7c21f4f9 100644
 --- a/testing/gates.py
 +++ b/testing/gates.py
 @@ -260,6 +260,19 @@ LANES = [
@@ -22,7 +22,26 @@ index 35f3c658..c0d945ad 100644
      {
          'id': 'precedence-every-field-has-a-tier-and-the-order-holds',
          'name': 'Precedence: every field has a tier, and the order holds',
-@@ -595,6 +608,114 @@ LANES = [
+@@ -290,6 +303,18 @@ LANES = [
+         'seal': False,
+         'slow': False,
+     },
++    {
++        'id': 'provenance-recorded-sha256-verified-against-the-real-export',
++        'name': 'Provenance: recorded sha256 verified against the real export',
++        'cmd': 'python3 testing/provenance_gate.py --self-test\n'
++               'python3 testing/provenance_gate.py --root "$HOME/notthott" '
++               '--exports "$HOME/.cache/notthott/avatars/tables"',
++        'env': {},
++        'cwd': '.',
++        'inputs': ['testing/provenance_gate.py'],
++        'seal': True,
++        'slow': False,
++    },
+     {
+         'id': 'serving-keep-alive-backlog-item-cache-visitor-address',
+         'name': 'Serving: keep-alive, backlog, item cache, visitor address',
+@@ -595,6 +620,114 @@ LANES = [
          'seal': False,
          'slow': False,
      },
