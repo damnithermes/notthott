@@ -1,0 +1,2 @@
+### Added
+- `vendor/`: the hassil closure, pinned byte-exact — hassil 3.13.1 (Apache-2.0), PyYAML 6.0.4 (MIT) and unicode-rbnf 2.5.2 (MIT), 153 files hashed in the manifest with their upstream tags; `.gitattributes` gains the CRLF binary rule for zu.xml. The ask-engine spike (card t_760b8c2d) proved the engine: 10/10 distilled probes reach a route or a named refusal against the regex door's 4/10. Nothing imports hassil yet — the engine card owns that.
