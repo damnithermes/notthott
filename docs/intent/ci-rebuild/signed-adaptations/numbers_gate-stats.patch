@@ -1,5 +1,5 @@
 diff --git a/testing/numbers_gate.py b/testing/numbers_gate.py
-index 2b4c290..2dff3fb 100644
+index 2b4c2903..6e511c44 100644
 --- a/testing/numbers_gate.py
 +++ b/testing/numbers_gate.py
 @@ -60,6 +60,9 @@ ROOT = Path(__file__).resolve().parent.parent
@@ -745,7 +745,430 @@ index 2b4c290..2dff3fb 100644
      if failures:
          print(f"FAIL self-test — {failures} canary(ies) did not go red for their reason")
          return 1
-@@ -1036,6 +1696,8 @@ def parse_args(argv):
+@@ -1029,13 +1689,431 @@ def self_test(args):
+ 
+ # ---------------------------------------------------------------- main
+ 
++ANCHOR_READ_MODEL = str(DEFAULT_LIVE_READ_DB.relative_to(ROOT))
++ANCHOR_CLIENT_SQLITE = (f"wow-sync/databases/polestar/data/sources/"
++                        f"client-tables/{PIN}/client_items.sqlite3")
++# Two databases, two natures, two instruments. The client-tables sqlite is a
++# deterministic build from the pinned CSVs, so its bytes are evidence: same CSV
++# bytes in, same sqlite bytes out. The read model is rebuilt by its own builder
++# and the hotfix sweep writes its ledger into it between builds. Measured on two
++# consecutive full rebuilds off identical sources (2026-12-12): every table's
++# rows were identical except the `built_at` build stamp, and read_model_meta
++# differed only in `built_at`. A byte pin on that file goes red after every
++# routine rebuild, which is a schedule, not evidence. So the read model is
++# pinned by canonical content instead: per table, every row in rowid order, with
++# the build-stamp column and the volatile meta keys dropped. A planted data
++# change still goes red; a routine rebuild stays green with the pins untouched.
++ANCHOR_MODES = {ANCHOR_READ_MODEL: "content", ANCHOR_CLIENT_SQLITE: "sha256"}
++ANCHOR_STAMP_COLUMNS = ("built_at",)
++ANCHOR_VOLATILE_META_KEYS = ("built_at", "objectives_checked_at",
++                             "hotfix_stale")
++# Trigram FTS internals are the index's own layout, not the pages' data: the
++# rows they index are pinned above, and a rebuild under a different SQLite build
++# may lay the blocks out differently. Membership is still checked -- every
++# `_fts_docsize` must cover its row table -- so a truncated index is red.
++ANCHOR_INDEX_SUFFIXES = ("_fts", "_fts_config", "_fts_data", "_fts_docsize",
++                         "_fts_idx")
++
++
++def _digest_rows(rows):
++    import hashlib
++    digest = hashlib.sha256()
++    for row in rows:
++        digest.update(repr(tuple(row)).encode("utf-8", "surrogatepass"))
++        digest.update(b"\x1f")
++    return digest.hexdigest()
++
++
++def _table_content(con, table):
++    """Rows of one table in rowid order, build-stamp columns dropped."""
++    columns = [row[1] for row in con.execute(f'PRAGMA table_info("{table}")')]
++    keep = [name for name in columns if name not in ANCHOR_STAMP_COLUMNS]
++    select = ", ".join(f'"{name}"' for name in keep) if keep else "rowid"
++    try:
++        rows = con.execute(
++            f'SELECT {select} FROM "{table}" ORDER BY rowid').fetchall()
++    except sqlite3.Error:
++        # A WITHOUT ROWID table has no insert order to preserve; a sorted
++        # digest is still deterministic and still moves when a row moves.
++        rows = sorted(
++            con.execute(f'SELECT {select} FROM "{table}"').fetchall(),
++            key=repr)
++    return {"rows": len(rows), "sha256": _digest_rows(rows)}
++
++
++def read_model_content(path):
++    """({table: {rows, sha256}}, index gaps) over the reproducible slice."""
++    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
++    try:
++        names = [row[0] for row in con.execute(
++            "SELECT name FROM sqlite_master WHERE type = 'table' "
++            "ORDER BY name")]
++        content = {}
++        for name in names:
++            if name.endswith(ANCHOR_INDEX_SUFFIXES):
++                continue
++            if name == "read_model_meta":
++                marks = ",".join("?" * len(ANCHOR_VOLATILE_META_KEYS))
++                rows = con.execute(
++                    "SELECT key, value FROM read_model_meta "
++                    f"WHERE key NOT IN ({marks}) ORDER BY key",
++                    ANCHOR_VOLATILE_META_KEYS).fetchall()
++                content[name] = {"rows": len(rows),
++                                 "sha256": _digest_rows(rows)}
++                continue
++            content[name] = _table_content(con, name)
++        gaps = []
++        for name in names:
++            if not name.endswith("_fts_docsize"):
++                continue
++            source = "r_" + name[:-len("_fts_docsize")]
++            if source not in names:
++                continue
++            indexed = con.execute(
++                f'SELECT count(*) FROM "{name}"').fetchone()[0]
++            rows = con.execute(
++                f'SELECT count(*) FROM "{source}"').fetchone()[0]
++            if indexed != rows:
++                gaps.append(
++                    f"index {name} covers {indexed} of {rows} {source} rows")
++        return content, gaps
++    finally:
++        con.close()
++
++
++def _anchor_delta(previous, document):
++    """Table-level lines describing what a re-record changed; empty if none."""
++    lines = []
++    try:
++        before = json.loads(previous).get("files", {})
++    except (TypeError, ValueError):
++        return lines
++    for relative, pin in document["files"].items():
++        old = before.get(relative) or {}
++        if isinstance(old, str):
++            # The first pin document carried a bare sha256 string per file.
++            old = {"mode": "sha256", "sha256": old}
++        if pin.get("mode") != old.get("mode"):
++            lines.append(f"{relative}: mode {old.get('mode')!r} -> "
++                         f"{pin.get('mode')!r}")
++            continue
++        if pin.get("mode") == "sha256":
++            if old.get("sha256") != pin.get("sha256"):
++                lines.append(f"{relative}: sha256 "
++                             f"{str(old.get('sha256'))[:12]}... -> "
++                             f"{pin['sha256'][:12]}...")
++            continue
++        old_tables = old.get("tables") if isinstance(old, dict) else {}
++        new_tables = pin.get("tables") if isinstance(pin, dict) else {}
++        old_tables = old_tables if isinstance(old_tables, dict) else {}
++        new_tables = new_tables if isinstance(new_tables, dict) else {}
++        for table in sorted(set(old_tables) | set(new_tables)):
++            before_entry = old_tables.get(table)
++            after_entry = new_tables.get(table)
++            before_entry = before_entry if isinstance(before_entry, dict) else {}
++            after_entry = after_entry if isinstance(after_entry, dict) else {}
++            if table not in new_tables:
++                lines.append(f"{relative}: table {table} dropped")
++            elif table not in old_tables:
++                lines.append(f"{relative}: table {table} added "
++                             f"({after_entry.get('rows')} rows)")
++            elif before_entry.get("sha256") != after_entry.get("sha256"):
++                lines.append(
++                    f"{relative}: table {table} "
++                    f"{before_entry.get('rows')} -> "
++                    f"{after_entry.get('rows')} rows, "
++                    f"{str(before_entry.get('sha256'))[:12]}... -> "
++                    f"{str(after_entry.get('sha256'))[:12]}...")
++    return lines
++
++
++def record_anchor(home, anchor):
++    """Write the pin document from the data tree. A record is a reviewed commit.
++
++    Recording reads the sqlite files the pages read and writes their digests. It
++    verifies nothing about where those bytes came from: the review of the diff is
++    what says the new bytes are the ones the sources justify, per
++    docs/data-contract.md ("a deliberate rebuild needs review of new bytes and
++    new pins in one commit").
++    """
++    import hashlib
++    anchor = Path(anchor)
++    files = {}
++    for relative, mode in ANCHOR_MODES.items():
++        path = Path(home) / relative
++        if not path.is_file():
++            print(f"UNVERIFIED record-anchor: missing {path}")
++            return 3
++        if mode == "sha256":
++            with path.open("rb") as handle:
++                files[relative] = {
++                    "mode": "sha256",
++                    "sha256": hashlib.file_digest(handle, "sha256").hexdigest(),
++                }
++            continue
++        content, gaps = read_model_content(path)
++        if gaps:
++            for gap in gaps:
++                print(f"FAIL record-anchor: {relative} {gap}")
++            return 1
++        files[relative] = {
++            "mode": "content",
++            "exclude": {
++                "columns": list(ANCHOR_STAMP_COLUMNS),
++                "meta_keys": list(ANCHOR_VOLATILE_META_KEYS),
++                "index_suffixes": list(ANCHOR_INDEX_SUFFIXES),
++            },
++            "tables": content,
++        }
++    document = {
++        "schema": "data-contract-anchors/2",
++        "build": PIN,
++        "recipe": "python3 testing/numbers_gate.py --provenance-anchor",
++        "files": files,
++    }
++    previous = anchor.read_text(encoding="utf-8") if anchor.is_file() else ""
++    text = json.dumps(document, indent=2) + "\n"
++    if text == previous:
++        print(f"record-anchor: unchanged {anchor}")
++        return 0
++    delta = _anchor_delta(previous, document)
++    anchor.write_text(text, encoding="utf-8")
++    print(f"record-anchor: wrote {anchor}")
++    for line in delta:
++        print(f"  {line}")
++    return 0
++
++
++def provenance_anchor(home, anchor):
++    """Independent committed pins, never a digest read from the sqlite itself."""
++    import hashlib
++    anchor = Path(anchor)
++    try:
++        document = json.loads(anchor.read_text(encoding="utf-8"))
++    except (OSError, ValueError) as exc:
++        print(f"UNVERIFIED provenance-anchor: anchor unreadable: {exc}")
++        return 3
++    files = document.get("files") or {}
++    if not files:
++        print("FAIL provenance-anchor: empty file inventory")
++        return 1
++    # The default anchor must name both required databases; --anchor is an
++    # explicit mutation-test override, never used by the registered lane.
++    if anchor == ROOT / "testing/fixtures/data-contract/anchors.json":
++        if document.get("build") != PIN \
++                or set(files) != set(ANCHOR_MODES):
++            print("FAIL provenance-anchor: build or required sqlite "
++                  "inventory changed")
++            return 1
++    failures = []
++    unverified = []
++    for relative, pin in files.items():
++        path = Path(home) / relative
++        if not path.is_file():
++            unverified.append(f"UNVERIFIED provenance-anchor: missing {path}")
++            continue
++        mode = pin.get("mode") if isinstance(pin, dict) else "sha256"
++        if mode == "sha256":
++            with path.open("rb") as handle:
++                actual = hashlib.file_digest(handle, "sha256").hexdigest()
++            expected = str(pin.get("sha256") or "")
++            if actual != expected:
++                failures.append(
++                    f"FAIL provenance-anchor: {relative} expected {expected} "
++                    f"found {actual}")
++            else:
++                print(f"PASS provenance-anchor: {relative} sha256 {actual}")
++            continue
++        if mode != "content":
++            failures.append(
++                f"FAIL provenance-anchor: {relative} names unknown mode "
++                f"{mode!r}")
++            continue
++        content, gaps = read_model_content(path)
++        failures.extend(
++            f"FAIL provenance-anchor: {relative} {gap}" for gap in gaps)
++        pinned = pin.get("tables") or {}
++        for table in sorted(pinned):
++            actual = content.get(table)
++            expected = pinned[table] or {}
++            if actual is None:
++                failures.append(
++                    f"FAIL provenance-anchor: {relative} lost pinned table "
++                    f"{table}")
++            elif (actual["sha256"] != expected.get("sha256")
++                  or actual["rows"] != expected.get("rows")):
++                failures.append(
++                    f"FAIL provenance-anchor: {relative} table {table} "
++                    f"content moved: expected {expected.get('rows')} rows "
++                    f"{str(expected.get('sha256'))[:12]}... found "
++                    f"{actual['rows']} rows {actual['sha256'][:12]}...")
++            else:
++                print(f"PASS provenance-anchor: {relative} {table} "
++                      f"{actual['rows']} rows {actual['sha256'][:12]}...")
++        for table in sorted(content):
++            if table not in pinned:
++                failures.append(
++                    f"FAIL provenance-anchor: {relative} gained unpinned "
++                    f"table {table}")
++    for line in unverified + failures:
++        print(line)
++    return 1 if failures else 3 if unverified else 0
++
++
++def contract_self_test(args):
++    """A fixture stays green while an independently opened live copy moves +1.
++
++    The anchor half plants the cases a byte-pinned draft cannot survive: a
++    routine rebuild and a hotfix ledger rewrite stay green with the pins
++    untouched, a data row moved under an unchanged pin goes red, and the client
++    sqlite's bytes move while its own recorded CSV digest does not.
++    """
++    clean = load_context(args)
++    with tempfile.TemporaryDirectory(prefix="contract-numbers-") as temporary:
++        temp = Path(temporary)
++        live = temp / "wow_read.db"
++        shutil.copyfile(clean.read_db, live)
++        claims = tuple(c for c in CLAIMS if c.id.startswith("stats/"))
++        global LIVE_STATS_CLAIMS
++        original = LIVE_STATS_CLAIMS
++        LIVE_STATS_CLAIMS = claims
++        try:
++            clean.read_db = live
++            green = check_live_stats(clean)
++            if green:
++                print(f"FAIL live self-test clean: {green}")
++                return 1
++            print(f"PASS live-reproducibility clean: {len(claims)} stats claims")
++            with sqlite3.connect(live) as conn:
++                conn.execute("INSERT INTO r_items(id,name,item_class,quality) "
++                             "VALUES(999998,'live delta','Armor',3)")
++            red = check_live_stats(clean)
++            if not any(where == "stats/records/items" for _, where, _ in red):
++                print(f"FAIL live self-test: moved claim escaped: {red}")
++                return 1
++            for rule, where, detail in red:
++                print(f"FAIL {rule} (expected planted red): {where}: {detail}")
++            clean.read_db = Path(args.fixture) / "read.db"
++            if check_live_stats(clean):
++                print("FAIL unchanged fixture moved")
++                return 1
++            print("PASS live-reproducibility: unchanged fixture still agrees")
++        finally:
++            LIVE_STATS_CLAIMS = original
++
++        # --- the anchor half, on a composed data tree -----------------------
++        read_model = temp / ANCHOR_READ_MODEL
++        read_model.parent.mkdir(parents=True, exist_ok=True)
++        shutil.copyfile(Path(args.fixture) / "read.db", read_model)
++        client = temp / ANCHOR_CLIENT_SQLITE
++        client.parent.mkdir(parents=True, exist_ok=True)
++        with sqlite3.connect(client) as conn:
++            conn.executescript(
++                "CREATE TABLE meta(sha256 TEXT); "
++                "INSERT INTO meta VALUES('unchanged CSV digest'); "
++                "CREATE TABLE items(value INTEGER); "
++                "INSERT INTO items VALUES(1)")
++        anchors = temp / "anchors.json"
++        if record_anchor(temp, anchors):
++            print("FAIL contract-numbers self-test: recording a composed tree "
++                  "refused")
++            return 1
++        if provenance_anchor(temp, anchors):
++            print("FAIL contract-numbers self-test: recorded tree did not "
++                  "verify against its own pins")
++            return 1
++        pristine_read = temp / "read-model.pristine"
++        pristine_client = temp / "client.pristine"
++        shutil.copyfile(read_model, pristine_read)
++        shutil.copyfile(client, pristine_client)
++
++        # Control 1: a routine rebuild -- new build stamps on every row, plus
++        # the hotfix sweep's own meta write -- stays green without touching the
++        # pins. This is the control the byte-pinned draft lacked.
++        with sqlite3.connect(read_model) as conn:
++            conn.execute(
++                "UPDATE r_items SET built_at = '2026-12-12T00:00:01Z'")
++            conn.execute(
++                "INSERT OR REPLACE INTO read_model_meta VALUES "
++                "('built_at','2026-12-12T00:00:01Z')")
++            conn.execute(
++                "INSERT OR REPLACE INTO read_model_meta VALUES "
++                "('hotfix_stale','{\"tables\": {}}')")
++        routine = provenance_anchor(temp, anchors)
++        if routine:
++            print("FAIL contract-numbers self-test: a routine rebuild went red "
++                  "under unchanged pins")
++            return 1
++        print("PASS provenance-anchor: routine rebuild (new built_at, new "
++              "hotfix ledger) green with the pins untouched")
++        shutil.copyfile(pristine_read, read_model)
++
++        # Control 2: one data row moved under the same pins goes red, naming
++        # the table.
++        with sqlite3.connect(read_model) as conn:
++            conn.execute("UPDATE r_items SET name = name || ' (planted)' "
++                         "WHERE id = (SELECT min(id) FROM r_items)")
++        moved = provenance_anchor(temp, anchors)
++        if moved != 1:
++            print(f"FAIL contract-numbers self-test: planted read-DB row "
++                  f"escaped (rc={moved})")
++            return 1
++        print("PASS provenance-anchor: a planted read-DB row went red")
++        shutil.copyfile(pristine_read, read_model)
++
++        # Control 3: the client sqlite's bytes move while the CSV digest it
++        # records for itself does not.
++        with sqlite3.connect(client) as conn:
++            conn.execute("UPDATE items SET value = 2")
++            untouched = conn.execute("SELECT sha256 FROM meta").fetchone()[0]
++        if untouched != "unchanged CSV digest":
++            print("FAIL contract-numbers self-test: the planted client change "
++                  "also moved the CSV digest")
++            return 1
++        planted = provenance_anchor(temp, anchors)
++        if planted != 1:
++            print(f"FAIL contract-numbers self-test: planted client sqlite "
++                  f"escaped (rc={planted})")
++            return 1
++        print("PASS provenance-anchor: planted client sqlite went red with its "
++              "CSV digest unchanged")
++        shutil.copyfile(pristine_client, client)
++
++        # Control 4: a missing database is UNVERIFIED, never PASS.
++        read_model.unlink()
++        absent = provenance_anchor(temp, anchors)
++        if absent != 3:
++            print(f"FAIL contract-numbers self-test: a missing sqlite was not "
++                  f"an UNVERIFIED exit (rc={absent})")
++            return 1
++        print("PASS provenance-anchor: a missing sqlite exits 3, not PASS")
++        shutil.copyfile(pristine_read, read_model)
++        if provenance_anchor(temp, anchors):
++            print("FAIL contract-numbers self-test: restored tree did not "
++                  "verify")
++            return 1
++    print("PASS contract-numbers self-test: live +1 caught; routine rebuild "
++          "green; planted read-DB row and client sqlite red")
++    return 0
++
++
+ def parse_args(argv):
+     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
++    parser.add_argument("--contract-self-test", action="store_true")
++    parser.add_argument("--provenance-anchor", action="store_true")
++    parser.add_argument("--record-anchor", action="store_true",
++                        help="write the pin document from the data tree "
++                             "(a reviewed commit, not a verification)")
++    parser.add_argument("--home", type=Path, default=Path(os.environ.get(
++        "NOTTHOTT_CONTRACT_HOME", os.environ.get("NOTTHOTT_HOME", ROOT))))
++    parser.add_argument("--anchor", type=Path, default=ROOT / "testing/fixtures/data-contract/anchors.json")
+     parser.add_argument("--module-dir", default=str(DEFAULT_MODULE))
+     parser.add_argument("--fixture", default=str(DEFAULT_FIXTURE))
      parser.add_argument("--client-fixture", default=str(DEFAULT_CLIENT_FIXTURE))
      parser.add_argument("--read-db", default="",
                          help="override the read model (the default is <fixture>/read.db)")
@@ -754,19 +1177,32 @@ index 2b4c290..2dff3fb 100644
      parser.add_argument("--only", default="",
                          help="comma-separated rules: " + ", ".join(RULES))
      parser.add_argument("--json", action="store_true")
-@@ -1057,7 +1719,10 @@ def _run(args):
+@@ -1045,6 +2123,12 @@ def parse_args(argv):
+ 
+ def main(argv=None):
+     args = parse_args(argv)
++    if args.record_anchor:
++        return record_anchor(args.home, args.anchor)
++    if args.provenance_anchor:
++        return provenance_anchor(args.home, args.anchor)
++    if args.contract_self_test:
++        return _with_fixture_home(args, contract_self_test)
+     if args.self_test:
+         return self_test(args)
+     return _with_fixture_home(args, _run)
+@@ -1057,7 +2141,10 @@ def _run(args):
          print("FAIL usage: the site context could not be loaded")
          traceback.print_exc()
          return 2
 -    read_db = Path(args.read_db) if args.read_db else Path(args.fixture) / "read.db"
 +    if args.live_stats:
-+        read_db = Path(args.read_db) if args.read_db else DEFAULT_LIVE_READ_DB
++        read_db = Path(args.read_db) if args.read_db else args.home / DEFAULT_LIVE_READ_DB.relative_to(ROOT)
 +    else:
 +        read_db = Path(args.read_db) if args.read_db else Path(args.fixture) / "read.db"
      if not read_db.is_file():
          print(f"FAIL usage: no read model at {read_db}")
          return 2
-@@ -1068,6 +1733,13 @@ def _run(args):
+@@ -1068,6 +2155,13 @@ def _run(args):
          print(f"FAIL usage: unknown rule(s) {sorted(unknown)}; the rules are "
                f"{', '.join(RULES)}")
          return 2
