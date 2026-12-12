@@ -12701,6 +12701,31 @@ ADDON_RENAME_CREDIT_LINE = (
     r'<dt><a href="https://github\.com/Piekario/wow-mcp" rel="noopener noreferrer">'
     r'(HermesAddon upstream|wow-mcp upstream, forked as the Notthott\.bot Addon)'
     r' \(Piekario/wow-mcp\)</a></dt>')
+# t_760b8c2d: the hassil closure vendors three packages and the thanks page
+# credits them; one allow-line pair per row, each naming its manifest entry.
+HASSIL_CLOSURE_LINES = (
+    r'<dt><a href="https://github\.com/OHF-Voice/hassil" rel="noopener noreferrer">'
+    r'HassIL \(hassil\) 3\.13\.1 — the Home Assistant intent language parser</a></dt>',
+    r'<span class="credits__note">Apache-2\.0, vendor/hassil/LICENSE\.md; pinned byte-exact '
+    r'in vendor/MANIFEST\.json \(sha256 per file, upstream tag recorded\)</span>',
+    r'<span class="credits__where">the /ask engine&#x27;s template matcher; credited beside '
+    r'the engine&#x27;s own proof pages</span>',
+    r'<dt><a href="https://github\.com/yaml/pyyaml" rel="noopener noreferrer">'
+    r'PyYAML 6\.0\.4 \(vendored closure of hassil\)</a></dt>',
+    r'<span class="credits__note">MIT, vendor/yaml/LICENSE; pinned byte-exact '
+    r'in vendor/MANIFEST\.json</span>',
+    r'<span class="credits__where">the YAML reader for the engine&#x27;s sentence templates, '
+    r'part of the hassil closure</span>',
+    r'<dt><a href="https://github\.com/rhasspy/unicode-rbnf" rel="noopener noreferrer">'
+    r'unicode-rbnf 2\.5\.2 \(vendored closure of hassil\)</a></dt>',
+    r'<span class="credits__note">MIT, vendor/unicode_rbnf/LICENSE\.md; pinned byte-exact '
+    r'in vendor/MANIFEST\.json</span>',
+    r'<span class="credits__where">number-word rules behind the engine&#x27;s template '
+    r'matching, part of the hassil closure</span>',
+)
+# t_760b8c2d: the rows' own dd wrappers — bare lines the diff adds around each
+# credit row; they wrap nothing but the three closure entries above.
+HASSIL_CLOSURE_DD_LINES = (r'<dd>', r'</dd>', r'<dd>', r'</dd>', r'<dd>', r'</dd>')
 ADDON_RENAME_WHERE_LINE = (
     r'<span class="credits__where">wow-character/router/'
     r'(hermes-addon|notthott)/NOTICE</span>')
@@ -12853,6 +12878,8 @@ GOLDEN_CASES = {spec.case: spec for spec in (
            allows=(RELEASE_FOOTER_LINE, RECEIPT_MAP_GATE_LINE, SEAM_LINK_LINE,
                    RECEIPT_PLAIN_LINE, ADDON_RENAME_CREDIT_LINE,
                    ADDON_RENAME_WHERE_LINE)
+           + HASSIL_CLOSURE_LINES
+           + HASSIL_CLOSURE_DD_LINES
            + (
                re.escape('<label class="field-label" for="go-q">Search or ask a question</label>'),
                re.escape('<label class="omnibar-label w-100" for="go-q">Search or ask a question</label>'),
@@ -12865,7 +12892,10 @@ GOLDEN_CASES = {spec.case: spec for spec in (
            ),
            why='name-shaped omnibar: placeholder comes from the SQL-resolvable quest example; t_7b0e1071: permanent promise and example-question omnibar placeholder; t_d613c743: the build receipt lives on the proof pages, so this frozen result-page shell keeps its own receipt and no line moves; '
                "t_612b39d3 renames the addon credit row and its NOTICE path "
-               "with the package rename"),
+               "with the package rename; "
+               "t_760b8c2d: the hassil closure vendors hassil, PyYAML and "
+               "unicode-rbnf, and the thanks page credits all three "
+               "(HASSIL_CLOSURE_LINES)"),
     Golden("timeline-page", TIMELINE_GOLDEN, _golden_timeline,
            allows=(RELEASE_FOOTER_LINE, SEAM_LINK_LINE)
            + (

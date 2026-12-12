@@ -1,7 +1,7 @@
 {
   "schema": "notthott-credits/1",
   "source": "ATTRIBUTION.md",
-  "source_sha256": "a2a6b457febaff7c6d90bb37cbcfe4ddf78108bbd435051f496d309698459612",
+  "source_sha256": "29b6c7f6126954183f2aaf601edb4589257cf9826edeaeb4f580fd6657c5532b",
   "sections": {
     "data": [
       {
@@ -147,6 +147,33 @@
         "link_text": "",
         "note": "MIT, vendor/bootstrap/LICENSE; pinned by sha256 and by the npm tarball's sha512 in vendor/MANIFEST.json",
         "where": "every page's stylesheet link, served from /vendor/bootstrap.min.css, and the manifest entry beside it",
+        "list": "uses",
+        "section": "tools"
+      },
+      {
+        "name": "HassIL (hassil) 3.13.1 — the Home Assistant intent language parser",
+        "href": "https://github.com/OHF-Voice/hassil",
+        "link_text": "",
+        "note": "Apache-2.0, vendor/hassil/LICENSE.md; pinned byte-exact in vendor/MANIFEST.json (sha256 per file, upstream tag recorded)",
+        "where": "the /ask engine's template matcher; credited beside the engine's own proof pages",
+        "list": "uses",
+        "section": "tools"
+      },
+      {
+        "name": "PyYAML 6.0.4 (vendored closure of hassil)",
+        "href": "https://github.com/yaml/pyyaml",
+        "link_text": "",
+        "note": "MIT, vendor/yaml/LICENSE; pinned byte-exact in vendor/MANIFEST.json",
+        "where": "the YAML reader for the engine's sentence templates, part of the hassil closure",
+        "list": "uses",
+        "section": "tools"
+      },
+      {
+        "name": "unicode-rbnf 2.5.2 (vendored closure of hassil)",
+        "href": "https://github.com/rhasspy/unicode-rbnf",
+        "link_text": "",
+        "note": "MIT, vendor/unicode_rbnf/LICENSE.md; pinned byte-exact in vendor/MANIFEST.json",
+        "where": "number-word rules behind the engine's template matching, part of the hassil closure",
         "list": "uses",
         "section": "tools"
       },
