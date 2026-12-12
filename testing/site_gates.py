@@ -1128,6 +1128,14 @@ def case_item_golden(ctx):
     _check_golden(ctx, "item-golden")
 
 
+def case_flip_item_golden(ctx):
+    _check_golden(ctx, "flip-item-golden")
+
+
+def case_flip_npc_golden(ctx):
+    _check_golden(ctx, "flip-npc-golden")
+
+
 def _comments_section(text, case):
     """The Moonbrook Archive block's own HTML, from its banner to its close."""
     start = text.find('<section class="comments"')
@@ -2681,6 +2689,109 @@ def case_item_sources(ctx):
     if "<table" in ctx.html.render(no_rows):
         _fail("item-sources", "no table element for zero source rows",
               ctx.html.render(no_rows)[:600])
+
+
+# The flip's own entities: item 13349 (Scepter of the Unholy) and NPC 99
+# (Morgaine the Sly), the pairs the fixture's committed flip slice answers.
+# Neither page is one numbers_gate scans, so the flip's evidence rides here
+# while the scanned pages prove the flip leaves them byte-identical.
+FLIP_ITEM = 13349
+FLIP_NPC = 99
+
+
+def _flip_page(ctx, path, case):
+    status, _, body, _ = ctx.server.respond(path, {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail(case, f"200 for {path}", f"{status} {body[:200]!r}")
+    return body.decode("utf-8")
+
+
+def case_flip_item(ctx):
+    """The item page draws the flip index's rows, not the knowledge base's.
+
+    Item 13349 carries the flip's three shapes at once: the pair the dump and
+    the KB both hold (99 -> 13349), where the server's chance — 1.5, a grouped
+    reference row's derived share — displaces the KB's 3.5, and the KB's
+    figure travels in the row's `stale`, quoted beside the count; the pair only
+    the dump holds (3074 -> 13349), drawn with the KB's own name vocabulary
+    resolved; and the vendor pair only the KB holds (Varia sells 13349), still
+    drawn rather than dropped. The flip's rows are labelled with the dataset
+    that answered them; the KB's rows keep the plain heading.
+    """
+    text = _flip_page(ctx, f"/item/{FLIP_ITEM}", "flip-item")
+    for needle in ("Dropped by (2) · forever dump", "Varia Hardhide",
+                   "Morgaine the Sly", "2.5%", "1.5%",
+                   "kept as stale rather than drawn",
+                   "Morgaine the Sly 3.5%", "Sold by · forever dump",
+                   "Morgaine the Sly sells it", "Sold by",
+                   "Varia Hardhide sells it",
+                   "TDB_full_world_forever_2026_10_14.sql"):
+        if needle not in text:
+            _fail("flip-item", f"{needle!r} on the flipped item page",
+                  text[:1600])
+    # The KB's own percentage is quoted as stale, never drawn as the pair's
+    # chance: the server's figure is the one the row carries.
+    if "at up to 3.5% of kills" in text:
+        _fail("flip-item", "the KB's chance drawn as the pair's own",
+              text[:1600])
+
+
+def case_flip_npc(ctx):
+    """The NPC page draws the flip index's rows in the creature's direction.
+
+    Morgaine (99) carries the flip both ways: the pair the dump holds for
+    13349 is drawn with the server's chance and the KB's displaced 3.5 quoted
+    as stale, the pair only the KB holds (868) is still drawn in the plain
+    section, the coverage notice names both indexes and the rows each drew,
+    and her vendor row comes from the index too.
+    """
+    text = _flip_page(ctx, f"/npc/{FLIP_NPC}", "flip-npc")
+    for needle in ("Morgaine the Sly", "Drops (1) · forever dump",
+                   "Drops (1)", "Scepter of the Unholy", "Ardent Custodian",
+                   "1.5%", "kept as stale rather than drawn",
+                   "Scepter of the Unholy 3.5%",
+                   "Vendor stock (1) · forever dump", "flip index",
+                   "TDB_full_world_forever_2026_10_14.sql"):
+        if needle not in text:
+            _fail("flip-npc", f"{needle!r} on the flipped NPC page",
+                  text[:1600])
+    # The KB-only pair is drawn, not dropped: its own 3.5 stands beside the
+    # server's row.
+    if "3.5%" not in text:
+        _fail("flip-npc", "the KB-only pair's chance", text[:1600])
+
+
+def case_flip_absent(ctx):
+    """No index configured, or one that is not the index: the KB's rows.
+
+    The flip is opt-in by configuration. With `NOTTHOTT_FLIP_INDEX` unset —
+    the default a host keeps until the export-scheduling card points it at an
+    export — or pointing at a file that is not the index, the pages draw
+    exactly the rows they drew before the index existed: the server's
+    percentages and the flip's label appear nowhere, because absence is a
+    fact, not a failed page.
+    """
+    with _env(NOTTHOTT_FLIP_INDEX=None):
+        text = _flip_page(ctx, f"/item/{FLIP_ITEM}", "flip-absent")
+    for needle in ("3.5%", "Morgaine the Sly", "Varia Hardhide"):
+        if needle not in text:
+            _fail("flip-absent", f"{needle!r} on the unflipped item page",
+                  text[:1600])
+    for forbidden in ("1.5%", "2.5%", "forever dump", "kept as stale",
+                      "flip index"):
+        if forbidden in text:
+            _fail("flip-absent", f"{forbidden!r} drawn with no index",
+                  text[:1600])
+    # A configured path that is not the index is absence too: the same rows.
+    with tempfile.TemporaryDirectory(prefix="flip-absent-") as tmp:
+        broken = Path(tmp) / "index.json"
+        broken.write_text('{"schema": "not-the-index"}', encoding="utf-8")
+        with _env(NOTTHOTT_FLIP_INDEX=str(broken)):
+            wrong = _flip_page(ctx, f"/item/{FLIP_ITEM}", "flip-absent")
+    for forbidden in ("1.5%", "forever dump", "kept as stale"):
+        if forbidden in wrong:
+            _fail("flip-absent", f"{forbidden!r} drawn from a wrong schema",
+                  wrong[:1600])
 
 
 def case_item_unverified(ctx):
@@ -11503,6 +11614,7 @@ CANARY_LABELS = (
     "item-model canary",
     "npc-model canary",
     "market-compose canary",
+    "flip-reader canary",
 )
 
 # The docs that document these two gates. CHANGELOG.md is deliberately out of
@@ -12631,6 +12743,24 @@ def _golden_item(ctx):
     return content_type, body
 
 
+def _golden_flip_item(ctx):
+    status, content_type, body, _ = ctx.server.respond(
+        f"/item/{FLIP_ITEM}", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("flip-item-golden", "200 for the flipped item",
+              f"{status} {body[:200]!r}")
+    return content_type, body
+
+
+def _golden_flip_npc(ctx):
+    status, content_type, body, _ = ctx.server.respond(
+        f"/npc/{FLIP_NPC}", {}, ctx.read_db, ctx.read_db)
+    if status != 200:
+        _fail("flip-npc-golden", "200 for the flipped NPC",
+              f"{status} {body[:200]!r}")
+    return content_type, body
+
+
 def _golden_set(ctx):
     status, content_type, body, _ = ctx.server.respond(
         f"/set/{GOLDEN_SET}", {}, ctx.read_db, ctx.read_db)
@@ -12786,6 +12916,29 @@ GOLDEN_CASES = {spec.case: spec for spec in (
                "KB-only effects beside the card; (t_a230b7de) the repair "
                "line beside the client section computes the bill or names "
                "the missing input"),
+    # The flip's evidence pages: the item and NPC pages drawing the index's
+    # rows — the server's chance, the derived share, the KB percentage kept as
+    # stale, the KB-only pair still drawn. Created with the card that draws
+    # them; a later diff is blessed like every other golden.
+    Golden("flip-item-golden", "flip-item-13349.html", _golden_flip_item,
+           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
+                   MODEL_ABSENCE_LINE, MODEL_FIGURE_LINE,
+                   COMMENTS_SECTION_LINE, COMMENTS_MARKER_LINE,
+                   DAMAGE_NOTE_LINE, EFFECTS_UNVERIFIED_LINE)
+           + COMMENT_TEXT_ITEM_ALLOWS,
+           why='the flip reader card: the frozen page is the flipped item '
+               'page itself — server chances, derived shares, the stale '
+               'quotation and the KB-only pair the index does not cover; the '
+               'shell lines are the ones every frozen page declares'),
+    Golden("flip-npc-golden", "flip-npc-99.html", _golden_flip_npc,
+           allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
+                   MODEL_ABSENCE_LINE, MODEL_FIGURE_LINE,
+                   COMMENTS_SECTION_LINE, COMMENTS_MARKER_LINE),
+           why='the flip reader card: the frozen page is the flipped NPC '
+               'page itself — the index\'s rows in the creature\'s direction, '
+               'the KB-only pair still drawn, the coverage notice naming '
+               'both indexes; the shell lines are the ones every frozen page '
+               'declares'),
     Golden("set-golden", SET_GOLDEN, _golden_set,
            allows=(RELEASE_FOOTER_LINE, SUGGEST_SCRIPT_LINE, SEAM_LINK_LINE,
                    RECEIPT_MAP_GATE_LINE, RECEIPT_PLAIN_LINE,
@@ -13046,6 +13199,8 @@ CASES = (
     ("search-golden", case_search_golden),
     ("search-suggest", case_search_suggest),
     ("item-golden", case_item_golden),
+    ("flip-item-golden", case_flip_item_golden),
+    ("flip-npc-golden", case_flip_npc_golden),
     ("comments-determinism", case_comments_determinism),
     ("comments-isolation", case_comments_isolation),
     ("commenter-provenance", case_commenter_provenance),
@@ -13076,6 +13231,9 @@ CASES = (
     ("quest-facts-source", case_quest_facts_source),
     ("quest-zone-membership", case_quest_zone_membership),
     ("npc-page", case_npc_page),
+    ("flip-item", case_flip_item),
+    ("flip-npc", case_flip_npc),
+    ("flip-absent", case_flip_absent),
     ("npc-model", case_npc_model),
     ("set-page", case_set_page),
     ("set-golden", case_set_golden),
@@ -13244,6 +13402,11 @@ def parse_args(argv):
 def load_context(module_dir, fixture, character_fixture=None, client_fixture=None):
     module_dir = Path(module_dir).resolve()
     fixture = Path(fixture).resolve()
+    # The flip index the fixture commits: the gates run with the index the
+    # site would read, so a scanned page that the slice does not cover also
+    # proves the flip leaves it byte-identical. A fixture without the file is
+    # absence, and the readers answer the knowledge base's rows.
+    os.environ["NOTTHOTT_FLIP_INDEX"] = str(fixture / "flip-index.json")
     client_fixture = Path(client_fixture or CLIENT_FIXTURE).resolve()
     character_fixture = (Path(character_fixture).resolve() if character_fixture
                          else DEFAULT_CHARACTER_FIXTURE)
@@ -13607,8 +13770,9 @@ def self_test(module_dir, fixture, character_fixture=None):
         module_copy = tmp / "module-zeroclaim"
         shutil.copytree(module_dir, module_copy)
         _plant(module_copy, "view.py",
-               '"text": ("Source is unverified for this item: the "',
-               '"text": ("No drop, vendor or other source is recorded for this "')
+               '"text": ("Source is unverified for this item: " + checked',
+               '"text": ("No drop, vendor or other source is recorded for '
+               'this " + checked')
         code, output = _run_child(module_copy, fixture, "item-unverified")
         failures += expect_red("zero-row-unverified canary", code, output,
                                "item-unverified")
@@ -14952,6 +15116,19 @@ def self_test(module_dir, fixture, character_fixture=None):
         code, output = _run_child(module_copy, fixture, "vendor-watch-page")
         failures += expect_red("market-compose canary", code, output,
                                "vendor-watch-page")
+
+        # 26. Blind the item-side flip merge: the flipped item page falls back
+        #     to the knowledge base's rows and `flip-item` must go red on the
+        #     server's percentage it no longer draws. The reader being able to
+        #     answer is not enough; it has to be load-bearing.
+        module_copy = tmp / "module-flip-reader"
+        shutil.copytree(module_dir, module_copy)
+        _plant(module_copy, "search.py",
+               "    flip = _flip_item_entries(kb_conn, item_id, "
+               "load_flip_index())\n",
+               "    flip = []\n")
+        code, output = _run_child(module_copy, fixture, "flip-item")
+        failures += expect_red("flip-reader canary", code, output, "flip-item")
 
     # The declared list is the doc contract's count, so compare after every
     # plant has run. It sat before the plants above once, which silently made
