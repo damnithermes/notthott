@@ -2,7 +2,7 @@
 """Refresh the current-state AH SQLite cache from Blizzard.
 
 This is the operator command `docs/data.md` names. The hourly no-agent job
-(`36842666d39d`) calls the compatibility dispatcher at
+(`0 * * * *`, script `wow_ah_sync.py`) calls the compatibility dispatcher at
 `~/.hermes/scripts/wow_ah_sync.py`, which execs this file, so a manual run and
 the schedule are the same implementation. Run it, then read
 `testing/data_census.py` to see the age.

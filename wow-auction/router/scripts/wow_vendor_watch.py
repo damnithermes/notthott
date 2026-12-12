@@ -86,7 +86,7 @@ DEMOTE_REASONS = ('thin_depth', 'foreign_source')
 # `wow-sync/router/scripts/loot_vendor_diff.py --stock-export` and keyed by the
 # dump's own sha256. The dump stays out of git; this file is the rows.
 STOCK_FILE = 'wow-site/data/vendor-stock.json'
-# The AH snapshot is refreshed hourly (`0 * * * *`, job 36842666d39d), so a
+# The AH snapshot is refreshed hourly (`0 * * * *`, script `wow_ah_sync.py`), so a
 # bound shorter than one cycle refuses for part of every hour by construction:
 # 25 minutes was dead 35 minutes an hour. One cycle plus slack is the strictest
 # bound the refresh contract can honour, and it is still half the site's own

@@ -83,25 +83,33 @@ BASELINE = ROOT / "docs" / "qa" / "autonomy" / "receipts" / "watchdog" / "baseli
 # The jobs besides the torture tick that this host relies on, and the
 # cadence each one promises. `jobs.json` is the scheduler's own bookkeeping:
 # `last_run_at` advances after a fired run and `last_status` records how it
-# ended. Identity is the job id; `script` is the fallback because a re-created
-# job keeps its script and gets a new id.
+# ended. Identity is the script the scheduler invokes, with the job's name
+# prefix as the fallback for a wrapper that renames its script; the id is
+# deliberately not an identity, because a fleet recreate hands every job a new
+# id and a spec keyed on one would report the whole host absent exactly when a
+# person changed something. Cadences are data here, not in the decision.
 JOB_SPECS = (
     {"key": "ah-snapshot", "name": "AH snapshot sync",
-     "job_id": "36842666d39d", "script": "wow_ah_sync.py", "cadence_s": 3600},
+     "script": "wow_ah_sync.py", "cadence_s": 3600},
     {"key": "deploy", "name": "notthott deploy",
-     "job_id": "d0dc1935c1c3", "script": "notthott-deploy.sh", "cadence_s": 900},
+     "script": "notthott-deploy.sh", "cadence_s": 900},
     {"key": "census", "name": "notthott census",
-     "job_id": "765a64c8705c", "script": "notthott_census.py", "cadence_s": 3600},
+     "script": "notthott_census.py", "cadence_s": 3600},
     # The merge path. A tick that lands, skips or holds the lock exits 0, so a
     # clean tick and a quiet tick are the same evidence; 1 is a landing it
-    # could not route and 2 is a gh failure. Identity is the script, the
-    # fallback the module already uses for a re-created job.
+    # could not route and 2 is a gh failure. The scheduler invokes the wrapper
+    # `notthott-land.sh`, which execs `testing/land.py`, so the name prefix is
+    # what matches here — the wrapper is the script jobs.json records.
     {"key": "land", "name": "notthott land",
-     "script": "testing/land.py", "cadence_s": 900},
+     "script": "notthott-land.sh", "cadence_s": 900},
+    # The queue watchdog assigns and reclaims board work; a fleet with no one
+    # reclaiming a dead worker's card is as stopped as one with no deploy.
+    {"key": "queue-watchdog", "name": "notthott queue watchdog",
+     "script": "notthott-queue-watchdog.sh", "cadence_s": 900},
     # The loop producer (torture tick). Its enabled flag decides whether a
     # stale receipt is job-silent (enabled=false) or dead-worker (enabled=true).
     {"key": "torture-tick", "name": "notthott torture tick",
-     "job_id": "8eb71b4fee13", "script": "notthott-torture-tick.sh", "cadence_s": 3600},
+     "script": "notthott-torture-tick.sh", "cadence_s": 3600},
 )
 
 # The job that writes the receipts this file judges. Its `enabled` flag is what
@@ -689,9 +697,11 @@ def read_jobs(now: float, text: str | None,
     the torture receipt, and a census that stopped is the worst of the three,
     because the census is what notices a stale site.
 
-    Identity is the job id, and the script is the fallback: a re-created job
-    keeps its script and gets a new id, and a watchdog that went blind on a
-    re-created job would be silent exactly when a person changed something.
+    Identity is the script the scheduler invokes, with the job's name prefix as
+    the fallback for a wrapper that renames its script. The id is read into the
+    record for the finding text and nothing else: a fleet recreate hands every
+    job a new id, and a watchdog keyed on one would report a healthy host as
+    absent at exactly the moment a person changed something.
 
     Pure: the caller reads the file, so the self-test can plant it.
     """
@@ -708,16 +718,11 @@ def read_jobs(now: float, text: str | None,
     if not isinstance(rows, list):
         state["problems"].append("the job list is not a list")
         return state
-    by_id = {str(row.get("id") or ""): row for row in rows
-             if isinstance(row, dict)}
     by_script = {str(row.get("script") or ""): row for row in rows
                  if isinstance(row, dict)}
     for spec in JOB_SPECS:
-        row = by_id.get(spec.get("job_id") or "")
-        matched_by = "id"
-        if row is None and spec.get("script"):
-            row = by_script.get(spec["script"])
-            matched_by = "script" if row is not None else ""
+        row = by_script.get(spec.get("script") or "")
+        matched_by = "script" if row is not None else ""
         if row is None and spec.get("name"):
             # Identity has to survive a wrapper. A job scheduled through a shell
             # script (`notthott-land.sh`) is still the land job, and reporting it
@@ -734,17 +739,18 @@ def read_jobs(now: float, text: str | None,
         record = {
             "key": spec["key"],
             "name": spec["name"],
-            "job_id": spec.get("job_id") or "",
+            "script": spec.get("script") or "",
             "cadence_s": spec["cadence_s"],
             "present": row is not None,
             "matched_by": matched_by,
+            "job_id": "",
             "enabled": None,
             "last_run_at": None,
             "last_run_age": None,
             "last_status": None,
         }
         if row is not None:
-            record["job_id"] = str(row.get("id") or spec["job_id"])
+            record["job_id"] = str(row.get("id") or "")
             record["enabled"] = row.get("enabled") is not False
             record["last_run_at"] = row.get("last_run_at")
             record["last_status"] = row.get("last_status")
@@ -765,6 +771,21 @@ def stale_after(cadence_s: int, duration_s: float = 0.0,
     return max(cadence_s * 1.5, cadence_s + duration_s + grace_s)
 
 
+def job_label(job: dict) -> str:
+    """What a finding calls this job: its name, plus the live id or the script.
+
+    The id is quoted when the scheduler has one because a person greps
+    `hermes cron list` with it. An absent job has no live id, so the script it
+    was looked for under is the honest identity to print.
+    """
+    name = job.get("name") or job.get("key") or "a job"
+    job_id = job.get("job_id")
+    if job_id:
+        return f"{name} ({job_id})"
+    script = job.get("script")
+    return f"{name} (script {script})" if script else name
+
+
 def job_findings(jobs_state: dict, grace_s: int) -> list[dict]:
     """One named finding per job that is not running cleanly.
 
@@ -782,20 +803,22 @@ def job_findings(jobs_state: dict, grace_s: int) -> list[dict]:
     """
     found: list[dict] = []
     for job in jobs_state.get("jobs") or []:
-        name = job.get("name") or job.get("key") or "a job"
-        job_id = job.get("job_id") or "no id"
+        label = job_label(job)
+        # The de-dupe key names the spec, not the id: a recreate must not read
+        # as a new condition and page the owner for a host they just rebuilt.
+        key = job.get("key") or job.get("job_id") or job.get("script") or "job"
         cadence = int(job.get("cadence_s") or 0)
         limit = stale_after(cadence, 0.0, grace_s) if cadence else None
         if not job.get("present"):
             found.append({"name": "job-silent",
-                          "key": f"job-silent|{job_id}",
-                          "detail": f"{name} is not in the scheduler's job list"})
+                          "key": f"job-silent|{key}",
+                          "detail": f"{label} is not in the scheduler's job list"})
             continue
         last = job.get("last_run_at") or "never"
         if job.get("enabled") is False:
             found.append({"name": "job-silent",
-                          "key": f"job-silent|{job_id}",
-                          "detail": f"{name} ({job_id}) is disabled "
+                          "key": f"job-silent|{key}",
+                          "detail": f"{label} is disabled "
                                     f"(enabled=false), last run {last}"})
             continue
         status = job.get("last_status")
@@ -803,21 +826,21 @@ def job_findings(jobs_state: dict, grace_s: int) -> list[dict]:
             age = job.get("last_run_age")
             when = "age unknown" if age is None else f"{age / 60:.0f} min ago"
             found.append({"name": "job-failed",
-                          "key": f"job-failed|{job_id}",
-                          "detail": f"{name} ({job_id}) ended {status!r}, "
+                          "key": f"job-failed|{key}",
+                          "detail": f"{label} ended {status!r}, "
                                     f"last run {when} "
                                     f"(cadence {cadence // 60} min)"})
         age = job.get("last_run_age")
         if age is None:
             found.append({"name": "job-silent",
-                          "key": f"job-silent|{job_id}",
-                          "detail": f"{name} ({job_id}) has no readable "
+                          "key": f"job-silent|{key}",
+                          "detail": f"{label} has no readable "
                                     f"last-run stamp ({last!r})"})
             continue
         if limit is not None and age > limit:
             found.append({"name": "job-silent",
-                          "key": f"job-silent|{job_id}",
-                          "detail": f"{name} ({job_id}) last ran "
+                          "key": f"job-silent|{key}",
+                          "detail": f"{label} last ran "
                                     f"{age / 60:.0f} min ago, status "
                                     f"{job.get('last_status') or 'unknown'} "
                                     f"(cadence {cadence // 60} min, "
@@ -904,7 +927,7 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
         loop_producer_disabled = False
         if jobs_state:
             for job in jobs_state.get("jobs", []):
-                if job.get("job_id") == LOOP_PRODUCER["job_id"] and job.get("enabled") is False:
+                if job.get("key") == LOOP_PRODUCER["key"] and job.get("enabled") is False:
                     loop_producer_disabled = True
                     break
         if now - began > limit:
@@ -1030,7 +1053,7 @@ def assess(*, now: float, receipt: dict | None, scheduler: dict,
     # 6. the jobs that are not the torture tick. One cause, one name: a dead
     # scheduler has already explained every stale job stamp, so this stays quiet
     # while `dead-scheduler` is named.
-    # JOB_SPECS includes torture-tick (8eb71b4fee13), so job_findings will handle it.
+    # JOB_SPECS includes torture-tick, so job_findings will handle it.
     # Add findings from job_findings if scheduler is healthy
     if jobs_state is not None and not any(f["name"] == "dead-scheduler" for f in found_list):
         found_list.extend(job_findings(jobs_state, grace_s))
@@ -1338,16 +1361,18 @@ def _jobs(*, ages: dict | None = None, absent=(), disabled=(),
           statuses: dict | None = None, problems=None) -> dict:
     """The `jobs.json` reduction with every job fresh and ok unless planted."""
     ages = {"ah-snapshot": 300.0, "deploy": 120.0, "census": 300.0,
-            "land": 300.0, "torture-tick": 300.0} | (ages or {})
+            "land": 300.0, "queue-watchdog": 300.0, "torture-tick": 300.0} \
+        | (ages or {})
     statuses = dict(statuses or {})
     records = []
     for spec in JOB_SPECS:
         key = spec["key"]
         present = key not in absent
         records.append({
-            "key": key, "name": spec["name"], "job_id": spec.get("job_id") or "",
+            "key": key, "name": spec["name"], "script": spec["script"],
             "cadence_s": spec["cadence_s"], "present": present,
-            "matched_by": "id" if present else "",
+            "matched_by": "script" if present else "",
+            "job_id": "",
             "enabled": (key not in disabled) if present else None,
             "last_run_at": (iso(datetime.fromtimestamp(T0 - ages[key],
                                                        timezone.utc))
@@ -1512,28 +1537,33 @@ def self_test(quiet: bool = False) -> int:
             # Include the torture tick with enabled=false so dead-worker is suppressed
             jobs_state={"source": str(JOBS_FILE), "jobs": [
                 {"key": "torture-tick", "name": "notthott torture tick",
-                 "job_id": "8eb71b4fee13", "cadence_s": 3600, "present": True,
-                 "matched_by": "id", "enabled": False,
+                 "script": "notthott-torture-tick.sh", "cadence_s": 3600,
+                 "present": True, "matched_by": "script", "enabled": False,
                  "last_run_at": "2026-12-05T20:00:00+00:00",
                  "last_run_age": 7200.0, "last_status": "ok"},
                 {"key": "ah-snapshot", "name": "AH snapshot sync",
-                 "job_id": "36842666d39d", "cadence_s": 3600, "present": True,
-                 "matched_by": "id", "enabled": True,
+                 "script": "wow_ah_sync.py", "cadence_s": 3600,
+                 "present": True, "matched_by": "script", "enabled": True,
                  "last_run_at": "2026-12-05T22:00:00+00:00",
                  "last_run_age": 300.0, "last_status": "ok"},
                 {"key": "deploy", "name": "notthott deploy",
-                 "job_id": "d0dc1935c1c3", "cadence_s": 900, "present": True,
-                 "matched_by": "id", "enabled": True,
+                 "script": "notthott-deploy.sh", "cadence_s": 900,
+                 "present": True, "matched_by": "script", "enabled": True,
                  "last_run_at": "2026-12-05T22:00:00+00:00",
                  "last_run_age": 300.0, "last_status": "ok"},
                 {"key": "census", "name": "notthott census",
-                 "job_id": "765a64c8705c", "cadence_s": 3600, "present": True,
-                 "matched_by": "id", "enabled": True,
+                 "script": "notthott_census.py", "cadence_s": 3600,
+                 "present": True, "matched_by": "script", "enabled": True,
                  "last_run_at": "2026-12-05T22:00:00+00:00",
                  "last_run_age": 300.0, "last_status": "ok"},
                 {"key": "land", "name": "notthott land",
-                 "script": "testing/land.py", "cadence_s": 900, "present": True,
-                 "matched_by": "id", "enabled": True,
+                 "script": "notthott-land.sh", "cadence_s": 900,
+                 "present": True, "matched_by": "name", "enabled": True,
+                 "last_run_at": "2026-12-05T22:00:00+00:00",
+                 "last_run_age": 300.0, "last_status": "ok"},
+                {"key": "queue-watchdog", "name": "notthott queue watchdog",
+                 "script": "notthott-queue-watchdog.sh", "cadence_s": 900,
+                 "present": True, "matched_by": "script", "enabled": True,
                  "last_run_at": "2026-12-05T22:00:00+00:00",
                  "last_run_age": 300.0, "last_status": "ok"},
             ], "problems": []}),
@@ -1576,7 +1606,7 @@ def self_test(quiet: bool = False) -> int:
                "detail": "last receipt started 659 min ago"}
     stale_2 = {"name": "dead-worker", "key": "dead-worker|stale-receipt",
                "detail": "last receipt started 669 min ago"}
-    land = {"name": "job-failed", "key": "job-failed|cf591fbf887f",
+    land = {"name": "job-failed", "key": "job-failed|land",
             "detail": "notthott land ended 'error', last run 13 min ago"}
     cases = [
         ("clock-free de-dupe: one send across two ticks",
@@ -1657,24 +1687,40 @@ def self_test(quiet: bool = False) -> int:
             if not ok:
                 got = {key: facts.get(key) for key in expected}
                 print(f"     expected {expected}, got {got}")
-    # The job reader's own precedence, planted: the id decides, the script is the
-    # fallback for a re-created job, and a missing job is an absence rather than
-    # a quiet skip.
+    # The job reader's own precedence, planted: the script decides, the name
+    # prefix is the fallback for a wrapper, and the id is never consulted — a
+    # re-created job with a new id is still present, and a dead id names
+    # nothing. A missing job is an absence rather than a quiet skip.
     job_text = json.dumps({"jobs": [
-        {"id": "36842666d39d", "script": "wow_ah_sync.py", "enabled": True,
+        {"id": "9f9149c80e41", "script": "wow_ah_sync.py", "enabled": True,
+         "name": "AH snapshot sync",
          "last_run_at": "2026-12-05T22:47:00+00:00", "last_status": "ok"},
-        {"id": "recensus01", "script": "notthott_census.py", "enabled": True,
+        {"id": "e4991edbbccf", "script": "notthott_census.py", "enabled": True,
+         "name": "notthott census (hourly, live)",
+         "last_run_at": "2026-12-05T22:49:00+00:00", "last_status": "ok"},
+        {"id": "7c457029f09c", "script": "notthott-land-wrapper.sh", "enabled": True,
+         "name": "notthott land (one merge per tick)",
+         "last_run_at": "2026-12-05T22:49:00+00:00", "last_status": "ok"},
+    ]})
+    dead_id_text = json.dumps({"jobs": [
+        {"id": "deadbeef0000", "script": "some_other_sync.py", "enabled": True,
+         "name": "an unrelated job",
          "last_run_at": "2026-12-05T22:49:00+00:00", "last_status": "ok"},
     ]})
     job_cases = [
-        ("the id decides", job_text, {
-            "ah-snapshot": {"present": True, "matched_by": "id",
+        ("the script decides, whatever the id", job_text, {
+            "ah-snapshot": {"present": True, "matched_by": "script",
                             "last_run_age": 180.0}}),
-        ("a re-created job falls back to its script", job_text, {
+        ("a wrapper's script still matches its name prefix", job_text, {
+            "land": {"present": True, "matched_by": "name",
+                     "job_id": "7c457029f09c"}}),
+        ("a re-created job with a new id is present", job_text, {
             "census": {"present": True, "matched_by": "script",
-                       "job_id": "recensus01", "last_run_age": 60.0}}),
+                       "job_id": "e4991edbbccf"}}),
         ("an absent job is named, not skipped", job_text, {
             "deploy": {"present": False, "last_run_age": None}}),
+        ("a dead id identifies nothing", dead_id_text, {
+            "ah-snapshot": {"present": False}}),
         ("no file is a problem", None, {}),
         ("no JSON is a problem", "{not json", {}),
     ]
@@ -1775,17 +1821,24 @@ def self_test(quiet: bool = False) -> int:
                   f"next_due={receipt.get('next_due')!r} "
                   f"note={receipt.get('note')!r} findings={found}")
 
-    # The spec canary: removing land.py from JOB_SPECS must turn this red, not
-    # silently leave the merge path unwatched. The scenario above is the proof
-    # that the entry is wired; this pins the entry itself. Plus the four ping
-    # canaries below: one check each.
-    extra_checks = 5
-    land_spec = next((spec for spec in JOB_SPECS if spec["key"] == "land"), None)
-    ok = (land_spec is not None
-          and land_spec.get("script") == "testing/land.py"
-          and int(land_spec.get("cadence_s") or 0) > 0)
-    failures += 0 if ok else 1
-    print(f"{'PASS' if ok else 'FAIL'} spec: land.py is watched with a cadence")
+    # The spec canaries: dropping the merge path or the queue watchdog from
+    # JOB_SPECS must turn this red, not silently leave a lane unwatched. Each
+    # entry is also pinned to a script and a cadence, and to carrying no job id:
+    # an id in a spec is the stale identity this module stopped trusting.
+    extra_checks = 6    # the two spec canaries and the four ping checks
+    expected_specs = (
+        ("land", "notthott-land.sh", 900),
+        ("queue-watchdog", "notthott-queue-watchdog.sh", 900),
+    )
+    for spec_key, spec_script, spec_cadence in expected_specs:
+        spec = next((item for item in JOB_SPECS if item["key"] == spec_key), None)
+        ok = (spec is not None
+              and spec.get("script") == spec_script
+              and int(spec.get("cadence_s") or 0) == spec_cadence
+              and not spec.get("job_id"))
+        failures += 0 if ok else 1
+        print(f"{'PASS' if ok else 'FAIL'} spec: {spec_key} is watched by "
+              f"script with a cadence and no id")
 
     # The off-host dead-man ping: a clean run pings once, an unset variable
     # pings never, a finding suppresses it, and a broken opener cannot raise.

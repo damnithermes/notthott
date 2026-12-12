@@ -158,27 +158,29 @@ source this check reads. Every job row carries `id`, `script`, `enabled`,
 `last_run_at` and `last_status`, written by the ticker; nothing here asks an agent
 whether a job ran.
 
-| job | id | cadence | silence at |
+| job | script | cadence | silence at |
 |---|---|---|---|
-| AH snapshot sync | `36842666d39d` | 60 min | 90 min |
-| notthott deploy | `d0dc1935c1c3` | 15 min | 25 min |
-| notthott census | `765a64c8705c` | 60 min | 90 min |
-| notthott land | script `testing/land.py` | 15 min | 25 min |
+| AH snapshot sync | `wow_ah_sync.py` | 60 min | 90 min |
+| notthott deploy | `notthott-deploy.sh` | 15 min | 25 min |
+| notthott census | `notthott_census.py` | 60 min | 90 min |
+| notthott land | `notthott-land.sh` (execs `testing/land.py`) | 15 min | 25 min |
+| notthott queue watchdog | `notthott-queue-watchdog.sh` | 15 min | 25 min |
 
-The job id is the identity, and the script is the fallback: a re-created job keeps
-its script and gets a new id, and going blind at that moment would hide exactly
-the change a person made. A job found by neither the id nor the script is named
-absent. A paused job (`enabled: false`) is named too: a census nobody runs is a
-census that is not noticing a stale site, whatever the reason.
+The table names scripts, not ids, because the script is the identity. A fleet
+recreate hands every job a new id; an id copied into this document or into the
+watchdog's `JOB_SPECS` goes stale at that moment and names a healthy host
+absent. Read the live id from `hermes cron list` (or `~/.hermes/cron/jobs.json`)
+when you need to grep one run or quote an alert; the matching itself uses the
+`script` field, with the job's name prefix as the fallback for a wrapper that
+renames its script. A job found by neither its script nor its name prefix is
+named absent. A paused job (`enabled: false`) is named too: a census nobody runs
+is a census that is not noticing a stale site, whatever the reason.
 
-The lander is the fourth row. It is identified by its script because the job is
-not in `jobs.json` on the host that runs this watchdog yet; the spec carries the
-cadence (15 min, one landing per tick) so the same rule applies, and the watchdog
-names the merge path `job-silent` — "not in the scheduler's job list" — until it
-is registered. That is the finding working, not a false alarm: an unwatched merge
-path should read as unwatched. Register the job and the row goes green with no
-code change; add its id to the spec then, because a stable id is stronger than
-the script fallback.
+The lander is the fifth row. Its job is registered as the wrapper
+`notthott-land.sh`, which execs `testing/land.py`; the spec carries the cadence
+(15 min, one landing per tick) so the same rule applies. A wrapper whose script
+name differs from the spec is still found by its `notthott land` name prefix —
+that fallback exists so a wrapper rename cannot blind the check.
 
 Two faults, two names. `job-failed` is for a job that ran and did not end `ok`:
 its stamp is fresh, so an age-only check would call it healthy. It is read on its
@@ -192,9 +194,12 @@ already explained every stale stamp and every run that did not happen.
 The bound is the same formula as §2 with no run duration to add —
 `max(1.5 × cadence, cadence + 600 s)` — so the deploy's two missed ticks are 25
 minutes and the hourly jobs' one missed tick plus its grace is 90 minutes. The
-`job-silent` finding is one per job, with the job name, its id, the age, its last
-status and the limit in the detail. `job-failed` has no bound: it fires on the
-status, not the clock.
+`job-silent` finding is one per job, with the job name, its live id when the
+scheduler has one (the script otherwise), the age, its last status and the limit
+in the detail. `job-failed` has no bound: it fires on the status, not the clock.
+Both findings carry a `key` naming the spec (`job-silent|census`), not the id,
+so a recreate does not read as a new condition and page the owner for the host
+they just rebuilt.
 
 `--dry-run` prints the per-job ages it read (`jobs: AH snapshot sync 43m, …`), so
 the observation can be quoted rather than described. `--jobs-file` overrides the
