@@ -48,6 +48,16 @@ hermes-subagent/subagent-sa-0-400e24e5 @ 318d2cbd):
     tool's own key, and `--check` boots with this tool's own self-test so a
     weakened classifier cannot vouch for the stack.
 
+Self-test coverage is a set of `(tool, mode)` pairs, not one number per tool
+in a fixed tuple: the modes are discovered from the commands the registry's
+lanes actually name (`--self-test`, `--contract-self-test`, `--replay`,
+`--verify`, `--check-bindings`), every one is run and counted, and a pinned
+mode that leaves the lane command is refused as a loosening -- the count side
+agrees with the command diff instead of hiding a second mode's growth or
+deletion. A legacy bare-stem pin reads as that tool's default `--self-test`
+pin, so an un-re-recorded baseline keeps its meaning; the baseline file is
+never rewritten by a read.
+
 Exit 0 green, 1 red, 2 usage.
 """
 import argparse
@@ -85,8 +95,9 @@ SWALLOWS = (
     ("|| /bin/true", r"\|\|\s*/bin/true\b"),
 )
 # A token that means the command asserts something rather than prints it.
-ASSERT_TOKENS = ("--self-test", "--replay", "--check", "--verify", "--ratchet",
-                 "--prove", "--assess", "--check-board", "--check-debt")
+ASSERT_TOKENS = ("--self-test", "--contract-self-test", "--replay", "--check",
+                 "--verify", "--ratchet", "--prove", "--assess", "--check-board",
+                 "--check-debt")
 # Flags that make a command print help and exit 0: it cannot fail.
 HELP_FLAGS = ("-h", "--help")
 
@@ -282,8 +293,44 @@ def _asserting(lane):
 
 COUNT_RE = re.compile(r"(\d+)\s*/\s*(\d+)|(\d+)\s+(?:checks?|planted|defects?|probes|assertions?|cases?)",
                       re.I)
-COUNT_TOOLS = ("gates_parity", "highway", "process_watchdog", "triage",
-               "signed_set_check", "trustprobes", "determinism", "numbers_gate")
+# The assertion modes a lane command can name. These are discovered from the
+# registry's lane commands instead of a fixed tuple: the old COUNT_TOOLS ran
+# only the default --self-test, so a tool growing a second mode (#434:
+# numbers_gate --contract-self-test) changed its coverage invisibly -- the
+# default count stood still and the ratchet said "unchanged".
+MODE_FLAGS = ("--self-test", "--contract-self-test", "--replay", "--verify",
+              "--check-bindings")
+_SCRIPT_WORD = re.compile(r"^[\w./-]+\.py$")
+_PATH_WORD = re.compile(r"^[\w./-]+$")
+
+
+def _key_parts(key):
+    """(tool, mode, field) for a count key.
+
+    A bare stem keeps the legacy 'self-test' field so old citations, replay
+    cases and record probes keep their meaning; 'tool::mode' keys name the
+    mode in the field, so a citation covers exactly one mode of one tool.
+    """
+    tool, sep, mode = str(key).partition("::")
+    return tool, mode, (mode if sep else "self-test")
+
+
+def _pair_of(key):
+    """(tool, mode) for a count key, migrating legacy bare stems.
+
+    ``testing/x.py::--replay`` stands as-is. A bare stem resolves to
+    ``testing/<stem>.py::--self-test`` when that script exists -- every
+    pre-mode pin was recorded that way -- so an un-re-recorded baseline
+    keeps its meaning without the file being rewritten.
+    """
+    text = str(key)
+    tool, sep, mode = text.partition("::")
+    if sep:
+        return tool, mode
+    candidate = f"testing/{tool}.py"
+    if (ROOT / candidate).is_file():
+        return candidate, "--self-test"
+    return tool, "--self-test"
 
 
 def _count_from_output(rc, text):
@@ -305,33 +352,119 @@ def _count_from_output(rc, text):
     return None, None
 
 
-def self_test_counts():
-    """The number each tool's own self-test says it asserted, plus refusals.
+def discovered_modes(lanes):
+    """{(tool_path, mode): ordered context args} named by the lane commands.
 
-    Returns (counts, refusals): counts maps tool -> int | None (None = the mode
-    reported no count), refusals maps tool -> reason for a self-test that
-    exited non-zero. A tool whose script is gone or whose run times out yields
-    None, which diff_counts reads as a mode that stopped reporting (RATCHET-G02).
+    Each non-comment line is read word-wise: the first ``*.py`` word is the
+    tool (its repo-relative path -- stems collide across trees, so ``promote``
+    in ``testing/`` and ``wow-learning/`` are two tools), and every MODE_FLAG
+    on that line opens a segment that must be counted. A segment may carry
+    context arguments deciding what the mode checks -- a fixture after the
+    flag (``--replay <cases.json>``) or an option chain before it
+    (``--dir <golden> --self-test``). Only words naming existing repo paths
+    are captured, and only behind a flag, so a stray token can never widen a
+    run. Comment lines mint no mode: the G01 discipline applied to discovery.
+
+    When several lanes name the same (tool, mode), the FIRST registration
+    order wins and later invocations are left to the command diff; merging
+    their arguments would hand one mode another mode's fixture.
+    """
+    found = {}
+    for lane in lanes.values():
+        for raw_line in (lane.get("cmd") or "").split("\n"):
+            line = _code(raw_line).strip()
+            if not line or line.startswith("#"):
+                continue
+            words = line.split()
+            si = next((i for i, w in enumerate(words) if _SCRIPT_WORD.match(w)), None)
+            if si is None:
+                continue
+            script = words[si]
+            tail = words[si + 1:]
+            cuts = [i for i, w in enumerate(tail) if w in MODE_FLAGS]
+            if not cuts:
+                continue
+            for n, c in enumerate(cuts):
+                end = cuts[n + 1] if n + 1 < len(cuts) else len(tail)
+                mode = tail[c]
+                # The first mode flag on a line may be preceded by an option
+                # chain that decides what it checks (--dir <golden>); later
+                # segments never reach back into earlier ones.
+                head = tail[:c] if n == 0 else []
+                segment = head + [mode] + tail[c + 1:end]
+                ctx = []
+                for i in range(1, len(segment)):
+                    w = segment[i]
+                    if not _PATH_WORD.match(w) or not (ROOT / w).exists():
+                        continue
+                    prev = segment[i - 1]
+                    if prev == mode:
+                        # a value straight after the mode flag (--replay <fix>)
+                        if w not in ctx:
+                            ctx.append(w)
+                    elif prev.startswith("--") and prev not in MODE_FLAGS:
+                        # an option chain before the flag (--dir <golden> --self-test)
+                        if prev not in ctx:
+                            ctx.append(prev)
+                        if w not in ctx:
+                            ctx.append(w)
+                found.setdefault((script, mode), ctx)
+    return found
+
+
+def pinned_pairs(self_tests):
+    """The (tool, mode) pairs the baseline pins, legacy stems included.
+
+    A bare stem reads as that tool's default ``--self-test`` pin when
+    ``testing/<stem>.py`` exists (every pre-mode key was recorded that
+    way); otherwise it stands as-is. The baseline file itself is never
+    rewritten by a read -- an un-re-recorded baseline keeps its meaning.
+    """
+    pairs = {}
+    for key, value in (self_tests or {}).items():
+        tool, sep, mode = str(key).partition("::")
+        if not sep:
+            candidate = f"testing/{tool}.py"
+            if (ROOT / candidate).is_file():
+                tool, mode = candidate, "--self-test"
+            else:
+                mode = "--self-test"
+        pairs[(tool, mode)] = value
+    return pairs
+
+
+def self_test_counts(lanes, self_tests=None):
+    """Run every planned (tool, mode) pair and report its count.
+
+    Returns (counts, refusals) keyed ``tool::mode``. The plan comes from
+    :func:`count_plan`: every mode a lane command names, plus every pinned
+    ``--self-test`` kept as a floor so standalone checkers stay under
+    ratchet. A missing script, a timeout or a spawn error yields None, which
+    diff_counts reads as a mode that stopped reporting (RATCHET-G02); a
+    non-zero exit is a refusal, never a count (RATCHET-G03).
     """
     counts, refusals = {}, {}
-    for tool in COUNT_TOOLS:
-        script = HERE / f"{tool}.py"
+    for (tool, mode), ctx in sorted(count_plan(lanes, self_tests).items()):
+        key = f"{tool}::{mode}"
+        script = ROOT / tool
         if not script.is_file():
-            counts[tool] = None
+            counts[key] = None
             continue
         try:
-            proc = subprocess.run([sys.executable, str(script), "--self-test"],
-                                  cwd=ROOT, capture_output=True, text=True, timeout=900)
+            proc = subprocess.run([sys.executable, str(script), mode] + ctx,
+                                  cwd=ROOT, capture_output=True, text=True,
+                                  timeout=900)
         except subprocess.TimeoutExpired:
-            counts[tool] = None
+            counts[key] = None
+            refusals[key] = "timed out"
             continue
         except (OSError, subprocess.SubprocessError):
-            counts[tool] = None
+            counts[key] = None
             continue
         count, refusal = _count_from_output(proc.returncode, proc.stdout + proc.stderr)
-        counts[tool] = count
+        counts[key] = count
         if refusal:
-            refusals[tool] = refusal
+            refusals[key] = refusal
     return counts, refusals
 
 
@@ -474,31 +607,102 @@ def diff_semantics(base, live):
     return out
 
 
-def diff_counts(base, live):
-    """A self-test that asserts fewer things than it used to has lost a canary.
+def diff_counts(base, live, discovered=None, lane_tools=None):
+    """Compare pinned (tool, mode) counts against the live run.
 
-    RATCHET-G02: a count that becomes None is not a skip — the mode stopped
-    reporting a count, which is a named loosening when the baseline pinned one.
+    Keys on both sides migrate through :func:`_pair_of`, so legacy bare
+    stems and composite ``tool::mode`` keys compare correctly in one pass.
+    RATCHET-G02 survives the change: a count that becomes None is not a
+    skip -- the mode stopped reporting, a named loosening when the baseline
+    pinned one. A pinned mode whose tool is still commanded by lanes but
+    whose mode left every lane command is a second, coverage-side loosen:
+    the command diff catches the rewritten line, this makes the count side
+    agree with it instead of calling the tool unchanged. Tools no lane ever
+    commanded (standalone checkers such as ``triage``) are exempt from the
+    coverage rule -- their pins are a floor, not a command claim.
     """
     out = []
-    for tool in sorted(set(base) | set(live)):
-        was, now = base.get(tool), live.get(tool)
+    base_pairs = {_pair_of(k): v for k, v in (base or {}).items()}
+    live_pairs = {_pair_of(k): v for k, v in (live or {}).items()}
+    pinned_tools = {tool for (tool, _mode) in base_pairs}
+    disc_by_tool = {}
+    if discovered is not None:
+        for tool, mode in discovered:
+            disc_by_tool.setdefault(tool, set()).add(mode)
+    for (tool, mode) in sorted(set(base_pairs) | set(live_pairs)):
+        was, now = base_pairs.get((tool, mode)), live_pairs.get((tool, mode))
+        field = mode  # the field names the mode, so one citation covers one mode
         if was is None and now is None:
             continue
         if was is not None and now is None:
-            out.append(_finding("loosen", tool, "self-test", was, None,
-                                "the mode stopped reporting a count"))
+            if (discovered is not None and (tool, mode) not in live_pairs
+                    and (tool, mode) not in discovered):
+                # The mode was never run because no lane commands it any
+                # more; the coverage rule below owns that refusal with the
+                # accurate reason, so the count side stays quiet here.
+                continue
+            out.append(_finding("loosen", tool, field, was, None,
+                                f"the {mode} mode stopped reporting a count"))
             continue
         if was is None and now is not None:
-            out.append(_finding("tighten", tool, "self-test", None, now,
-                                "the mode began reporting a count"))
+            if discovered is not None and tool not in pinned_tools:
+                # A tool the baseline never watched enters the count set only
+                # when recorded; until then the lane and parity diffs own its
+                # arrival, and naming every unpinned tool's first count would
+                # drown the findings the ratchet exists to make.
+                continue
+            out.append(_finding("tighten", tool, field, None, now,
+                                f"the {mode} mode began reporting a count"))
             continue
         if now < was:
-            out.append(_finding("loosen", tool, "self-test", was, now,
-                                "the self-test asserts fewer checks than the baseline"))
+            out.append(_finding("loosen", tool, field, was, now,
+                                f"the {mode} mode asserts fewer checks than the baseline"))
         elif now > was:
-            out.append(_finding("tighten", tool, "self-test", was, now))
+            out.append(_finding("tighten", tool, field, was, now,
+                                f"the {mode} mode asserts more checks than the baseline"))
+    if discovered is not None and lane_tools is not None:
+        for (tool, mode) in sorted(base_pairs):
+            if tool not in lane_tools:
+                continue  # standalone: no lane ever commanded this tool
+            if mode in disc_by_tool.get(tool, ()):
+                continue  # still commanded
+            out.append(_finding("loosen", tool, f"{mode}::coverage",
+                                base_pairs[(tool, mode)], None,
+                                "the mode left the lane commands; the baseline pins "
+                                "coverage this branch no longer commands"))
+    # A commanded mode of a surveilled tool that the baseline does not pin is
+    # named even when it prints no parseable count: #434 grew --contract-self-test
+    # while the default count stood still, and "unchanged" was the lie. Tools
+    # with no pin at all are owned by the lane and parity diffs until recorded.
+    if discovered is not None:
+        for (tool, mode), now in sorted(live_pairs.items()):
+            if tool not in pinned_tools or (tool, mode) in base_pairs:
+                continue
+            if now is not None:
+                continue  # the count transition above already named this mode
+            out.append(_finding("tighten", tool, mode, None, now,
+                                "a lane commands this mode of a tool the baseline "
+                                "watches, but the baseline pins no count for it "
+                                "and the mode prints none"))
     return out
+
+
+def count_plan(lanes, self_tests=None):
+    """The (tool, mode) pairs --counts must run, mapped to their arguments.
+
+    Every mode a lane command names, plus every pinned ``--self-test`` kept
+    as a floor: a pin is a promise the ratchet keeps even when no lane
+    repeats it (standalone checkers such as ``triage`` are pinned this way).
+    Other pinned modes are not guessed at -- a mode whose command is gone
+    needs its arguments from somewhere, and the coverage rule in diff_counts
+    names the disappearance instead.
+    """
+    plan = dict(discovered_modes(lanes))
+    for (tool, mode) in pinned_pairs(self_tests):
+        if (tool, mode) in plan or mode != "--self-test":
+            continue
+        plan[(tool, mode)] = []
+    return plan
 
 
 def _citation_key(f):
@@ -524,6 +728,20 @@ def resolve(findings, citations):
     return blocking
 
 
+def _cmd_tools(lanes):
+    """Every repository script named by any lane command, comments aside."""
+    tools = set()
+    for lane in lanes.values():
+        for raw in (lane.get("cmd") or "").split("\n"):
+            line = _code(raw).strip()
+            if not line or line.startswith("#"):
+                continue
+            for w in line.split():
+                if _SCRIPT_WORD.match(w):
+                    tools.add(w)
+    return tools
+
+
 def check(baseline, state, quiet=False, counts=None, refusals=None):
     lanes, semantics = state
     findings = []
@@ -532,17 +750,26 @@ def check(baseline, state, quiet=False, counts=None, refusals=None):
         findings += diff_lane(lid, base_lanes.get(lid), lanes.get(lid))
     findings += diff_semantics(baseline.get("semantics") or {}, semantics)
     if counts is not None:
-        findings += diff_counts(baseline.get("self_tests") or {}, counts)
+        discovered = discovered_modes(lanes)
+        # The coverage rule needs to tell "standalone by design" (triage and
+        # friends: no lane ever commanded them, their pins are a floor) from
+        # "orphaned" (a lane used to command this tool and no longer does).
+        # The universe of ever-commanded tools spans baseline and live lanes.
+        universe = _cmd_tools(base_lanes) | _cmd_tools(lanes)
+        findings += diff_counts(baseline.get("self_tests") or {}, counts,
+                                discovered={(t, m) for (t, m) in discovered},
+                                lane_tools=universe)
 
     # RATCHET-G03: a red self-test is a named refusal before any verdict. It
     # is not citable away — the stack is only as trustworthy as its tools.
     refusal_block = []
-    for tool, reason in sorted((refusals or {}).items()):
-        f = _finding("refusal", tool, "self-test", None, reason,
+    for key, reason in sorted((refusals or {}).items()):
+        tool, _mode, field = _key_parts(key)
+        f = _finding("refusal", tool, field, None, reason,
                      "a red self-test is not a green canary")
         refusal_block.append(f)
         if not quiet:
-            print(f"REFUSED {tool} · self-test: {reason} — {f['why']}")
+            print(f"REFUSED {tool} · {field}: {reason} — {f['why']}")
 
     blocking = resolve(findings, baseline.get("citations") or {})
     blocking = refusal_block + blocking
@@ -585,8 +812,9 @@ def record(baseline_path, why, counts=None, refusals=None):
         return 2
     why_s = str(why).strip()
     # RATCHET-G03/G07: a red self-test blocks the record too.
-    for tool, reason in sorted((refusals or {}).items()):
-        print(f"REFUSED record: {tool} · self-test: {reason} — a red self-test "
+    for key, reason in sorted((refusals or {}).items()):
+        tool, _mode, field = _key_parts(key)
+        print(f"REFUSED record: {tool} · {field}: {reason} — a red self-test "
               "cannot be baselined as a green canary")
         return 1
 
@@ -613,22 +841,29 @@ def record(baseline_path, why, counts=None, refusals=None):
                 document["citations"][_citation_key(f)] = why_s
     # RATCHET-G07: a count may only be lowered with a dated citation against
     # that tool's own key; the diff is computed here, never overwritten blind.
-    prev_counts = previous.get("self_tests") or {}
+    # Both sides migrate through _pair_of, so a legacy bare stem and a live
+    # composite key compare as the same (tool, mode), and every loosening this
+    # move makes -- a lowered count OR a mode that left the lane commands --
+    # is cited on exactly the key check() will later demand (G08).
+    prev_st = previous.get("self_tests") or {}
     if counts is not None:
+        discovered = discovered_modes(lanes)
+        universe = _cmd_tools(previous.get("lanes") or {}) | _cmd_tools(lanes)
+        cov = diff_counts(prev_st, counts, discovered=set(discovered),
+                          lane_tools=universe)
         lowered = []
-        for tool in sorted(set(prev_counts) | set(counts)):
-            was, now = prev_counts.get(tool), counts.get(tool)
-            if was is None:
+        for f in cov:
+            if f["severity"] != "loosen":
                 continue
-            if (now is None) or now < was:
-                document["citations"][f"{tool}::self-test"] = why_s
-                lowered.append(tool)
+            document["citations"][_citation_key(f)] = why_s
+            if f["field"] in MODE_FLAGS:
+                lowered.append(f"{f['key']}::{f['field']}")
         document["self_tests"] = dict(counts)
         if lowered:
             print(f"record: count lowered for {', '.join(lowered)}; "
-                  "each carries a dated citation against its own tool key")
+                  "each carries a dated citation against its own tool::mode key")
     else:
-        document["self_tests"] = dict(prev_counts)
+        document["self_tests"] = dict(prev_st)
     baseline_path.parent.mkdir(parents=True, exist_ok=True)
     baseline_path.write_text(json.dumps(document, indent=2, sort_keys=True) + "\n")
     print(f"record: wrote {baseline_path} — {len(lanes)} lanes, "
@@ -664,7 +899,14 @@ def replay(path):
         elif kind == "semantics":
             got = diff_semantics(case.get("baseline") or {}, case.get("live") or {})
         elif kind == "counts":
-            got = diff_counts(case.get("baseline") or {}, case.get("live") or {})
+            # Optional "discovered"/"lane_tools" fields let a case exercise
+            # the coverage side: which (tool, mode) pairs the lane commands
+            # name, and which tools any lane ever commanded.
+            disc = case.get("discovered")
+            ltools = case.get("lane_tools")
+            got = diff_counts(case.get("baseline") or {}, case.get("live") or {},
+                              discovered=[tuple(d) for d in disc] if disc is not None else None,
+                              lane_tools=set(ltools) if ltools is not None else None)
         else:
             print(f"REPLAY FAIL {case.get('name')}: unknown kind {kind!r}")
             bad += 1
@@ -841,7 +1083,8 @@ def self_test():
     check("G03: a green self-test still yields its count",
           _count_from_output(0, "triage: self-test PASS — 45 checks, 7 fixture case(s)\n") == (45, None), "")
 
-    # RATCHET-G02: a vanished count is a finding, never a skip.
+    # RATCHET-G02: a vanished count is a finding, never a skip. Bare stems
+    # migrate through _pair_of, so legacy-shaped probes still compare.
     f = diff_counts({"triage": 45}, {"triage": None})
     check("G02: a pinned count becoming None is a loosen naming the stoppage",
           f and f[0]["severity"] == "loosen" and "stopped reporting" in f[0]["why"], str(f))
@@ -859,6 +1102,55 @@ def self_test():
           f and f[0]["severity"] == "tighten", str(f))
     f = diff_counts({"triage": 45}, {"triage": 45})
     check("an unchanged count yields nothing", not f, str(f))
+
+    # Mode coverage (#434 blind spot): the ratchet counts (tool, mode) pairs
+    # discovered from the lane commands, not one number per tool. A gained
+    # second mode must be named even while the default count stands still, and
+    # a pinned mode that leaves the lane commands must be refused on the
+    # coverage side -- the command diff catches the rewrite, this agrees.
+    ng = "testing/numbers_gate.py"
+    f = diff_counts({f"{ng}::--self-test": 6},
+                    {f"{ng}::--self-test": 6, f"{ng}::--contract-self-test": 9},
+                    discovered={(ng, "--self-test"), (ng, "--contract-self-test")},
+                    lane_tools={ng})
+    check("a gained second mode is named while the default count stands still",
+          any(x["severity"] == "tighten" and x["field"] == "--contract-self-test"
+              for x in f), str(f))
+    check("the unchanged default mode alone yields no finding",
+          not [x for x in f if x["field"] == "--self-test"], str(f))
+    f = diff_counts({f"{ng}::--self-test": 6, f"{ng}::--contract-self-test": 9},
+                    {f"{ng}::--self-test": 6, f"{ng}::--contract-self-test": 9},
+                    discovered={(ng, "--self-test")}, lane_tools={ng})
+    check("a pinned mode that left the lane commands is a coverage loosen",
+          any(x["severity"] == "loosen"
+              and x["field"] == "--contract-self-test::coverage" for x in f), str(f))
+    f = diff_counts({"testing/triage.py::--self-test": 45},
+                    {"testing/triage.py::--self-test": 45},
+                    discovered=set(), lane_tools=set())
+    check("a standalone checker's pin is a floor, not a command claim",
+          not f, str(f))
+    f = diff_counts({"triage": 45}, {"testing/triage.py::--self-test": 44})
+    check("a legacy bare-stem pin compares against the migrated live key",
+          f and f[0]["severity"] == "loosen" and f[0]["key"] == "testing/triage.py",
+          str(f))
+
+    # Discovery reads modes from lane commands, comment-minted ones aside
+    # (G01 discipline), and captures the arguments a mode needs to run.
+    fx = "testing/fixtures/gates-ratchet/cases.json"
+    lanes = {"l1": {"cmd": f"python3 testing/x.py --self-test\n"
+                           f"# python3 testing/x.py --contract-self-test\n"
+                           f"python3 testing/y.py --replay {fx}\n"
+                           f"python3 testing/z.py --fixture {fx} --self-test"}}
+    d = discovered_modes(lanes)
+    check("discovery names every mode a lane command carries",
+          set(d) == {("testing/x.py", "--self-test"), ("testing/y.py", "--replay"),
+                     ("testing/z.py", "--self-test")}, str(sorted(d)))
+    check("a comment-minted mode is not discovered",
+          ("testing/x.py", "--contract-self-test") not in d, str(sorted(d)))
+    check("discovery captures the fixture a --replay mode needs",
+          d.get(("testing/y.py", "--replay")) == [fx], str(d))
+    check("discovery captures an option chain that precedes the mode flag",
+          d.get(("testing/z.py", "--self-test")) == ["--fixture", fx], str(d))
 
     # RATCHET-G06/G07: record refuses an undated reason, and a lowered count
     # is carried by a dated citation against the tool's own key. The probes
@@ -879,7 +1171,8 @@ def self_test():
                         counts={"triage": 44})
         doc = json.loads(rp.read_text()) if rp.exists() else {}
         check("G07: a lowered count is cited against the tool's own key",
-              rc == 0 and doc.get("citations", {}).get("triage::self-test", "").startswith("2026-12-11"),
+              rc == 0 and doc.get("citations", {}).get(
+                  "testing/triage.py::--self-test", "").startswith("2026-12-11"),
               f"rc={rc} citations={doc.get('citations')} out={buf.getvalue()!r}")
         buf = io.StringIO()
         with contextlib.redirect_stdout(buf):
@@ -936,7 +1229,8 @@ def main(argv=None):
     ap.add_argument("--check-bindings", action="store_true")
     ap.add_argument("--header", action="store_true")
     ap.add_argument("--counts", action="store_true",
-                    help="also ratchet the assertion count each self-test prints")
+                    help="also ratchet the assertion count every mode each "
+                         "lane command names must print")
     ap.add_argument("--json", action="store_true")
     ap.add_argument(PROBE_FLAG, action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
@@ -957,7 +1251,18 @@ def main(argv=None):
             return 2
         counts = refusals = None
         if a.counts:
-            counts, refusals = self_test_counts()
+            try:
+                rec_lanes, _rec_semantics = live_state()
+            except Exception as exc:
+                print(f"REFUSED: registry unreadable: {type(exc).__name__}: {exc}")
+                return 1
+            prev_st = {}
+            if a.baseline.is_file():
+                try:
+                    prev_st = json.loads(a.baseline.read_text()).get("self_tests") or {}
+                except ValueError:
+                    prev_st = {}
+            counts, refusals = self_test_counts(rec_lanes, prev_st)
         return record(a.baseline, a.why, counts=counts, refusals=refusals)
 
     if not a.baseline.is_file():
@@ -983,14 +1288,17 @@ def main(argv=None):
                   f"(exit {st_rc}); a weakened classifier cannot vouch for the stack")
             return 1
 
-    counts = refusals = None
-    if a.counts:
-        counts, refusals = self_test_counts()
     try:
         state = live_state()
     except Exception as exc:  # a registry that cannot be read is not a green
         print(f"REFUSED: registry unreadable: {type(exc).__name__}: {exc}")
         return 1
+    counts = refusals = None
+    if a.counts:
+        # The modes come from what the lane commands name; the baseline's own
+        # pins are a floor, so a mode deleted from every command still runs
+        # and its vanished count is named rather than silently skipped.
+        counts, refusals = self_test_counts(state[0], baseline.get("self_tests"))
     blocking = check(baseline, state, quiet=a.json, counts=counts, refusals=refusals)
     if a.json:
         print(json.dumps([{"key": f["key"], "field": f["field"],
