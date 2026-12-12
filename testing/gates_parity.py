@@ -89,6 +89,12 @@ ADDITIONS = {
         "data-accuracy invocation is deferred to its own card against ci.yml "
         "(owned by the parent card), and the pinned highway --full witness "
         "runs the registry, so this is a permitted addition to the frozen fixture"),
+    "verify-anchor-read-model-independence": (
+        "2026-12-12: card t_6a196085 (VA03) — the verify-anchor read-model "
+        "independence lane was added to the registry with no ci.yml step: "
+        "ci.yml is live-owned by t_9fa225e5 until that card's PR merges (one "
+        "live owner per file), and the pinned highway --full witness runs the "
+        "registry, so this is a permitted addition to the frozen fixture"),
 }
 
 # The grouped / witness commands, pinned command for command. The shared receipt
@@ -129,7 +135,16 @@ CONTRACT_WITNESS_LANES = frozenset({
 # step lands, the pinned --full witness is what executes it; a workflow that
 # drops the witness still refuses this lane by name.
 PROVENANCE_EXPORT_LANE = "provenance-recorded-sha256-verified-against-the-real-export"
-WITNESS_LANES = frozenset({COMMIT_IDENTITY_LANE, EXPLORATION_LANE, PROVENANCE_EXPORT_LANE}
+# The verify-anchor read-model independence lane (card t_6a196085, VA03) ships
+# no per-lane step yet: ci.yml is live-owned by t_9fa225e5 until that card's
+# PR merges (one live owner per file), and the lane reads the runner's host
+# install ($HOME/notthott) by host path, the same convention the provenance
+# export lane uses. Until the step lands, the pinned --full witness is what
+# executes it; a workflow that drops the witness still refuses this lane by
+# name.
+VERIFY_ANCHOR_LANE = "verify-anchor-read-model-independence"
+WITNESS_LANES = frozenset({COMMIT_IDENTITY_LANE, EXPLORATION_LANE, PROVENANCE_EXPORT_LANE,
+                           VERIFY_ANCHOR_LANE}
                           | set(CONTRACT_WITNESS_LANES))
 
 LANE_STATUSES = {"pass", "cached", "skip", "fail", "timeout", "crash"}

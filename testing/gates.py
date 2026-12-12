@@ -719,6 +719,17 @@ LANES = [
         'slow': False,
     },
     {
+        'id': 'verify-anchor-read-model-independence',
+        'name': 'Verify anchor: read-model independence (pins derived, not typed)',
+        'cmd': 'python3 testing/numbers_gate.py --anchor-self-test\n'
+               'python3 testing/numbers_gate.py --verify-anchor --home "$HOME/notthott"',
+        'env': {},
+        'cwd': '.',
+        'inputs': ['testing/numbers_gate.py', 'testing/fixtures/data-contract/anchors.json'],
+        'seal': True,
+        'slow': False,
+    },
+    {
         'id': 'contract-absence-evidence',
         'name': 'Contract: recorded searches match recipe and page',
         'cmd': 'python3 testing/precedence_gate.py --absence-evidence --self-test && python3 testing/precedence_gate.py --absence-evidence',
