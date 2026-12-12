@@ -168,8 +168,9 @@ after it merged.
 - **One card, one branch, one worktree.** A worker cuts a worktree
   (`.worktrees/<card-id>`, or a scratch dir outside the tree) from the base its
   card names, fetches, and confirms `git log -1` before touching anything. The
-  primary checkout is never a worker's workspace: it belongs to the owner and to
-  whatever they are reading, and it is frequently parked on a stale branch. A
+  primary checkout is never a worker's workspace — `testing/card_contract.py`
+  fails a card pointed at it — it belongs to the owner and to whatever they are
+  reading, and it is frequently parked on a stale branch. A
   grep against it answers a question about last week.
 - **Every card declares what it owns.** One `Owns:` line: comma-separated paths
   or directory prefixes. Read-only lanes declare `Owns: -`. Two live cards with
