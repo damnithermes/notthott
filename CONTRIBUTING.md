@@ -26,7 +26,8 @@ agreeing without merging them.
 - When a card's handoff changes behaviour an issue covers, the handoff
   **comments the issue** with what landed and the evidence for it — the command,
   the commit, the page. A reader of the issue should never have to find the board
-  to learn the issue is out of date.
+  to learn the issue is out of date — `testing/issue_links.py` refuses an open
+  issue a merge references with nothing recorded on it since.
 - When the change finishes the issue, the pull request says `Closes #N`, so the
   merge closes it. A step towards one says `Refs #N`; a change with nothing to
   track says `No issue: <why>`. The template's blank `Closes #` line is none of
