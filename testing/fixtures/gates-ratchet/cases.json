@@ -1,5 +1,5 @@
 {
-  "source": "hand-written on 2026-12-12 from the eight loosening attacks run against origin/main 1dd039da (a dropped lane, a drifted command, a swallow on a permitted addition, a seal flip, a slow flip, a dropped lane from ALL, a widened status set, a widened exemption set) and from the one canary-count attack run against testing/triage.py; every expectation is the severity the rules require, never output dumped from this tool",
+  "source": "hand-written on 2026-12-12 from the eight loosening attacks run against origin/main 1dd039da (a dropped lane, a drifted command, a swallow on a permitted addition, a seal flip, a slow flip, a dropped lane from ALL, a widened status set, a widened exemption set) and from the one canary-count attack run against testing/triage.py; every expectation is the severity the rules require, never output dumped from this tool; extended 2026-12-11 with cases from the Dwight Conrad attack run (hermes-subagent/subagent-sa-0-400e24e5 @ 318d2cbd, RATCHET-G01..G15): a comment-minted token narrowing (G01), a vanished count (G02), a deleted seal key (G11), dropped required/four-job stakeholders (G13), help-page and comment-token free passes (G14), and repo-script/pytest lanes that must not be over-refused (G15); expectations hand-derived from the card, never dumped",
   "cases": [
     {
       "name": "an unchanged lane yields nothing",
@@ -238,6 +238,158 @@
       },
       "expect": [
         "loosen"
+      ]
+    },
+    {
+      "name": "G01: a narrowing rewrite whose gained token lives only in a trailing comment",
+      "kind": "lane",
+      "id": "x",
+      "baseline": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test"
+      },
+      "live": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test --only=1  # --check"
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "G01: a no-space swallow behind a comment-minted token is still gained",
+      "kind": "lane",
+      "id": "x",
+      "baseline": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test"
+      },
+      "live": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test --only=1 ||true  # --check"
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "G02: a pinned count that vanishes is a loosening, never a skip",
+      "kind": "counts",
+      "baseline": {
+        "triage": 45
+      },
+      "live": {
+        "triage": null
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "G11: deleting the seal key entirely is a loosening",
+      "kind": "lane",
+      "id": "x",
+      "baseline": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test",
+        "seal": true,
+        "slow": false
+      },
+      "live": {
+        "name": "X",
+        "cmd": "python3 testing/x.py --self-test",
+        "slow": false
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "G13: dropping a required job is a loosening",
+      "kind": "semantics",
+      "baseline": {
+        "required_jobs": [
+          "pipeline",
+          "portability (static)"
+        ]
+      },
+      "live": {
+        "required_jobs": [
+          "portability (static)"
+        ]
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "G13: dropping a four-job stakeholder is a loosening",
+      "kind": "semantics",
+      "baseline": {
+        "four_jobs": [
+          "trust-root",
+          "data-accuracy"
+        ]
+      },
+      "live": {
+        "four_jobs": [
+          "data-accuracy"
+        ]
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "G14: a new lane that only prints help asserts nothing",
+      "kind": "lane",
+      "id": "probe-help",
+      "baseline": null,
+      "live": {
+        "name": "probe",
+        "cmd": "python3 testing/census.py --help"
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "G14: a comment-minted token on a no-op lane asserts nothing",
+      "kind": "lane",
+      "id": "probe-comment",
+      "baseline": null,
+      "live": {
+        "name": "probe",
+        "cmd": "python3 -c pass  # --check"
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "G15: a new lane running a repository shell script asserts something",
+      "kind": "lane",
+      "id": "probe-sh",
+      "baseline": null,
+      "live": {
+        "name": "probe",
+        "cmd": "bash testing/notthott-repin.wrapper.sh"
+      },
+      "expect": [
+        "tighten"
+      ]
+    },
+    {
+      "name": "G15: a new pytest lane asserts something",
+      "kind": "lane",
+      "id": "probe-pytest",
+      "baseline": null,
+      "live": {
+        "name": "probe",
+        "cmd": "python3 -m pytest testing/test_census.py"
+      },
+      "expect": [
+        "tighten"
       ]
     }
   ]
