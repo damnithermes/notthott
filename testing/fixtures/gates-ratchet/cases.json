@@ -1,5 +1,5 @@
 {
-  "source": "hand-written on 2026-12-12 from the eight loosening attacks run against origin/main 1dd039da (a dropped lane, a drifted command, a swallow on a permitted addition, a seal flip, a slow flip, a dropped lane from ALL, a widened status set, a widened exemption set) and from the one canary-count attack run against testing/triage.py; every expectation is the severity the rules require, never output dumped from this tool; extended 2026-12-11 with cases from the Dwight Conrad attack run (hermes-subagent/subagent-sa-0-400e24e5 @ 318d2cbd, RATCHET-G01..G15): a comment-minted token narrowing (G01), a vanished count (G02), a deleted seal key (G11), dropped required/four-job stakeholders (G13), help-page and comment-token free passes (G14), and repo-script/pytest lanes that must not be over-refused (G15); expectations hand-derived from the card, never dumped",
+  "source": "hand-written on 2026-12-12 from the eight loosening attacks run against origin/main 1dd039da (a dropped lane, a drifted command, a swallow on a permitted addition, a seal flip, a slow flip, a dropped lane from ALL, a widened status set, a widened exemption set) and from the one canary-count attack run against testing/triage.py; every expectation is the severity the rules require, never output dumped from this tool; extended 2026-12-11 with cases from the Dwight Conrad attack run (hermes-subagent/subagent-sa-0-400e24e5 @ 318d2cbd, RATCHET-G01..G15): a comment-minted token narrowing (G01), a vanished count (G02), a deleted seal key (G11), dropped required/four-job stakeholders (G13), help-page and comment-token free passes (G14), and repo-script/pytest lanes that must not be over-refused (G15); extended 2026-12-11 with five mode-coverage cases (M01..M05) from the #434 blind spot -- a count ratchet that saw one number per tool called numbers_gate 'unchanged' while the branch grew a whole second self-test (--contract-self-test): a gained second mode named while the default stands still (M01), a pinned second mode that leaves the lane commands refused (M02), a standalone checker's pin kept as a floor rather than a command claim (M03), a newly commanded mode reporting no count still named (M04), and a legacy bare-stem pin comparing against the migrated composite key (M05); expectations hand-derived from the card, never dumped",
   "cases": [
     {
       "name": "an unchanged lane yields nothing",
@@ -390,6 +390,109 @@
       },
       "expect": [
         "tighten"
+      ]
+    },
+    {
+      "name": "M01: a gained second mode is named while the default count stands still",
+      "kind": "counts",
+      "baseline": {
+        "testing/numbers_gate.py::--self-test": 6
+      },
+      "live": {
+        "testing/numbers_gate.py::--self-test": 6,
+        "testing/numbers_gate.py::--contract-self-test": 9
+      },
+      "discovered": [
+        [
+          "testing/numbers_gate.py",
+          "--self-test"
+        ],
+        [
+          "testing/numbers_gate.py",
+          "--contract-self-test"
+        ]
+      ],
+      "lane_tools": [
+        "testing/numbers_gate.py"
+      ],
+      "expect": [
+        "tighten"
+      ]
+    },
+    {
+      "name": "M02: a pinned second mode that leaves the lane commands is refused",
+      "kind": "counts",
+      "baseline": {
+        "testing/numbers_gate.py::--self-test": 6,
+        "testing/numbers_gate.py::--contract-self-test": 9
+      },
+      "live": {
+        "testing/numbers_gate.py::--self-test": 6
+      },
+      "discovered": [
+        [
+          "testing/numbers_gate.py",
+          "--self-test"
+        ]
+      ],
+      "lane_tools": [
+        "testing/numbers_gate.py"
+      ],
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "M03: a standalone checker's pin is a floor, not a command claim",
+      "kind": "counts",
+      "baseline": {
+        "testing/triage.py::--self-test": 45
+      },
+      "live": {
+        "testing/triage.py::--self-test": 45
+      },
+      "discovered": [],
+      "lane_tools": [],
+      "expect": []
+    },
+    {
+      "name": "M04: a commanded mode that prints no count is still named",
+      "kind": "counts",
+      "baseline": {
+        "testing/numbers_gate.py::--self-test": 6
+      },
+      "live": {
+        "testing/numbers_gate.py::--self-test": 6,
+        "testing/numbers_gate.py::--contract-self-test": null
+      },
+      "discovered": [
+        [
+          "testing/numbers_gate.py",
+          "--self-test"
+        ],
+        [
+          "testing/numbers_gate.py",
+          "--contract-self-test"
+        ]
+      ],
+      "lane_tools": [
+        "testing/numbers_gate.py"
+      ],
+      "expect": [
+        "tighten"
+      ]
+    },
+    {
+      "name": "M05: a legacy bare-stem pin compares against the migrated composite key",
+      "kind": "counts",
+      "baseline": {
+        "triage": 45
+      },
+      "live": {
+        "testing/triage.py::--self-test": 44
+      },
+      "expect": [
+        "loosen"
       ]
     }
   ]
