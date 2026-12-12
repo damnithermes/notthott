@@ -13,9 +13,14 @@ What this does, per tick, oldest open PR first:
   * a draft, a `DIRTY` head or a closed PR is named and skipped. A lander does
     not resolve conflicts: `CHANGELOG.md` used to be the conflict in every case,
     and the `changelog.d/` fragments removed it at the source.
-  * an up-to-date green head goes straight to `testing/merge_pr.py` — the same
-    refusal set, the same `--match-head-commit` guard, the same evidence line.
-    This file adds ordering and patience, not a second merge path.
+  * an up-to-date green head faces the body gate first: `merge_pr`'s own
+    `pr_preflight` — reused, never re-implemented — must pass the pull-request
+    body, and a body it refuses is skipped here with the finding codes named,
+    never merged. `merge()` still runs the same gate at merge time; the lane's
+    run is the record, `merge()`'s is the guarantee. A head whose body passes
+    goes on to `testing/merge_pr.py` — the same refusal set, the same
+    `--match-head-commit` guard, the same evidence line. This file adds ordering
+    and patience, not a second merge path.
   * a green head that is `BEHIND` is updated through the API (main merged into
     the branch server-side), then this waits for the required checks on the new
     head and merges the moment they are green.
@@ -80,6 +85,11 @@ PENDING = frozenset({
 # than merge while it is missing, because an unguarded lane is the failure this
 # mechanism exists to end.
 TRUSTGATE = Path("/usr/local/lib/notthott/trustgate.py")
+
+# The repository root, so the body gate can address testing/pr_preflight.py by
+# path exactly the way merge_pr does. The gate itself is reused by reference
+# (merge_pr.preflight_refusals), never re-implemented here.
+ROOT = Path(__file__).resolve().parents[1]
 
 DEFAULT_LOCK = Path(
     os.environ.get("LAND_LOCK")
@@ -260,7 +270,7 @@ def wait_for(api, pr: int, opts: Options, lane: Lane) -> tuple[dict, Decision]:
 
 
 def land_one(api, pr: int, gh, git, opts: Options, lane: Lane,
-             merge=merge_pr.merge) -> str:
+             merge=merge_pr.merge, preflight=merge_pr.preflight_refusals) -> str:
     """Land, update-then-land, or skip one PR. Never returns without a reason."""
     updates = 0
     while True:
@@ -274,6 +284,16 @@ def land_one(api, pr: int, gh, git, opts: Options, lane: Lane,
             if opts.dry_run:
                 lane.say(f"would merge #{pr} head={str(view.get('headRefOid'))[:9]}")
                 return "planned"
+            # The body gate, first: the same refusal merge() would raise, run
+            # here so the lane's own record names the finding codes and a body
+            # nothing inspected never reaches a merge. This is merge_pr's own
+            # preflight_refusals — the gate's entry point, reused by reference,
+            # never a second rule — and merge() still runs it at merge time, so
+            # a body that changes between the two runs is refused by the second.
+            refusals = preflight(pr, gh, ROOT)
+            if refusals:
+                lane.skip(pr, "; ".join(refusal.detail for refusal in refusals))
+                return "skipped"
             code = merge(pr, gh, git)
             if code == 0:
                 lane.say(f"landed #{pr}")
@@ -379,7 +399,8 @@ def trust_gate(root: Path) -> tuple[bool, str]:
 
 
 def tick(root: Path, opts: Options, lane: Lane, api=None, gh=None, git=None,
-         merge=merge_pr.merge, gate=trust_gate) -> int:
+         merge=merge_pr.merge, preflight=merge_pr.preflight_refusals,
+         gate=trust_gate) -> int:
     """One pass over the queue, oldest first, holding the lane for all of it."""
     api = api or Api(root)
     gh = gh or merge_pr.Gh(root)
@@ -414,7 +435,8 @@ def tick(root: Path, opts: Options, lane: Lane, api=None, gh=None, git=None,
                          f"the next tick")
                 break
             try:
-                outcome = land_one(api, number, gh, git, opts, lane, merge=merge)
+                outcome = land_one(api, number, gh, git, opts, lane, merge=merge,
+                                   preflight=preflight)
             except merge_pr.GhError as exc:
                 lane.say(f"gh failed on #{number}: {exc}")
                 return 2
@@ -433,8 +455,8 @@ def tick(root: Path, opts: Options, lane: Lane, api=None, gh=None, git=None,
 
 # --------------------------------------------------------------------------
 # Self-test: the lane's decisions, driven through fake `gh` views. The merge
-# itself is `merge_pr`'s job and its 15 canaries prove it; what is proved here
-# is ordering, patience, the lock and every skip reason.
+# itself is `merge_pr`'s job and its 31 canaries prove it; what is proved here
+# is ordering, patience, the lock, the body gate and every skip reason.
 
 
 class FakeApi:
@@ -474,6 +496,14 @@ class FakeMerger:
     def __call__(self, pr, gh, git) -> int:
         self.calls.append(pr)
         return self.codes.pop(0) if self.codes else 0
+
+
+def _passing_body(pr, gh, root):
+    """The self-test's default body gate: every fixture body passes the proof
+    gate, so the ordering canaries are not coupled to pr_preflight's verdicts.
+    The real gate is merge_pr.preflight_refusals, and canary 18 proves it is
+    land_one's default."""
+    return []
 
 
 def _view(head: str = "a" * 40, checks: tuple[tuple[str, str], ...] = (
@@ -536,7 +566,7 @@ def self_test() -> int:
 
     def run(pulls, views, opts: Options | None = None, codes=None,
             lock: Path | None = None, update_fails: str = "",
-            cas_fails: str = ""):
+            cas_fails: str = "", preflight=None):
         out, err = io.StringIO(), io.StringIO()
         api = FakeApi(pulls, views, update_fails=update_fails,
                       cas_fails=cas_fails)
@@ -552,8 +582,9 @@ def self_test() -> int:
                 lock=lock or Path(tmp) / "lane.lock",
             )
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                code = tick(Path("."), options, Lane(), api=api,
-                            merge=merger, gate=lambda root: (True, "self-test: gate open"))
+                code = tick(Path("."), options, Lane(), api=api, merge=merger,
+                            preflight=preflight or _passing_body,
+                            gate=lambda root: (True, "self-test: gate open"))
         return code, out.getvalue(), err.getvalue(), api, merger
 
     def expect(name: str, condition: bool, detail: str = "") -> None:
@@ -696,6 +727,52 @@ def self_test() -> int:
     expect("the update-branch request carries expected_head_sha",
            "expected_head_sha=" + "d" * 40 in recorded.get("args", []),
            repr(recorded.get("args")))
+
+    # 14. The body gate, in the lane's decision: a PR whose body the proof gate
+    #     refuses is skipped with the finding codes named, and merge is never
+    #     called — the gate runs before the merge, not inside it.
+    code, out, _err, _api, merger = run(
+        _pulls(7), {7: [_view()]},
+        preflight=lambda pr, gh, root: [merge_pr.Refusal(
+            "preflight", "pr_preflight findings: missing-deterministic-proof, "
+            "missing-adversarial-proof")])
+    expect("a body the proof gate refuses is skipped, codes named, never merged",
+           code == 0 and merger.calls == [] and "skip #7" in out
+           and "missing-deterministic-proof" in out
+           and "missing-adversarial-proof" in out, out)
+
+    # 18. The lane's default body gate is merge_pr's own preflight_refusals —
+    #     the real gate, not a copy: a bad body is refused through the lane's
+    #     path with the codes pr_preflight actually reports, and merge is never
+    #     reached. This runs the real pr_preflight.py, as merge_pr's own
+    #     self-test does, so the wiring is proved, not assumed.
+    class BodyStub:
+        """The two reads preflight_refusals makes: the body and the paths."""
+
+        def __init__(self, body, files):
+            self.body = body
+            self.files = files
+
+        def pr_body(self, pr):
+            return self.body
+
+        def pr_files(self, pr):
+            return self.files
+
+    api18 = FakeApi(_pulls(7), {7: [_view()]})
+    merger18 = FakeMerger()
+    out18, err18 = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out18), contextlib.redirect_stderr(err18):
+        outcome18 = land_one(
+            api18, 7, BodyStub("Fix the thing.\n", ["testing/demo.py"]),
+            None, Options(wait_seconds=0, poll_seconds=0),
+            Lane(out=out18, err=err18), merge=merger18)
+    expect("the default body gate is the real pr_preflight: a bad body is "
+           "skipped with the finding codes named, merge never reached",
+           outcome18 == "skipped" and merger18.calls == []
+           and "missing-deterministic-proof" in out18.getvalue()
+           and "missing-adversarial-proof" in out18.getvalue(),
+           f"outcome={outcome18} out={out18.getvalue()!r}")
 
     if failures:
         print(f"FAIL - {failures} self-test failure(s)")
