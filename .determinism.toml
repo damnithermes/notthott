@@ -467,6 +467,13 @@ kind = "consumer-gate"
 reason = "consumer gate, not a data-answering capability (t_f62c6a2b): it reads the workflow, the frozen step fixture, the registry and one run's JSON receipt, and refuses a receipt whose lane set differs from the registry in either direction; its --self-test plants a dropped lane, an extra lane, a swap, --fast, a replayed cache and a skip on a non-optional lane; no --replay expectation, no BINDINGS, and the module docstring is its header"
 
 [[file]]
+path = "gates_ratchet.py"
+missing = []
+kind = "consumer-gate"
+reason = "consumer gate, not a data-answering capability (t_94ede4ba follow-up): it compares the live registry and the executor's semantics tables against a committed baseline of the same fields and refuses a change that turns any of them down; its --self-test plants a seal flip, a swallow, a lost assertion token, a removed input, a widened exemption, a no-date permit and a canary count regression, and each refusal is a named check; no --replay expectation yet, so that one field is declared missing"
+
+
+[[file]]
 path = "queue_watchdog.py"
 missing = []
 kind = "true-capability"

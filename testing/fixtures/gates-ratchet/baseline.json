@@ -1,0 +1,797 @@
+{
+  "citations": {},
+  "lanes": {
+    "absences-six-judged-surfaces-each-naming-what-is-missing": {
+      "cmd": "python testing/absence_gate.py --self-test\npython testing/absence_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/absence_gate.py"
+      ],
+      "name": "Absences: six judged surfaces, each naming what is missing",
+      "seal": false,
+      "slow": false
+    },
+    "addon-release-gate-toc-attribution-lua-parse": {
+      "cmd": "# lua5.1 is installed on the runner host. An apt-get here would block\n# on a dpkg lock or prompt for a password instead of failing; a check\n# either finds the binary or says so.\ncommand -v lua5.1 >/dev/null || { echo \"lua5.1 missing on this runner\"; exit 1; }\npython testing/addon_release.py --self-test\npython testing/addon_release.py\npython testing/addon_release.py --contract",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/addon_release.py"
+      ],
+      "name": "Addon release gate (TOC, attribution, Lua parse)",
+      "seal": false,
+      "slow": false
+    },
+    "auction-lab-forged-scenarios-plan-invariants-mutation-kill-rate": {
+      "cmd": "python lab/auction/forge.py --all --out \"$RUNNER_TEMP/auction-lab\"\npython lab/auction/invariants.py --self-test\npython lab/auction/mutants.py --self-test\npython lab/auction/oracle.py --self-test\npython lab/auction/soak.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "lab/auction/forge.py",
+        "lab/auction/invariants.py",
+        "lab/auction/mutants.py",
+        "lab/auction/oracle.py",
+        "lab/auction/soak.py"
+      ],
+      "name": "Auction lab: forged scenarios, plan invariants, mutation kill rate",
+      "seal": false,
+      "slow": false
+    },
+    "auction-report-stress-pinned-replay-refusals-no-hardcode": {
+      "cmd": "python testing/auction_stress.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/auction_stress.py"
+      ],
+      "name": "Auction report stress: pinned replay, refusals, no hardcode",
+      "seal": false,
+      "slow": false
+    },
+    "auction-scope-prices-planner-no-hardcoded-identity": {
+      "cmd": "python wow-auction/router/scripts/ah_settings.py --self-test\npython wow-auction/router/scripts/absent.py --self-test\npython wow-auction/router/scripts/ah_money.py --self-test\npython testing/money_contract.py --self-test\npython testing/money_contract.py\npython wow-auction/router/scripts/wow_ah_sync.py --self-test\npython wow-auction/router/scripts/ah_contract.py --self-test\npython wow-auction/router/scripts/all_recipe_flips.py --self-test\npython wow-auction/router/scripts/auction_plan.py --self-test\npython wow-auction/router/scripts/wow_blizzard_flip_scan.py --self-test\npython wow-auction/router/scripts/wow_api_refresh.py --self-test\npython wow-auction/router/scripts/ah_players.py --self-test\npython wow-auction/router/scripts/no_hardcode.py --self-test\npython wow-auction/router/scripts/no_hardcode.py\npython wow-auction/router/scripts/ah_settings.py --scope --settings testing/fixtures/auction-settings/settings-canary.json",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/money_contract.py",
+        "wow-auction/router/scripts/absent.py",
+        "wow-auction/router/scripts/ah_contract.py",
+        "wow-auction/router/scripts/ah_money.py",
+        "wow-auction/router/scripts/ah_players.py",
+        "wow-auction/router/scripts/ah_settings.py",
+        "wow-auction/router/scripts/all_recipe_flips.py",
+        "wow-auction/router/scripts/auction_plan.py",
+        "wow-auction/router/scripts/no_hardcode.py",
+        "wow-auction/router/scripts/wow_ah_sync.py",
+        "wow-auction/router/scripts/wow_api_refresh.py",
+        "wow-auction/router/scripts/wow_blizzard_flip_scan.py"
+      ],
+      "name": "Auction scope, prices, planner, no hardcoded identity",
+      "seal": false,
+      "slow": false
+    },
+    "autonomy-loop-iterations-prove-themselves-no-repeated-pair": {
+      "cmd": "python testing/autonomy_check.py --self-test\npython testing/autonomy_check.py --iterations",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/autonomy_check.py"
+      ],
+      "name": "Autonomy loop: iterations prove themselves, no repeated pair",
+      "seal": false,
+      "slow": false
+    },
+    "autonomy-permits-prove-the-four-conditions": {
+      "cmd": "python testing/autonomy_permit.py --self-test\npython testing/autonomy_permit.py --check-permits\npython testing/autonomy_permit.py --check-live",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/autonomy_permit.py"
+      ],
+      "name": "Autonomy: permits prove the four conditions",
+      "seal": false,
+      "slow": false
+    },
+    "capability-manifest-every-reachable-capability-has-a-schema-and-": {
+      "cmd": "python testing/capability_gate.py --self-test\npython testing/capability_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/capability_gate.py"
+      ],
+      "name": "Capability manifest: every reachable capability has a schema and a route",
+      "seal": false,
+      "slow": false
+    },
+    "card-contract-one-lane-per-path": {
+      "cmd": "python testing/card_contract.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/card_contract.py"
+      ],
+      "name": "Card contract: one lane per path",
+      "seal": false,
+      "slow": false
+    },
+    "cascade-visited-colour-leaks-and-undeclared-literals": {
+      "cmd": "python testing/style_gate.py --self-test\npython testing/style_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/style_gate.py"
+      ],
+      "name": "Cascade: visited colour leaks and undeclared literals",
+      "seal": false,
+      "slow": false
+    },
+    "census-one-issue-per-class-two-run-close-capped-cards": {
+      "cmd": "python testing/census.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/census.py"
+      ],
+      "name": "Census: one issue per class, two-run close, capped cards",
+      "seal": false,
+      "slow": false
+    },
+    "changelog-fragments-parse-the-assembled-file-keeps-unreleased": {
+      "cmd": "python testing/changelog.py --self-test\npython testing/changelog.py --check",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/changelog.py"
+      ],
+      "name": "Changelog: fragments parse, the assembled file keeps Unreleased",
+      "seal": false,
+      "slow": false
+    },
+    "chat-intent-every-corpus-case-still-reaches-its-capability": {
+      "cmd": "python testing/ask_eval.py --self-test\npython testing/ask_eval.py --strict",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/ask_eval.py"
+      ],
+      "name": "Chat intent: every corpus case still reaches its capability",
+      "seal": false,
+      "slow": false
+    },
+    "chat-search-join-view-completeness-golden-item-page": {
+      "cmd": "python testing/site_gates.py --self-test\npython testing/site_gates.py\n# A drawn geoset set must be closed under adjacency. The self-test\n# plants both faults and requires each refused by name; the scan then\n# judges every committed render's recorded `drawn` list, so a bake that\n# draws a sleeve with no arm under it fails here instead of shipping a\n# hand in space.\npython testing/avatar_geoset.py --self-test\npython testing/avatar_geoset.py --scan\n# The page receipts are a projection of two tables; its own canaries\n# prove a `not-yet` surface is listed as pending (never shipped) and\n# that a surface the matrix says nothing about still refuses.\npython wow-site/receipts.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/avatar_geoset.py",
+        "testing/site_gates.py",
+        "wow-site/receipts.py"
+      ],
+      "name": "Chat: search join, view completeness, golden item page",
+      "seal": true,
+      "slow": false
+    },
+    "checker-self-test-must-fail-on-planted-defects": {
+      "cmd": "python wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/tests/golden/douglas-falcon --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "wow-leveling/router/scripts/smoke_check.py"
+      ],
+      "name": "Checker self-test (must fail on planted defects)",
+      "seal": false,
+      "slow": false
+    },
+    "claims-every-assertion-names-its-falsifier": {
+      "cmd": "python testing/claims.py --self-test\npython testing/claims.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/claims.py"
+      ],
+      "name": "Claims: every assertion names its falsifier",
+      "seal": false,
+      "slow": false
+    },
+    "client-build-watcher-probe-report-refuse-without-a-green-diff": {
+      "cmd": "python wow-sync/router/scripts/client_build_probe.py --self-test\npython wow-sync/router/scripts/client_build_report.py --self-test\npython wow-sync/router/scripts/client_build_promote.py --self-test\n\n# A recorded response re-probes as unchanged: exit 0 and no output.\npython wow-sync/router/scripts/client_build_probe.py \\\n  --response testing/fixtures/client-build/versions-71139.txt \\\n  --stamped 71139 --build-dir \"$RUNNER_TEMP/client-build/71139\"\n\n# A doctored 71140 response with a removed row: a report is written and\n# the exit code is 10. A report that cannot say \"no\" is a gate that\n# cannot say anything. --kb names a path that does not exist on\n# purpose: with no knowledge base an unproven removal is a gap, which\n# is the answer on a host that has one and on a checkout that does not.\nset +e\npython wow-sync/router/scripts/client_build_report.py \\\n  --old testing/fixtures/client-build/exports/1.60.1.71139 \\\n  --new testing/fixtures/client-build/exports/1.60.1.71140 \\\n  --kb \"$RUNNER_TEMP/client-build/no-kb.db\" \\\n  --out \"$RUNNER_TEMP/client-build/report\"\nrc=$?\nset -e\ntest \"$rc\" -eq 10\n\n# A grown encrypted count is the canary: no promotion, and the report\n# names the table whose rows became silence.\nset +e\npython wow-sync/router/scripts/client_build_report.py \\\n  --old testing/fixtures/client-build/exports/1.60.1.71139 \\\n  --new testing/fixtures/client-build/exports/1.60.1.71141 \\\n  --kb \"$RUNNER_TEMP/client-build/no-kb.db\" \\\n  --out \"$RUNNER_TEMP/client-build/report-grown\"\nrc=$?\nset -e\ntest \"$rc\" -eq 10\ngrep -q 'encrypted_rows_grew:ItemSparse' \\\n  \"$RUNNER_TEMP/client-build/report-grown/change-report.json\"\n\n# The whole pipeline, dry: report written, nothing promoted, exit 10.\n# There is no knowledge base in a checkout, so an unproven removal is\n# the gap \u2014 exactly the case that must never promote silently.\nset +e\npython wow-sync/router/scripts/client_build_promote.py \\\n  --response testing/fixtures/client-build/versions-71140.txt \\\n  --stamped 71139 \\\n  --tables-root testing/fixtures/client-build/exports \\\n  --client-builds \"$RUNNER_TEMP/client-build/builds\" \\\n  --state \"$RUNNER_TEMP/client-build/state\" \\\n  --kb \"$RUNNER_TEMP/client-build/no-kb.db\" \\\n  --read-db \"$RUNNER_TEMP/client-build/no-read.db\" \\\n  --dry-run\nrc=$?\nset -e\ntest \"$rc\" -eq 10\ntest -f \"$RUNNER_TEMP/client-build/builds/1.60.1.71140/change-report.md\"",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "wow-sync/router/scripts/client_build_probe.py",
+        "wow-sync/router/scripts/client_build_promote.py",
+        "wow-sync/router/scripts/client_build_report.py"
+      ],
+      "name": "Client build watcher: probe, report, refuse without a green diff",
+      "seal": false,
+      "slow": true
+    },
+    "client-pages-fetch-what-the-install-never-downloaded-verify-by-d": {
+      "cmd": "python wow-sync/router/scripts/fetch_pages.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "wow-sync/router/scripts/fetch_pages.py"
+      ],
+      "name": "Client pages: fetch what the install never downloaded, verify by decode",
+      "seal": false,
+      "slow": false
+    },
+    "commit-identity-no-trailer-credits-an-address-we-do-not-own": {
+      "cmd": "python3 testing/commit_identity.py --self-test\nif [ -z \"$GITHUB_BASE_REF\" ]; then\n  echo \"SKIP commit-identity-range: no GITHUB_BASE_REF (push build, not a pull request); no PR commit range to scan\"\nelif ! git rev-parse --verify -q \"origin/$GITHUB_BASE_REF\" >/dev/null; then\n  echo \"SKIP commit-identity-range: origin/$GITHUB_BASE_REF is not in this checkout; no PR commit range to scan\"\nelif [ \"$(git rev-list --count \"origin/$GITHUB_BASE_REF..HEAD\")\" -eq 0 ]; then\n  echo \"SKIP commit-identity-range: origin/$GITHUB_BASE_REF..HEAD has no PR commits to scan\"\nelse\n  python3 testing/commit_identity.py --range \"origin/$GITHUB_BASE_REF..HEAD\"\nfi",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/commit_identity.py"
+      ],
+      "name": "Commit identity: no trailer credits an address we do not own",
+      "seal": false,
+      "slow": false
+    },
+    "data-coverage-every-intent-and-family-is-mapped-or-recorded-abse": {
+      "cmd": "python testing/coverage_gate.py --self-test\npython testing/coverage_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/coverage_gate.py"
+      ],
+      "name": "Data coverage: every intent and family is mapped or recorded absent",
+      "seal": false,
+      "slow": false
+    },
+    "data-the-census-matches-the-doc": {
+      "cmd": "python testing/data_census.py --self-test\npython testing/data_census.py --check-doc",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/data_census.py"
+      ],
+      "name": "Data: the census matches the doc",
+      "seal": false,
+      "slow": false
+    },
+    "design-system-tokens-contrast-components-and-the-surface-map": {
+      "cmd": "python testing/design_gate.py --self-test\npython testing/design_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/design_gate.py"
+      ],
+      "name": "Design system: tokens, contrast, components and the surface map",
+      "seal": false,
+      "slow": false
+    },
+    "determinism-ratchet-ast-capability-audit-frozen-identities": {
+      "cmd": "python3 testing/determinism.py --self-test\npython3 testing/determinism.py --replay testing/fixtures/determinism/expect.json\npython3 testing/determinism.py --check-bindings\npython3 testing/determinism.py --ratchet",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/determinism.py"
+      ],
+      "name": "Determinism ratchet (AST capability audit, frozen identities)",
+      "seal": false,
+      "slow": false
+    },
+    "docs-site-first-any-player-intent": {
+      "cmd": "python testing/docs_gate.py --self-test\npython testing/docs_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/docs_gate.py"
+      ],
+      "name": "Docs: site-first, any-player intent",
+      "seal": false,
+      "slow": false
+    },
+    "exploration-capture-names-rects-or-refuses-completeness": {
+      "cmd": "python testing/exploration_capture_gate.py --self-test\npython testing/exploration_capture_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/exploration_capture_gate.py",
+        "testing/fixtures/exploration/overlay.csv",
+        "testing/fixtures/exploration/dump.lua",
+        "testing/fixtures/exploration/expected.json",
+        "wow-sync/router/scripts/wow_character_sync.py"
+      ],
+      "name": "Exploration: names explored rects, or refuses completeness",
+      "seal": false,
+      "slow": false
+    },
+    "gap-ledger-record-predicates-caps-promoter-canaries": {
+      "cmd": "python testing/learning_gate.py --self-test\npython testing/learning_gate.py\npython wow-learning/promote.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/learning_gate.py",
+        "wow-learning/promote.py"
+      ],
+      "name": "Gap ledger: record, predicates, caps, promoter canaries",
+      "seal": false,
+      "slow": false
+    },
+    "golden-draft-passes-the-checker": {
+      "cmd": "python wow-leveling/router/scripts/smoke_check.py --dir wow-leveling/tests/golden/douglas-falcon",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "wow-leveling/router/scripts/smoke_check.py"
+      ],
+      "name": "Golden draft passes the checker",
+      "seal": false,
+      "slow": false
+    },
+    "gps-route-scripts-plan-from-route-data": {
+      "cmd": "python wow-leveling/router/scripts/gps/forge_plan.py --level 48 --json\npython wow-leveling/router/scripts/gps/next_open_quests.py --level 48\npython wow-leveling/router/scripts/gps/forge_plan.py --self-test\npython wow-leveling/router/scripts/gps/next_open_quests.py --self-test",
+      "cwd": ".",
+      "env": {
+        "NOTTHOTT_HOME": "${{ github.workspace }}/testing/fixtures/gps-canary"
+      },
+      "inputs": [
+        "wow-leveling/router/scripts/gps/forge_plan.py",
+        "wow-leveling/router/scripts/gps/next_open_quests.py"
+      ],
+      "name": "gps route scripts plan from route data",
+      "seal": false,
+      "slow": false
+    },
+    "hotfix-sweep-verdicts-cascade-partial-rebuild": {
+      "cmd": "python wow-sync/router/scripts/hotfix_sweep.py --self-test\npython wow-sync/router/scripts/test_hotfix_sweep.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "wow-sync/router/scripts/hotfix_sweep.py",
+        "wow-sync/router/scripts/test_hotfix_sweep.py"
+      ],
+      "name": "Hotfix sweep: verdicts, cascade, partial rebuild",
+      "seal": false,
+      "slow": false
+    },
+    "importer-mutation-suite": {
+      "cmd": "python testing/import_stress.py --self-test\npython testing/import_stress.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/import_stress.py"
+      ],
+      "name": "Importer mutation suite",
+      "seal": false,
+      "slow": true
+    },
+    "issues-every-merge-has-a-home-every-touched-issue-a-record": {
+      "cmd": "python testing/issue_links.py --self-test\npython testing/issue_links.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/issue_links.py"
+      ],
+      "name": "Issues: every merge has a home, every touched issue a record",
+      "seal": false,
+      "slow": false
+    },
+    "item-sweep-wired-and-not-blind": {
+      "cmd": "python testing/item_sweep_gate.py --self-test\npython testing/item_sweep_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/item_sweep_gate.py",
+        "wow-character/router/notthott/Notthott/Sections/ItemSweep.lua",
+        "wow-character/router/notthott/Notthott/Snapshot.lua",
+        "wow-character/router/notthott/Notthott/Notthott.toc",
+        "wow-character/router/notthott/Notthott/Commands.lua"
+      ],
+      "name": "Item sweep: wired, parses, and the gate is not blind",
+      "seal": false,
+      "slow": false
+    },
+    "landing-one-lane-oldest-first-every-skip-named": {
+      "cmd": "python testing/land.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/land.py"
+      ],
+      "name": "Landing: one lane, oldest first, every skip named",
+      "seal": false,
+      "slow": false
+    },
+    "limbo-enforcers-hand-step-ledger-duplicate-step-detection": {
+      "cmd": "python3 testing/hand_step_ledger.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/hand_step_ledger.py"
+      ],
+      "name": "Limbo enforcers: hand-step ledger (duplicate step detection)",
+      "seal": false,
+      "slow": false
+    },
+    "limbo-enforcers-queue-watchdog-silent-queue-detection": {
+      "cmd": "python3 testing/queue_watchdog.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/queue_watchdog.py"
+      ],
+      "name": "Limbo enforcers: queue watchdog (silent queue detection)",
+      "seal": false,
+      "slow": false
+    },
+    "limbo-enforcers-stale-card-reaper-stale-card-detection": {
+      "cmd": "python3 testing/stale_card_reaper.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/stale_card_reaper.py"
+      ],
+      "name": "Limbo enforcers: stale-card reaper (stale card detection)",
+      "seal": false,
+      "slow": false
+    },
+    "links-every-internal-link-and-advertised-route-resolves": {
+      "cmd": "python testing/link_gate.py --self-test\npython testing/link_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/link_gate.py"
+      ],
+      "name": "Links: every internal link and advertised route resolves",
+      "seal": false,
+      "slow": false
+    },
+    "loop-watchdog-self-test-every-planted-silence-must-be-named": {
+      "cmd": "python testing/loop_watchdog.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/loop_watchdog.py"
+      ],
+      "name": "Loop watchdog self-test (every planted silence must be named)",
+      "seal": false,
+      "slow": false
+    },
+    "map-the-survey-chart-replays-and-every-route-state-answers": {
+      "cmd": "python testing/map_gate.py --self-test\npython testing/map_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/map_gate.py"
+      ],
+      "name": "Map: the survey chart replays and every route state answers",
+      "seal": false,
+      "slow": false
+    },
+    "maps-every-fixed-table-covers-the-build-or-names-the-gap": {
+      "cmd": "python testing/mapping_gate.py --self-test\npython testing/mapping_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/mapping_gate.py"
+      ],
+      "name": "Maps: every fixed table covers the build or names the gap",
+      "seal": false,
+      "slow": false
+    },
+    "merging-prove-a-green-head-then-merge": {
+      "cmd": "python testing/merge_pr.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/merge_pr.py"
+      ],
+      "name": "Merging: prove a green head, then merge",
+      "seal": false,
+      "slow": false
+    },
+    "no-model-no-outbound-network-at-request-time": {
+      "cmd": "python testing/no_model_gate.py --self-test\npython testing/no_model_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/no_model_gate.py"
+      ],
+      "name": "No model, no outbound network at request time",
+      "seal": false,
+      "slow": false
+    },
+    "numbers-every-published-number-recomputes-from-the-pinned-build": {
+      "cmd": "python testing/numbers_gate.py --self-test\npython testing/numbers_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/numbers_gate.py"
+      ],
+      "name": "Numbers: every published number recomputes from the pinned build",
+      "seal": false,
+      "slow": false
+    },
+    "pr-triage-self-test-every-planted-pr-state-must-be-named": {
+      "cmd": "python testing/pr_triage.py --self-test\npython testing/pr_triage.py --replay testing/fixtures/pr-triage/cases.json\npython testing/pr_triage.py --check-bindings",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/pr_triage.py"
+      ],
+      "name": "PR triage self-test (every planted PR state must be named)",
+      "seal": false,
+      "slow": false
+    },
+    "precedence-every-field-has-a-tier-and-the-order-holds": {
+      "cmd": "python testing/precedence_gate.py --self-test\npython testing/precedence_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/precedence_gate.py"
+      ],
+      "name": "Precedence: every field has a tier, and the order holds",
+      "seal": false,
+      "slow": false
+    },
+    "preflight-self-test-a-body-ci-would-refuse-is-refused-locally": {
+      "cmd": "python testing/agy_packet.py --self-test\npython testing/agy_packet.py --replay testing/fixtures/agy-packet/cases.json\npython testing/pr_preflight.py --self-test\npython testing/pr_preflight.py --replay testing/fixtures/pr-preflight/cases.json\npython testing/pr_preflight.py --check-bindings",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/agy_packet.py",
+        "testing/pr_preflight.py"
+      ],
+      "name": "Preflight self-test (a body CI would refuse is refused locally)",
+      "seal": false,
+      "slow": false
+    },
+    "process-watchdog-self-test-planted-skill-use-failures-must-be-na": {
+      "cmd": "python testing/agy_verdict.py --self-test\npython testing/agy_verdict.py --replay testing/fixtures/process-watchdog/verdict-replay.json\npython testing/process_watchdog.py --self-test\npython testing/process_watchdog.py --replay testing/fixtures/process-watchdog/replay.json",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/agy_verdict.py",
+        "testing/process_watchdog.py"
+      ],
+      "name": "Process watchdog self-test (planted skill-use failures must be named)",
+      "seal": false,
+      "slow": false
+    },
+    "promote-a-pin-on-main-and-a-page-that-matches-it": {
+      "cmd": "python testing/promote.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/promote.py"
+      ],
+      "name": "Promote: a pin on main, and a page that matches it",
+      "seal": false,
+      "slow": false
+    },
+    "provenance-one-build-id-or-a-named-refusal": {
+      "cmd": "python testing/provenance_gate.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/provenance_gate.py"
+      ],
+      "name": "Provenance: one build id, or a named refusal",
+      "seal": false,
+      "slow": false
+    },
+    "pulse-the-loop-artefact-replays-and-its-refusals-are-proven": {
+      "cmd": "python3 testing/loop_export.py --self-test\npython3 testing/loop_export.py --replay testing/fixtures/pulse-loop/expected.json",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/loop_export.py"
+      ],
+      "name": "Pulse: the loop artefact replays, and its refusals are proven",
+      "seal": false,
+      "slow": false
+    },
+    "python-is-on-the-runner": {
+      "cmd": "command -v python3 >/dev/null || { echo \"python3 missing on this runner\"; exit 1; }\npython3 -V",
+      "cwd": ".",
+      "env": {},
+      "inputs": [],
+      "name": "Python is on the runner",
+      "seal": false,
+      "slow": false
+    },
+    "question-corpus-provenance-and-a-capability-path-per-case": {
+      "cmd": "python testing/question_gate.py --self-test\npython testing/question_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/question_gate.py"
+      ],
+      "name": "Question corpus: provenance and a capability path per case",
+      "seal": false,
+      "slow": false
+    },
+    "read-model-quest-only-drop-overlay-hash-verified-before-it-write": {
+      "cmd": "python wow-sync/router/scripts/test_item_source_overlay.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "wow-sync/router/scripts/test_item_source_overlay.py"
+      ],
+      "name": "Read model: quest-only drop overlay, hash-verified before it writes",
+      "seal": false,
+      "slow": false
+    },
+    "refusals-classified-aged-from-their-own-timestamp-and-visible": {
+      "cmd": "python testing/refusal_census.py --self-test\npython testing/refusal_census.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/refusal_census.py"
+      ],
+      "name": "Refusals: classified, aged from their own timestamp, and visible",
+      "seal": false,
+      "slow": false
+    },
+    "roadmap-projection-matches-the-doc-and-the-matrix": {
+      "cmd": "python testing/roadmap_snapshot.py --self-test\npython testing/roadmap_snapshot.py --check\npython testing/roadmap_gate.py --self-test\npython testing/roadmap_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/roadmap_gate.py",
+        "testing/roadmap_snapshot.py"
+      ],
+      "name": "Roadmap: projection matches the doc and the matrix",
+      "seal": false,
+      "slow": false
+    },
+    "serving-keep-alive-backlog-item-cache-visitor-address": {
+      "cmd": "python testing/serve_gate.py --self-test\npython testing/serve_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/serve_gate.py"
+      ],
+      "name": "Serving: keep-alive, backlog, item cache, visitor address",
+      "seal": false,
+      "slow": false
+    },
+    "timeline-ledger-deterministic-bytes-assembly-named-refusals": {
+      "cmd": "python wow-timeline/tests/test_ledger.py --self-test\npython wow-timeline/tests/test_ledger.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "wow-timeline/tests/test_ledger.py"
+      ],
+      "name": "Timeline ledger: deterministic bytes, assembly, named refusals",
+      "seal": false,
+      "slow": false
+    },
+    "torture-stable-defect-keys-sightings-and-a-verified-ledger": {
+      "cmd": "python testing/torture_probe.py --self-test\npython testing/torture_probe.py --verify",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/torture_probe.py"
+      ],
+      "name": "Torture: stable defect keys, sightings, and a verified ledger",
+      "seal": false,
+      "slow": false
+    },
+    "trust-root-gate-byte-delta": {
+      "cmd": "python testing/trust_root.py --self-test\npython testing/trust_root.py --delta\npython ops/trustgate/trustgate.py self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/merge_pr.py",
+        "testing/pr_preflight.py",
+        "testing/process_watchdog.py",
+        "testing/land.py",
+        "testing/triage.py",
+        "testing/trust_root.py",
+        "testing/trustprobes.py",
+        "testing/repin_trust_root.py",
+        "testing/highway.py",
+        "testing/gates.py",
+        "testing/portability.py",
+        "testing/vendor_gate.py",
+        "testing/determinism.py",
+        ".determinism.toml",
+        "testing/gates_parity.py",
+        "testing/ci_steps.py",
+        "ops/trustgate/trustgate.py",
+        ".github/workflows/ci.yml"
+      ],
+      "name": "Trust root: gate-byte delta (pre-merge, informational)",
+      "seal": false,
+      "slow": false
+    },
+    "turn-in-zones-resolve-regression-for-trusting-quest-zone": {
+      "cmd": "python wow-leveling/router/scripts/quest_endpoints.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "wow-leveling/router/scripts/quest_endpoints.py"
+      ],
+      "name": "Turn-in zones resolve (regression for trusting quest.zone)",
+      "seal": false,
+      "slow": false
+    },
+    "vendoring-pinned-licensed-counted": {
+      "cmd": "python testing/vendor_gate.py --self-test\npython testing/vendor_gate.py",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/vendor_gate.py"
+      ],
+      "name": "Vendoring: pinned, licensed, counted",
+      "seal": false,
+      "slow": false
+    },
+    "worker-env-a-declared-need-resolves-or-is-refused-by-name": {
+      "cmd": "python testing/worker_env_gate.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "testing/worker_env_gate.py"
+      ],
+      "name": "Worker env: a declared need resolves or is refused by name",
+      "seal": false,
+      "slow": false
+    },
+    "zone-exclusions-keep-the-chain-linked": {
+      "cmd": "python wow-leveling/router/scripts/char_guide.py --self-test",
+      "cwd": ".",
+      "env": {},
+      "inputs": [
+        "wow-leveling/router/scripts/char_guide.py"
+      ],
+      "name": "Zone exclusions keep the chain linked",
+      "seal": false,
+      "slow": false
+    }
+  },
+  "schema": "gates-ratchet/1",
+  "self_tests": {
+    "determinism": 19,
+    "gates_parity": null,
+    "highway": null,
+    "numbers_gate": null,
+    "process_watchdog": 65,
+    "signed_set_check": 33,
+    "triage": 45,
+    "trustprobes": 16
+  },
+  "semantics": {
+    "additions": {
+      "exploration-capture-names-rects-or-refuses-completeness": "2026-12-11: card t_6a863080 \u2014 the exploration capture lane was added to the registry with no ci.yml step (the pinned highway --full witness runs the registry), so it is a permitted addition to the frozen fixture",
+      "item-sweep-wired-and-not-blind": "2026-12-10: CI hardening PR #365 \u2014 the item-sweep lane was wired to the addon and given its own pipeline step; it is a permitted addition to the frozen 57-step fixture, not a dropped legacy lane",
+      "limbo-enforcers-hand-step-ledger-duplicate-step-detection": "2026-12-09: charter item 27 (build/limbo-enforcers 7dd3969) \u2014 hand-step ledger enforcer lane added by Stage-3 rebuild PR",
+      "limbo-enforcers-queue-watchdog-silent-queue-detection": "2026-12-09: charter item 25 (build/limbo-enforcers 7dd3969) \u2014 silent merge-queue watchdog lane added by Stage-3 rebuild PR",
+      "limbo-enforcers-stale-card-reaper-stale-card-detection": "2026-12-09: charter item 22 (build/limbo-enforcers 7dd3969) \u2014 stale-card reaper lane added by Stage-3 rebuild PR"
+    },
+    "four_jobs": [
+      "build-serve-health",
+      "data-accuracy",
+      "reproducible-inference",
+      "trust-root"
+    ],
+    "lane_statuses": [
+      "cached",
+      "crash",
+      "fail",
+      "pass",
+      "skip",
+      "timeout"
+    ],
+    "renames": {
+      "Trust root: pinned gate bytes match the manifest": [
+        "trust-root-gate-byte-delta",
+        "2026-12-09: the pre-merge digest comparison was red by construction for every gate PR and stalled the lane until the owner re-pinned by hand; the authoritative comparison moved post-merge into the root gatekeeper, so the lane now reports a delta and proves the mechanism"
+      ]
+    },
+    "required_jobs": [
+      "pipeline",
+      "portability (static)",
+      "vendor (no client art in version control)"
+    ],
+    "witness_lanes": [
+      "commit-identity-no-trailer-credits-an-address-we-do-not-own",
+      "exploration-capture-names-rects-or-refuses-completeness"
+    ]
+  }
+}
