@@ -223,7 +223,8 @@ Evidence: the one artefact that proves it: a PR, or the gate output for a
 read-only, `implementation` writes inside its `Owns` set, `docs` writes documents
 only, `integration` merges. `Base` is the revision the worker must confirm it
 materialised from — the dispatcher cuts a worktree from the repo's current HEAD,
-not from the base the card names. `Data` names the paths the card reads but does
+not from the base the card names; `testing/card_contract.py` refuses a card that
+drops the line. `Data` names the paths the card reads but does
 not own: an absolute host path, or a repo-relative path that must exist inside
 the card's own workspace. The audit resolves each one and refuses the card when
 it cannot, because a worker that cannot reach its data should hear it from the
