@@ -1,5 +1,5 @@
 {
-  "source": "hand-written case table authored for testing/board_health.py --replay; each case's evidence and its expected finding names were derived by hand from the three rules in the module docstring, not dumped from the reader's output",
+  "source": "hand-written case table authored for testing/board_health.py --replay; each case's evidence and its expected finding names were derived by hand from the four rules in the module docstring, not dumped from the reader's output",
   "cases": [
     {
       "name": "a clean board is silent",
@@ -127,6 +127,56 @@
       "name": "an absent database is named rather than read as an empty board",
       "evidence": {"db_present": false},
       "expected": ["board-unreadable"]
+    },
+    {
+      "name": "nine stranded cards are one finding, not nine",
+      "evidence": {
+        "now": 100000.0,
+        "profiles": ["default"],
+        "cards": [
+          {"id": "t_j1", "status": "ready", "assignee": "default", "created_at": 90000.0, "run_status": null},
+          {"id": "t_j2", "status": "ready", "assignee": "default", "created_at": 91000.0, "run_status": null},
+          {"id": "t_j3", "status": "ready", "assignee": "default", "created_at": 92000.0, "run_status": null}
+        ],
+        "commits": {},
+        "open_parents": {},
+        "limits": {},
+        "landed_ids": []
+      },
+      "expected": ["board-stranded"]
+    },
+    {
+      "name": "a paused loop is not paged about stranding",
+      "evidence": {
+        "now": 100000.0,
+        "profiles": ["default"],
+        "cards": [
+          {"id": "t_k", "status": "ready", "assignee": "default", "created_at": 90000.0, "run_status": null}
+        ],
+        "commits": {},
+        "open_parents": {},
+        "limits": {},
+        "landed_ids": [],
+        "paused": {"paused": true, "because": "hermes pause (ESTOP)"}
+      },
+      "expected": []
+    },
+    {
+      "name": "a pre-squash head cited beside the merge that landed is provenance, not a claim",
+      "evidence": {
+        "now": 100000.0,
+        "profiles": ["default"],
+        "cards": [
+          {"id": "t_l", "status": "done", "assignee": "default", "completed_at": 99000.0,
+           "summary": "merged by the owner as squash commit f09f406e on origin/main (the PR branch head 62a0061c was the pre-squash sha)",
+           "run_status": "completed"}
+        ],
+        "commits": {"62a0061c": "local-only", "f09f406e": "on-main"},
+        "open_parents": {},
+        "limits": {},
+        "landed_ids": []
+      },
+      "expected": []
     }
   ]
 }
