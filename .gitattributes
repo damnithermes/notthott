@@ -6,5 +6,9 @@
 *.guide text eol=lf
 *.sh text eol=lf
 *.tzif binary
+# Vendored upstream bytes stay byte-exact: unicode-rbnf's zu.xml ships with
+# CRLF endings, and its wheel RECORD pins that hash. Normalising it would
+# break vendor_gate's hash-matches on a fresh checkout.
+vendor/unicode_rbnf/rbnf/zu.xml binary
 *.tar.gz binary
 *.png binary
