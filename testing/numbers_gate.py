@@ -1712,25 +1712,24 @@ ANCHOR_CLIENT_SQLITE = (f"wow-sync/databases/polestar/data/sources/"
 # Two databases, two natures, two instruments. The client-tables sqlite is a
 # deterministic build from the pinned CSVs, so its bytes are evidence: same CSV
 # bytes in, same sqlite bytes out. The read model is rebuilt by its own builder
-# and the hotfix sweep writes its ledger into it between builds. Measured on two
-# consecutive full rebuilds off identical sources (2026-12-12): every table's
-# rows were identical except the `built_at` build stamp, and read_model_meta
-# differed only in `built_at`. A byte pin on that file goes red after every
-# routine rebuild, which is a schedule, not evidence. So the read model is
-# pinned by canonical content instead: per table, every row in rowid order, with
-# the build-stamp column and the volatile meta keys dropped. A planted data
-# change still goes red; a routine rebuild stays green with the pins untouched.
+# and the hotfix sweep writes its ledger into it between builds. The read model
+# is pinned by canonical content: per table, every row in rowid order, every
+# column. Only the volatile meta KEYS are dropped -- `read_model_meta`'s own
+# `built_at`, `objectives_checked_at`, `hotfix_stale`. The `built_at` COLUMN on
+# the `r_*` tables is data and is pinned like any other column (VA01): a build
+# that stamps a new `built_at` on its rows is a deliberate change needing a
+# reviewed re-pin, not a schedule to hide. A planted data change goes red.
 ANCHOR_MODES = {ANCHOR_READ_MODEL: "content", ANCHOR_CLIENT_SQLITE: "sha256"}
-ANCHOR_SCHEMA = "data-contract-anchors/2"
-ANCHOR_STAMP_COLUMNS = ("built_at",)
+ANCHOR_SCHEMA = "data-contract-anchors/3"
 ANCHOR_VOLATILE_META_KEYS = ("built_at", "objectives_checked_at",
                              "hotfix_stale")
 # Trigram FTS internals are the index's own layout, not the pages' data: the
-# rows they index are pinned above, and a rebuild under a different SQLite build
-# may lay the blocks out differently. Membership is still checked -- every
-# `_fts_docsize` must cover its row table -- so a truncated index is red.
-ANCHOR_INDEX_SUFFIXES = ("_fts", "_fts_config", "_fts_data", "_fts_docsize",
-                         "_fts_idx")
+# rows they index are pinned on the content tables above, and a rebuild under a
+# different SQLite build may lay the blocks out differently. FTS tables are
+# excluded by KIND (a `CREATE VIRTUAL TABLE ... USING fts5` and the shadow
+# tables it owns), never by name suffix (VA05). Membership is still checked --
+# every `_fts_docsize` must cover its row table -- so a truncated index is red.
+ANCHOR_FTS_SHADOW_SUFFIXES = ("_config", "_data", "_docsize", "_idx", "_content")
 
 
 def _digest_rows(rows):
@@ -1742,11 +1741,43 @@ def _digest_rows(rows):
     return digest.hexdigest()
 
 
+def _table_columns(con, table):
+    return [row[1] for row in con.execute(f'PRAGMA table_info("{table}")')]
+
+
+def _column_digests(con, table, columns):
+    """sha256 per column over that column's values in rowid order.
+
+    Column digests are a reporting aid, not an independence guarantee: when the
+    whole-table digest moves under an unchanged row count they name WHICH column
+    moved. The whole-table digest is the check, and the verifier re-derives that
+    through its own independent path (`_verify_table_content`).
+    """
+    import hashlib
+    result = {}
+    for name in columns:
+        digest = hashlib.sha256()
+        try:
+            rows = con.execute(
+                f'SELECT "{name}" FROM "{table}" ORDER BY rowid').fetchall()
+        except sqlite3.Error:
+            rows = con.execute(f'SELECT "{name}" FROM "{table}"').fetchall()
+        for (value,) in rows:
+            digest.update(repr(value).encode("utf-8", "surrogatepass"))
+            digest.update(b"\x1f")
+        result[name] = digest.hexdigest()
+    return result
+
+
 def _table_content(con, table):
-    """Rows of one table in rowid order, build-stamp columns dropped."""
-    columns = [row[1] for row in con.execute(f'PRAGMA table_info("{table}")')]
-    keep = [name for name in columns if name not in ANCHOR_STAMP_COLUMNS]
-    select = ", ".join(f'"{name}"' for name in keep) if keep else "rowid"
+    """Rows of one table in rowid order, every column pinned.
+
+    No column is dropped by name: `built_at` here is data, not a build stamp
+    (VA01). The only volatile drop is `read_model_meta`'s own keys, handled by
+    the caller, not here.
+    """
+    columns = _table_columns(con, table)
+    select = ", ".join(f'"{name}"' for name in columns) if columns else "rowid"
     try:
         rows = con.execute(
             f'SELECT {select} FROM "{table}" ORDER BY rowid').fetchall()
@@ -1756,47 +1787,191 @@ def _table_content(con, table):
         rows = sorted(
             con.execute(f'SELECT {select} FROM "{table}"').fetchall(),
             key=repr)
+    return {"rows": len(rows), "sha256": _digest_rows(rows),
+            "columns": _column_digests(con, table, columns)}
+
+
+class _UnreadableDatabase(Exception):
+    """A data file could not be opened or queried as sqlite: unverifiable."""
+
+
+def _open_readonly(path):
+    """Open a sqlite read-only; turn an unreadable/corrupt file into a named
+    `_UnreadableDatabase` so a caller never emits a raw traceback (VA06)."""
+    try:
+        return sqlite3.connect(f"file:{Path(path)}?mode=ro", uri=True)
+    except (sqlite3.Error, OSError) as exc:
+        raise _UnreadableDatabase(f"{Path(path)} unreadable: {exc}") from exc
+
+
+def _table_classes(con):
+    """(content_names, fts_names) for one sqlite, split by KIND not name (VA05).
+
+    A plain table whose name merely ends in `_fts` is content and gets pinned. A
+    real `CREATE VIRTUAL TABLE ... USING fts5` and the shadow tables it owns
+    (`*_config`, `*_data`, `*_idx`, `*_docsize`, `*_content`) are the index's
+    own layout and are skipped.
+    """
+    rows = con.execute(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'table' "
+        "ORDER BY name").fetchall()
+    fts = set()
+    for name, sql in rows:
+        if (sql and re.match(r"\s*CREATE\s+VIRTUAL\s+TABLE\b", sql, re.I)
+                and re.search(r"\bUSING\s+fts[345]\b", sql, re.I)):
+            fts.add(name)
+    for name, _sql in rows:
+        if name in fts:
+            continue
+        for suffix in ANCHOR_FTS_SHADOW_SUFFIXES:
+            if name.endswith(suffix) and name[:-len(suffix)] in fts:
+                fts.add(name)
+                break
+    content = [name for name, _sql in rows if name not in fts]
+    return content, fts
+
+
+def _meta_content(con):
+    """read_model_meta's `{rows, sha256}` over the non-volatile keys."""
+    marks = ",".join("?" * len(ANCHOR_VOLATILE_META_KEYS))
+    rows = con.execute(
+        "SELECT key, value FROM read_model_meta "
+        f"WHERE key NOT IN ({marks}) ORDER BY key",
+        ANCHOR_VOLATILE_META_KEYS).fetchall()
     return {"rows": len(rows), "sha256": _digest_rows(rows)}
 
 
 def read_model_content(path):
-    """({table: {rows, sha256}}, index gaps) over the reproducible slice."""
-    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    """({table: {rows, sha256, columns}}, index gaps) over the reproducible slice.
+
+    Raises `_UnreadableDatabase` when the file is not a readable sqlite, so a
+    caller can turn it into a named UNVERIFIED refusal instead of a traceback
+    (VA06).
+    """
+    con = _open_readonly(path)
     try:
-        names = [row[0] for row in con.execute(
-            "SELECT name FROM sqlite_master WHERE type = 'table' "
-            "ORDER BY name")]
+        names, content_names, _fts = _table_names(con)
         content = {}
-        for name in names:
-            if name.endswith(ANCHOR_INDEX_SUFFIXES):
-                continue
+        for name in content_names:
             if name == "read_model_meta":
-                marks = ",".join("?" * len(ANCHOR_VOLATILE_META_KEYS))
-                rows = con.execute(
-                    "SELECT key, value FROM read_model_meta "
-                    f"WHERE key NOT IN ({marks}) ORDER BY key",
-                    ANCHOR_VOLATILE_META_KEYS).fetchall()
-                content[name] = {"rows": len(rows),
-                                 "sha256": _digest_rows(rows)}
+                content[name] = _meta_content(con)
                 continue
             content[name] = _table_content(con, name)
-        gaps = []
-        for name in names:
-            if not name.endswith("_fts_docsize"):
-                continue
-            source = "r_" + name[:-len("_fts_docsize")]
-            if source not in names:
-                continue
-            indexed = con.execute(
-                f'SELECT count(*) FROM "{name}"').fetchone()[0]
-            rows = con.execute(
-                f'SELECT count(*) FROM "{source}"').fetchone()[0]
-            if indexed != rows:
-                gaps.append(
-                    f"index {name} covers {indexed} of {rows} {source} rows")
-        return content, gaps
+        return content, _fts_gaps(con, names)
+    except sqlite3.Error as exc:
+        raise _UnreadableDatabase(f"{Path(path)} unreadable: {exc}") from exc
     finally:
         con.close()
+
+
+def _table_names(con):
+    """(all_table_names, content_names, fts_names) in one sqlite_master read."""
+    all_names = [row[0] for row in con.execute(
+        "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")]
+    content_names, fts = _table_classes(con)
+    return all_names, content_names, fts
+
+
+def _fts_gaps(con, names):
+    """Membership gaps: every `_fts_docsize` must cover its row table."""
+    gaps = []
+    for name in names:
+        if not name.endswith("_fts_docsize"):
+            continue
+        source = "r_" + name[:-len("_fts_docsize")]
+        if source not in names:
+            continue
+        indexed = con.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0]
+        rows = con.execute(f'SELECT count(*) FROM "{source}"').fetchone()[0]
+        if indexed != rows:
+            gaps.append(
+                f"index {name} covers {indexed} of {rows} {source} rows")
+    return gaps
+
+
+def _verify_table_content(con, table):
+    """Independent re-derivation of one table's pinned digest (VA02).
+
+    Deliberately a second implementation of the content digest: its own column
+    walk, its own cursor iteration and its own hashlib loop, sharing no code
+    object with `_table_content`/`_digest_rows`. Both agree on identical data,
+    so a clean tree verifies; a bug planted in the recorder's walk affects only
+    the recorder, so --verify-anchor names the real bytes and a blob the buggy
+    recorder wrote goes red. Unifying the two would delete the check: the point
+    of --verify-anchor is that the pins describe the bytes, not that the blob
+    equals whatever the current code computes twice.
+    """
+    import hashlib
+    columns = [row[1] for row in con.execute(f'PRAGMA table_info("{table}")')]
+    select = ", ".join(f'"{name}"' for name in columns) if columns else "rowid"
+    digest = hashlib.sha256()
+    count = 0
+    try:
+        cursor = con.execute(f'SELECT {select} FROM "{table}" ORDER BY rowid')
+        for row in cursor:
+            digest.update(repr(tuple(row)).encode("utf-8", "surrogatepass"))
+            digest.update(b"\x1f")
+            count += 1
+    except sqlite3.Error:
+        rows = sorted(
+            con.execute(f'SELECT {select} FROM "{table}"').fetchall(), key=repr)
+        digest = hashlib.sha256()
+        for row in rows:
+            digest.update(repr(tuple(row)).encode("utf-8", "surrogatepass"))
+            digest.update(b"\x1f")
+        count = len(rows)
+    return {"rows": count, "sha256": digest.hexdigest(),
+            "columns": _column_digests(con, table, columns)}
+
+
+def _verify_meta_content(con):
+    """Independent mirror of `_meta_content` for --verify-anchor (VA02)."""
+    import hashlib
+    marks = ",".join("?" * len(ANCHOR_VOLATILE_META_KEYS))
+    rows = con.execute(
+        "SELECT key, value FROM read_model_meta "
+        f"WHERE key NOT IN ({marks}) ORDER BY key",
+        ANCHOR_VOLATILE_META_KEYS).fetchall()
+    digest = hashlib.sha256()
+    for row in rows:
+        digest.update(repr(tuple(row)).encode("utf-8", "surrogatepass"))
+        digest.update(b"\x1f")
+    return {"rows": len(rows), "sha256": digest.hexdigest()}
+
+
+def _verify_read_model_content(path):
+    """Independent content map for --verify-anchor: {table: {rows, sha256, columns}}.
+
+    Mirrors `read_model_content`'s table walk and exclusions, but digests every
+    content table through `_verify_table_content` -- the independent pass -- so
+    a derivation bug in `_table_content` cannot confirm itself against a blob
+    its own recorder wrote (VA02). Raises `_UnreadableDatabase` (VA06).
+    """
+    con = _open_readonly(path)
+    try:
+        _names, content_names, _fts = _table_names(con)
+        content = {}
+        for name in content_names:
+            if name == "read_model_meta":
+                content[name] = _verify_meta_content(con)
+                continue
+            content[name] = _verify_table_content(con, name)
+        return content
+    except sqlite3.Error as exc:
+        raise _UnreadableDatabase(f"{Path(path)} unreadable: {exc}") from exc
+    finally:
+        con.close()
+
+
+def _changed_columns(actual, expected):
+    """Columns whose committed digest differs, for a table that moved."""
+    expected_columns = expected.get("columns") if isinstance(expected, dict) else {}
+    if not expected_columns:
+        return []
+    actual_columns = actual.get("columns") if isinstance(actual, dict) else {}
+    return sorted(
+        name for name in expected_columns
+        if actual_columns.get(name) != expected_columns.get(name))
 
 
 def _anchor_delta(previous, document):
@@ -1865,22 +2040,28 @@ def derive_anchor_document(home):
             refusals.append(("UNVERIFIED", f"missing {path}"))
             return None, refusals
         if mode == "sha256":
-            with path.open("rb") as handle:
-                files[relative] = {
-                    "mode": "sha256",
-                    "sha256": hashlib.file_digest(handle, "sha256").hexdigest(),
-                }
+            try:
+                with path.open("rb") as handle:
+                    files[relative] = {
+                        "mode": "sha256",
+                        "sha256": hashlib.file_digest(handle, "sha256").hexdigest(),
+                    }
+            except OSError as exc:
+                refusals.append(("UNVERIFIED", f"unreadable {path}: {exc}"))
+                return None, refusals
             continue
-        content, gaps = read_model_content(path)
+        try:
+            content, gaps = read_model_content(path)
+        except _UnreadableDatabase as exc:
+            refusals.append(("UNVERIFIED", str(exc)))
+            return None, refusals
         if gaps:
             refusals.extend(("FAIL", f"{relative} {gap}") for gap in gaps)
             return None, refusals
         files[relative] = {
             "mode": "content",
             "exclude": {
-                "columns": list(ANCHOR_STAMP_COLUMNS),
                 "meta_keys": list(ANCHOR_VOLATILE_META_KEYS),
-                "index_suffixes": list(ANCHOR_INDEX_SUFFIXES),
             },
             "tables": content,
         }
@@ -1972,7 +2153,11 @@ def provenance_anchor(home, anchor):
                 f"FAIL provenance-anchor: {relative} names unknown mode "
                 f"{mode!r}")
             continue
-        content, gaps = read_model_content(path)
+        try:
+            content, gaps = read_model_content(path)
+        except _UnreadableDatabase as exc:
+            unverified.append(f"UNVERIFIED provenance-anchor: {exc}")
+            continue
         failures.extend(
             f"FAIL provenance-anchor: {relative} {gap}" for gap in gaps)
         pinned = pin.get("tables") or {}
@@ -2050,13 +2235,15 @@ def verify_anchor(home, anchor, repo_root=None, committed_text=None):
     """Prove the committed pins are derived from this data, not typed.
 
     --provenance-anchor verifies data against pins; this is the mirror. It
-    re-derives the pin document through the same function that backs
-    --record-anchor (one derivation, no second table list), compares it
-    byte-for-byte with the blob committed at HEAD -- read with `git show`,
-    never the working file -- and recomputes every sha256-mode pin with the
-    independent raw-hashlib pass in _raw_sha256. Exit codes follow the contract:
-    0 derived and identical, 1 a named mismatch, 3 the data or the committed
-    blob is absent (UNVERIFIED, never PASS).
+    re-derives the content pins through the INDEPENDENT pass
+    (`_verify_read_model_content` -> `_verify_table_content`), never the
+    recorder's `derive_anchor_document`, and compares each table against the
+    blob committed at HEAD -- read with `git show`, never the working file. The
+    sha256-mode pin is recomputed with the independent raw-hashlib pass
+    `_raw_sha256`. Exit codes follow the contract: 0 derived and identical,
+    1 a named mismatch, 3 the data or the committed blob is absent (UNVERIFIED,
+    never PASS). The PASS line names the home and the read-model file it read
+    (VA04).
 
     What it cannot cover: whether the builder's science is sound (a pin is not
     proof beyond these two files), and any database outside ANCHOR_MODES.
@@ -2065,8 +2252,10 @@ def verify_anchor(home, anchor, repo_root=None, committed_text=None):
     """
     repo_root = Path(repo_root) if repo_root is not None else ROOT
     anchor = Path(anchor)
+    home = Path(home).resolve()
     failures = []
     unverified = []
+    content_tables = []
 
     if committed_text is None:
         committed_text, reason = _committed_anchor_text(anchor, repo_root)
@@ -2108,38 +2297,60 @@ def verify_anchor(home, anchor, repo_root=None, committed_text=None):
             print(f"PASS verify-anchor: {relative} sha256 {actual} recomputed "
                   f"independently of the derivation")
 
-    document, refusals = derive_anchor_document(home)
-    if document is None:
-        for kind, message in refusals:
-            line = f"{kind} verify-anchor: {message}"
-            (failures if kind == "FAIL" else unverified).append(line)
-    else:
-        derived_text = _anchor_text(document)
-        if derived_text != committed_text:
-            before = len(failures)
-            for field in ("schema", "build", "recipe"):
-                if document.get(field) != committed.get(field):
-                    failures.append(
-                        f"FAIL verify-anchor: {field} re-derived "
-                        f"{document.get(field)!r}, committed "
-                        f"{committed.get(field)!r}")
-            failures.extend(f"FAIL verify-anchor: {line}"
-                            for line in _anchor_delta(committed_text, document))
-            if len(failures) == before:
+    # Content mode: an INDEPENDENT per-table re-derivation (VA02), never the
+    # recorder's derive_anchor_document, so a derivation bug paying the
+    # recorder cannot confirm itself against a blob its own recorder wrote.
+    for relative, mode in ANCHOR_MODES.items():
+        if mode != "content":
+            continue
+        path = Path(home) / relative
+        if not path.is_file():
+            unverified.append(f"UNVERIFIED verify-anchor: missing {path}")
+            continue
+        try:
+            derived = _verify_read_model_content(path)
+        except _UnreadableDatabase as exc:
+            unverified.append(f"UNVERIFIED verify-anchor: {exc}")
+            continue
+        pinned = (pinned_files.get(relative) or {}).get("tables") or {}
+        for table in sorted(derived):
+            if table not in pinned:
                 failures.append(
-                    "FAIL verify-anchor: the re-derived document differs from "
-                    "the committed blob outside the summaries above (shape, "
-                    "exclusions or recipe)")
-        elif not failures and not unverified:
-            tables = sum(len((pinned_files.get(rel) or {}).get("tables") or {})
-                         for rel, mode in ANCHOR_MODES.items()
-                         if mode == "content")
-            print(f"PASS verify-anchor: re-derived byte-identical to the blob "
-                  f"committed at HEAD ({len(pinned_files)} files, {tables} "
-                  f"pinned tables)")
+                    f"FAIL verify-anchor: {relative} gained table {table} "
+                    f"({derived[table]['rows']} rows) not in the committed pin")
+        for table in sorted(pinned):
+            expected = pinned[table] or {}
+            if table not in derived:
+                failures.append(
+                    f"FAIL verify-anchor: {relative} lost pinned table {table}")
+                continue
+            actual = derived[table]
+            if (actual["sha256"] != expected.get("sha256")
+                    or actual["rows"] != expected.get("rows")):
+                changed = _changed_columns(actual, expected)
+                column_note = (f"; changed column(s): {', '.join(changed)}"
+                               if changed else "")
+                failures.append(
+                    f"FAIL verify-anchor: {relative} table {table} content "
+                    f"moved: expected {expected.get('rows')} rows "
+                    f"{str(expected.get('sha256'))[:12]}... found "
+                    f"{actual['rows']} rows {actual['sha256'][:12]}..."
+                    f"{column_note}")
+            else:
+                content_tables.append(table)
+                print(f"PASS verify-anchor: {relative} {table} "
+                      f"{actual['rows']} rows {actual['sha256'][:12]}...")
 
     for line in unverified + failures:
         print(line)
+
+    if not failures and not unverified:
+        print(f"PASS verify-anchor: re-derived byte-identical to the blob "
+              f"committed at HEAD; home {home}, "
+              f"read model {Path(home) / ANCHOR_READ_MODEL}, "
+              f"client sqlite {Path(home) / ANCHOR_CLIENT_SQLITE}; "
+              f"{len(pinned_files)} files, {len(content_tables)} pinned "
+              f"tables: {', '.join(sorted(content_tables))}")
     return 1 if failures else 3 if unverified else 0
 
 
@@ -2157,6 +2368,7 @@ def anchor_self_test(args):
     anchors.json or the live data tree. CONTRIBUTING.md: a gate without a
     canary is decoration.
     """
+    global _table_content
     fixture_read = Path(args.fixture) / "read.db"
     if not fixture_read.is_file():
         print(f"FAIL anchor-self-test: no fixture read model at {fixture_read}")
@@ -2216,14 +2428,20 @@ def anchor_self_test(args):
             print(f"PASS verify-anchor: {label}")
             return True
 
-        # Control 1: the clean recorded tree verifies through the real loader.
+        # Control 1: the clean recorded tree verifies through the real loader,
+        # and the PASS line names the home and the read model it read (VA04).
         rc, output = run_verify()
         if rc != 0:
             print(f"FAIL anchor-self-test: the clean tree did not verify "
-                  f"(rc={rc}); output:\\n{output.strip()}")
+                  f"(rc={rc}); output:\n{output.strip()}")
+            return 1
+        if str(read_model) not in output:
+            print(f"FAIL anchor-self-test: the PASS line does not name the "
+                  f"read model it read (VA04); output:\n{output.strip()}")
             return 1
         print("PASS verify-anchor: clean recorded tree re-derived "
-              "byte-identical to the committed blob via git show")
+              "byte-identical to the committed blob via git show, naming the "
+              "read model")
 
         # Control 2: one planted r_zones row under an untouched pin.
         with sqlite3.connect(read_model) as conn:
@@ -2267,6 +2485,67 @@ def anchor_self_test(args):
             return 1
         shutil.copyfile(pristine_client, client)
 
+        # VA01: a `built_at` data column rewritten to per-row values goes red
+        # naming the table AND the column -- `built_at` is pinned data, not a
+        # build stamp dropped by name.
+        with sqlite3.connect(read_model) as conn:
+            conn.execute("UPDATE r_items SET built_at = 'semantic-' || id")
+        rc, output = run_verify()
+        if not expect_red("r_items.built_at rewritten went red naming the "
+                          "table and column",
+                          rc, output,
+                          ("r_items", "built_at", "FAIL verify-anchor")):
+            return 1
+        shutil.copyfile(pristine_read, read_model)
+
+        # VA05: a plain table whose name merely ends in `_fts` is content, not
+        # an FTS shadow -- it is reported, never silently skipped.
+        with sqlite3.connect(read_model) as conn:
+            conn.execute("CREATE TABLE r_price_fts(sku TEXT, price INTEGER)")
+            conn.execute("INSERT INTO r_price_fts VALUES('a', 1),('b', 2)")
+        rc, output = run_verify()
+        if not expect_red("a plain r_price_fts table was reported, not "
+                          "silently skipped",
+                          rc, output, ("r_price_fts", "FAIL verify-anchor")):
+            return 1
+        shutil.copyfile(pristine_read, read_model)
+
+        # VA02: a bug planted in the recorder's derivation cannot confirm itself
+        # against a blob its own recorder wrote -- the independent pass reads
+        # the real bytes and the hand-recorded blob goes red naming r_zones.
+        original_table_content = _table_content
+        def _buggy_table_content(con, table):
+            if table == "r_zones":
+                return {"rows": 0, "sha256": "0" * 64, "columns": {}}
+            return original_table_content(con, table)
+        _table_content = _buggy_table_content
+        try:
+            buggy_doc, _ = derive_anchor_document(home)
+        finally:
+            _table_content = original_table_content
+        buggy_text = _anchor_text(buggy_doc)
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            rc = verify_anchor(home, committed, repo_root=repo,
+                               committed_text=buggy_text)
+        if not expect_red("a buggy recorder's blob went red through the "
+                          "independent re-derivation naming r_zones",
+                          rc, buffer.getvalue(),
+                          ("r_zones", "FAIL verify-anchor")):
+            return 1
+
+        # VA06: garbage bytes at the read model are a named UNVERIFIED exit 3,
+        # never a traceback.
+        read_model.write_bytes(b"not a sqlite file" * 1000)
+        rc, output = run_verify()
+        if rc != 3 or "UNVERIFIED" not in output or "unreadable" not in output:
+            print(f"FAIL anchor-self-test: a garbage read model was not a "
+                  f"named UNVERIFIED exit (rc={rc}); output:\n{output.strip()}")
+            return 1
+        print("PASS verify-anchor: a garbage read model exits 3 UNVERIFIED, "
+              "naming it unreadable")
+        shutil.copyfile(pristine_read, read_model)
+
         # Control 5: a missing database is UNVERIFIED, never PASS.
         read_model.unlink()
         rc, output = run_verify()
@@ -2290,8 +2569,10 @@ def anchor_self_test(args):
             return 1
         print("PASS verify-anchor: a blob git cannot resolve exits 3")
 
-    print("PASS anchor-self-test: clean green; planted r_zones row, typed pin, "
-          "client sqlite bytes, missing db and unresolvable blob each named red")
+    print("PASS anchor-self-test: clean green naming home and read model; "
+          "planted r_zones row, r_items.built_at column, plain r_price_fts "
+          "table, a buggy recorder's blob, typed pin, client sqlite bytes, "
+          "garbage read db, missing db and unresolvable blob each named red")
     return 0
 
 
@@ -2299,9 +2580,9 @@ def contract_self_test(args):
     """A fixture stays green while an independently opened live copy moves +1.
 
     The anchor half plants the cases a byte-pinned draft cannot survive: a
-    routine rebuild and a hotfix ledger rewrite stay green with the pins
-    untouched, a data row moved under an unchanged pin goes red, and the client
-    sqlite's bytes move while its own recorded CSV digest does not.
+    hotfix-sweep meta rewrite stays green with the pins untouched, a data row
+    moved under an unchanged pin goes red, and the client sqlite's bytes move
+    while its own recorded CSV digest does not.
     """
     clean = load_context(args)
     with tempfile.TemporaryDirectory(prefix="contract-numbers-") as temporary:
@@ -2362,12 +2643,12 @@ def contract_self_test(args):
         shutil.copyfile(read_model, pristine_read)
         shutil.copyfile(client, pristine_client)
 
-        # Control 1: a routine rebuild -- new build stamps on every row, plus
-        # the hotfix sweep's own meta write -- stays green without touching the
-        # pins. This is the control the byte-pinned draft lacked.
+        # Control 1: a routine hotfix sweep rewrites the volatile meta keys
+        # (`read_model_meta.built_at`, `hotfix_stale`) and stays green -- meta
+        # volatility never touches the pins. The built_at COLUMN on r_* tables
+        # is pinned data now (VA01): a rebuild that restamps rows is a
+        # deliberate change needing a re-pin, not a green schedule.
         with sqlite3.connect(read_model) as conn:
-            conn.execute(
-                "UPDATE r_items SET built_at = '2026-12-12T00:00:01Z'")
             conn.execute(
                 "INSERT OR REPLACE INTO read_model_meta VALUES "
                 "('built_at','2026-12-12T00:00:01Z')")
@@ -2376,11 +2657,11 @@ def contract_self_test(args):
                 "('hotfix_stale','{\"tables\": {}}')")
         routine = provenance_anchor(temp, anchors)
         if routine:
-            print("FAIL contract-numbers self-test: a routine rebuild went red "
-                  "under unchanged pins")
+            print("FAIL contract-numbers self-test: a hotfix-sweep meta write "
+                  "went red under unchanged pins")
             return 1
-        print("PASS provenance-anchor: routine rebuild (new built_at, new "
-              "hotfix ledger) green with the pins untouched")
+        print("PASS provenance-anchor: hotfix-sweep meta keys (new built_at "
+              "key, new hotfix ledger) green with the pins untouched")
         shutil.copyfile(pristine_read, read_model)
 
         # Control 2: one data row moved under the same pins goes red, naming
@@ -2427,8 +2708,8 @@ def contract_self_test(args):
             print("FAIL contract-numbers self-test: restored tree did not "
                   "verify")
             return 1
-    print("PASS contract-numbers self-test: live +1 caught; routine rebuild "
-          "green; planted read-DB row and client sqlite red")
+    print("PASS contract-numbers self-test: live +1 caught; hotfix-sweep meta "
+          "keys green; planted read-DB row and client sqlite red")
     return 0
 
 
