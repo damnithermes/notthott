@@ -1,0 +1,2 @@
+### Added
+- `docs/qa/2026-12-12-wowhead-coverage-audit.md`: the Wowhead-feature coverage audit — 20 rows classified shipped / card / ruled-out-candidate with quoted evidence, the 3D-model-viewer feasibility note (M2/SKIN chain measured, three.js through the vendor gate, the determinism tension named as the riskiest unknown), five proposed triage cards (viewer, zone pages, talent calculator, entity tooltips, item-page breadth), the issue sweep, and five owner questions. Probes verified by the parent; fry's seat carries no shell.
