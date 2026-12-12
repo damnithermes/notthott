@@ -251,8 +251,8 @@ a Changelog's five.
 template and refuses overlapping lanes and any card pointed at the primary
 checkout. `--self-test` proves the audit still catches planted violations.
 
-A card created since this section landed must carry all seven lines or the audit
-fails; earlier cards are reported as debt. Triage is the deliberate exception: an
+A card created since this section landed must carry all seven lines or
+`testing/card_contract.py` fails the audit; earlier cards are reported as debt. Triage is the deliberate exception: an
 idea arriving mid-flight has nothing but the idea, and specifying it is the act
 that writes the header. `--card <id>` checks one body before that happens. The
 `Data` line arrived after the rest of the template, so cards older than it are
