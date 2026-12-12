@@ -63,7 +63,8 @@ no capability, refusal, or declared gap):
 Answering first and scripting never is the failure this rule exists to stop: a
 visitor has no agent, so an answer that lives only in chat does not exist —
 `testing/question_gate.py` refuses a question that lands on none of the three. Never
-a plausible guess.
+a plausible guess — `testing/numbers_gate.py` goes red on a number no row
+of the pinned build carries.
 
 The Wowhead MCP is a verification oracle with an hourly quota, never a runtime
 source. Needing it at answer time means a capability row or a data row is
