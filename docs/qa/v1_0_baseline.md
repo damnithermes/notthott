@@ -4,8 +4,16 @@
 `docs/v1-0-baseline-t_5ca5180a` in a detached worktree, 2026-12-07.
 **Card:** t_5ca5180a. Built from `wow-site/CAPABILITIES.md`, `docs/roadmap.md`,
 `wow-site/data/roadmap.json`, `docs/qa/torture/ledger.json`,
-`testing/fixtures/question-corpus/questions.json`, `wow-timeline/data/`, and the
-two Wowhead comparison files attached to the card.
+`testing/fixtures/question-corpus/questions.json`, `wow-timeline/data/`, and
+the two Wowhead comparison files attached to the card.
+
+**Correction, 2026-12-12:** the decision card `t_a230b7de` named in eight
+places below is gone from every board and archive; the 1.0 definition now
+lives in `docs/intent/1-0-bar.md`, owner-approved the same day. The counts in
+section 1 were true at the base commit (41 rows, 36 shipped, 5 not-yet); the
+matrix today holds 45 shipped rows and zero not-yet. Section 6's five
+board-card findings against the not-yet rows are history, not open defects.
+This record is not rewritten; read it against the correction.
 
 A capability row counts as probed in this file only when its real answer
 surface was run: the site router behind `wow-site/server.py` for rows with a

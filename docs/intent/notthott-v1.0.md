@@ -1,6 +1,8 @@
 # notthott.bot v1.0 — statement of intent
 
-**Status:** owner-ruled, binding. Recorded 2026-12-08.
+**Status:** owner-ruled, binding. Recorded 2026-12-08. Amended 2026-12-12:
+two clauses superseded by `docs/intent/1-0-bar.md` (the ask engine moves into
+1.0; one release candidate, not two) — noted in place below.
 **Supersedes:** nothing. This is the intent; `docs/qa/2026-12-07-wowhead-killer-direction.md`
 stays the implementation plan and must be reconciled against this file, not replaced by it.
 
@@ -56,6 +58,10 @@ answer still returns a served answer that says what is missing, names the route 
 would answer it, and says what to do next. The refusals already on the page are the
 shape of that, not the feature.
 
+> Superseded 2026-12-12 by `docs/intent/1-0-bar.md`: the owner ruled the ask
+> engine **into** 1.0, built on vendored hassil templates. The clause below is
+> kept for the record.
+
 The answer engine is not a v1.0 promise. If the honest-failure surface carries the
 63-probe set and the top probes by player value, the answer engine is v1.1 and does
 not gate v1.0. Nothing in v1.0 may depend on a model.
@@ -64,8 +70,8 @@ not gate v1.0. Nothing in v1.0 may depend on a model.
 
 Version numbers organize the work. They are not a calendar promise and not a handcuff:
 scope can move between versions, and a moved item keeps its card and its exit test.
-`v1.0.0` still means what the direction doc says — the stability milestone, two release
-candidates and owner sign-off.
+`v1.0.0` still means what the direction doc says — the stability milestone, ~~two~~
+**one** release candidate (superseded 2026-12-12, `1-0-bar.md`) and owner sign-off.
 
 ## Out of scope for v1.0
 
