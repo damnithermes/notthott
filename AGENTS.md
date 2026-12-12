@@ -61,7 +61,8 @@ no capability, refusal, or declared gap):
   card id and say what would unblock it.
 
 Answering first and scripting never is the failure this rule exists to stop: a
-visitor has no agent, so an answer that lives only in chat does not exist. Never
+visitor has no agent, so an answer that lives only in chat does not exist —
+`testing/question_gate.py` refuses a question that lands on none of the three. Never
 a plausible guess.
 
 The Wowhead MCP is a verification oracle with an hourly quota, never a runtime
