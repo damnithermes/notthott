@@ -125,7 +125,9 @@ SELECT SellPrice FROM ItemSparse WHERE ID = 19019;
 - Every commit leaves the tree runnable: `python3 testing/import_stress.py`, the
   guide checker, and the turn-in canaries pass before the commit exists.
 - Never commit secrets, the game client, a wholesale upstream checkout (polestar
-  and its fixtures are fetched), generated guides, or the dump corpus. `.gitignore`
+  and its fixtures are fetched), generated guides, or the dump corpus —
+  `testing/vendor_gate.py` refuses tracked client art and a clone whose HEAD is
+  not its recorded commit. `.gitignore`
   is the enforcement; a commit that needs an exception is a bug in the ignore file.
   A single file carried inside the repository is not that — see *Vendoring*.
 - **A `Co-authored-by` trailer must name an address we control, and
