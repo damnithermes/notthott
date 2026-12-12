@@ -269,7 +269,9 @@ turns "build X" into "extend X"; a miss is written down as the terms searched.
 
 ## Gates
 
-CI must pass all of these on Linux. Windows and macOS are unsupported — the
+CI must pass all of these on Linux — `.github/workflows/ci.yml` runs the
+lanes, and `testing/gates_parity.py` refuses a pipeline that drifts from the
+registry. Windows and macOS are unsupported — the
 gates do not run there, so a change that breaks them is not caught.
 
 | Gate | Command | What it refuses |
