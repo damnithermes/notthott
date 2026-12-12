@@ -41,6 +41,13 @@ it to the body, and assesses the result through the same path. Neither side
 closes its own claim: agy drafts, this script checks the draft's fields, and CI's
 adjudicator still rules on the body that is pushed.
 
+The ruling lines close with the same count line the watchdog's run summary
+prints — `providers: n of m rulings via <provider>`, through the same
+`process_watchdog.provider_mix()` — so a ruling served by a fallback provider is
+visible in the preflight's own output instead of only in the verdict cache. It is
+a count, never a verdict change: a fallback ruling stays a ruling, and the exit
+code is untouched.
+
 Fail closed. A body that needs a judgement this machine cannot get — a
 `not-applicable` claim over a capability file, or an attack agy refused to write —
 is `adjudicator-unavailable`, never a pass. A preflight that guesses is worse
@@ -59,6 +66,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from io import StringIO
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -236,6 +244,9 @@ def render(document: dict, attack: dict | None = None, stream=sys.stdout) -> Non
         print(f"  {row['code']}{where}: {row['detail']}", file=stream)
     for ident, row in sorted((document["adjudication"].get("verdicts") or {}).items()):
         print(f"  agy {ident}: {row['verdict']} — {row['reason']}", file=stream)
+    mix = process_watchdog.provider_mix(document["adjudication"])
+    if mix:
+        print(f"  providers: {mix}", file=stream)
     if attack:
         print(f"  attack: {attack.get('status', '')} — packet {attack.get('packet_id', '')}",
               file=stream)
@@ -549,6 +560,72 @@ def self_test() -> int:
           failed_attack["findings"][0]["code"] == "adjudicator-unavailable"
           and unchanged["verdict"] == attack_document["verdict"],
           json.dumps(failed_attack["findings"]))
+
+    # This card: the preflight serves most rulings locally, and its render dropped
+    # the provider the document already carried — on 2026-12-11 a ruling served by
+    # the Nous fallback was discoverable only by reading the verdict cache. Plant
+    # the primary runner down so the chain's backup answers, then require the
+    # preflight's OWN output to carry the same providers line the watchdog summary
+    # prints for the same ruling. The render reuses `provider_mix()`; asserting
+    # against the watchdog's rendered line keeps one copy of the rule.
+    served_body = (process_watchdog.deterministic_block() + "\n"
+                   + process_watchdog.ADVERSARIAL_BLOCK)
+    item_digest = sha256_text(json.dumps(
+        process_watchdog.parse_body(process_watchdog.ADVERSARIAL_BLOCK)["adversarial"][0],
+        sort_keys=True))[:12]
+
+    def _planted_primary_down(prompt, timeout=agy_verdict.DEFAULT_TIMEOUT,
+                              model=None):
+        raise agy_verdict.AdjudicationUnavailable("cli-failed", "planted down")
+
+    def _planted_backup_up(prompt, timeout=agy_verdict.DEFAULT_TIMEOUT,
+                           model=None):
+        return agy_verdict.Answer(
+            f"ITEM adversarial:{item_digest}\nVERDICT: TRUE\n"
+            "REASON: the planted fallback settles it", "nous-free")
+
+    targets = agy_verdict.ADJUDICATOR_TARGETS
+    provider_cache = Path(tempfile.mkdtemp(prefix="preflight-provider-"))
+    served_tree = process_watchdog.demo_tree(
+        Path(tempfile.mkdtemp(prefix="preflight-provider-tree-")))
+    try:
+        agy_verdict.ADJUDICATOR_TARGETS = (
+            agy_verdict.AdjudicatorTarget("agy", "agy", agy_verdict.MODEL,
+                                          _planted_primary_down, primary=True),
+            agy_verdict.AdjudicatorTarget("nous-free", "nous",
+                                          agy_verdict.NOUS_MODEL,
+                                          _planted_backup_up))
+        served = assess_body(
+            body=served_body, changed=served_tree["changed"],
+            root=served_tree["root"],
+            adjudicator=process_watchdog.Adjudicator(
+                provider_cache, runner=agy_verdict.default_runner))
+    finally:
+        agy_verdict.ADJUDICATOR_TARGETS = targets
+        shutil.rmtree(served_tree["root"], ignore_errors=True)
+        shutil.rmtree(provider_cache, ignore_errors=True)
+    captured = StringIO()
+    render(served, stream=captured)
+    pref_line = next((line.strip() for line in captured.getvalue().splitlines()
+                      if line.strip().startswith("providers:")), "")
+    watch_captured = StringIO()
+    process_watchdog.render(
+        {"header": header()["header"], "verdict": served["verdict"],
+         "scope": "preflight", "subject": served["subject"],
+         "capability_paths": served["capability_paths"],
+         "findings": served["findings"],
+         "adjudication": served["adjudication"]}, stream=watch_captured)
+    watch_line = next((line.strip() for line in watch_captured.getvalue().splitlines()
+                       if line.strip().startswith("providers:")), "")
+    check("a fallback ruling stays a ruling: verdict and exit code untouched",
+          served["verdict"] == "pass" and exit_code(served) == 0
+          and served["adjudication"].get("provider") == "nous-free",
+          json.dumps({key: served["adjudication"].get(key)
+                      for key in ("verdicts", "provider", "calls")}))
+    check("the preflight's own output carries the same providers line the "
+          "watchdog summary prints",
+          bool(pref_line) and pref_line == watch_line and "nous-free" in pref_line,
+          f"preflight {pref_line!r}; watchdog {watch_line!r}")
 
     # Writes and verdict mapping.
     writes = check_writes(clean_document)
