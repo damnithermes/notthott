@@ -25,7 +25,10 @@ Three verdicts, and only one of them blocks:
               exemption or permit widened, a required or four-job stakeholder
               dropped, a self-test asserting fewer checks, or a self-test that
               stopped reporting a count at all. Refused unless the baseline
-              carries a dated citation for that exact `key::field`.
+              carries a dated citation for that exact `key::field`; a dated
+              citation converts the loosening into a reported NEUTRAL — a
+              recorded decision, still shown with its reason, never silenced —
+              while an undated reason refuses exactly as before (G08).
 
 A refusal names the key, the field, the pinned value and the live one, so the
 reviewer reads one line instead of a 400-line diff.
@@ -725,6 +728,13 @@ def resolve(findings, citations):
                 f["why"] = ((f["why"] + "; ") if f["why"] else "") + \
                     f"the citation {cit!r} carries no date, so it is not a citation"
             blocking.append(f)
+        else:
+            # A dated citation on the exact key::field is a recorded decision,
+            # not a suppression: the loosening keeps its name, its was/now and
+            # its reason, but reports as NEUTRAL instead of blocking. The
+            # loose direction is untouched — an uncited or undated loosen is
+            # still refused by name (RATCHET-G08).
+            f["severity"] = "neutral"
     return blocking
 
 
@@ -911,6 +921,11 @@ def replay(path):
             print(f"REPLAY FAIL {case.get('name')}: unknown kind {kind!r}")
             bad += 1
             continue
+        cites = case.get("citations")
+        if cites:
+            # Permit conversion runs through the same resolve() --check uses,
+            # so a cited case proves the labelled outcome, not a second rule.
+            resolve(got, cites)
         sev = sorted({f["severity"] for f in got})
         if sev != sorted(set(case.get("expect") or [])):
             print(f"REPLAY FAIL {case.get('name')}: expected {case.get('expect')} got {sev}")
@@ -1022,6 +1037,21 @@ def self_test():
                        {"lane-x::seal": "2026-12-12: owner approved"})
     check("G08: a citation for one field does not cover another field",
           len(blocking) == 1, str(blocking))
+
+    # The permit conversion (#434's first true positive): a dated citation on
+    # the exact key::field reports the loosening as NEUTRAL — still shown with
+    # its reason, never silenced — while the loose direction stands untouched.
+    cited = _finding("loosen", "semantics", "witness_lanes", ["a"], ["a", "b"],
+                     "a lane exempted from its own CI step")
+    blocking = resolve([cited],
+                       {"semantics::witness_lanes": "2026-12-12: owner approved"})
+    check("a dated citation converts the loosening to a reported NEUTRAL",
+          not blocking and cited["severity"] == "neutral"
+          and bool(cited["citation"]) and cited["why"], str(cited))
+    undated = _finding("loosen", "semantics", "witness_lanes", ["a"], ["a", "b"], "")
+    blocking = resolve([undated], {"semantics::witness_lanes": "owner approved"})
+    check("an undated citation neither converts nor unblocks",
+          len(blocking) == 1 and undated["severity"] == "loosen", str(undated))
 
     f = diff_lane("free-pass", None, {"name": "Free pass", "cmd": "python3 -c pass"})
     check("a new lane that asserts nothing is a loosen",

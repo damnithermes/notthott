@@ -1,5 +1,5 @@
 {
-  "source": "hand-written on 2026-12-12 from the eight loosening attacks run against origin/main 1dd039da (a dropped lane, a drifted command, a swallow on a permitted addition, a seal flip, a slow flip, a dropped lane from ALL, a widened status set, a widened exemption set) and from the one canary-count attack run against testing/triage.py; every expectation is the severity the rules require, never output dumped from this tool; extended 2026-12-11 with cases from the Dwight Conrad attack run (hermes-subagent/subagent-sa-0-400e24e5 @ 318d2cbd, RATCHET-G01..G15): a comment-minted token narrowing (G01), a vanished count (G02), a deleted seal key (G11), dropped required/four-job stakeholders (G13), help-page and comment-token free passes (G14), and repo-script/pytest lanes that must not be over-refused (G15); extended 2026-12-11 with five mode-coverage cases (M01..M05) from the #434 blind spot -- a count ratchet that saw one number per tool called numbers_gate 'unchanged' while the branch grew a whole second self-test (--contract-self-test): a gained second mode named while the default stands still (M01), a pinned second mode that leaves the lane commands refused (M02), a standalone checker's pin kept as a floor rather than a command claim (M03), a newly commanded mode reporting no count still named (M04), and a legacy bare-stem pin comparing against the migrated composite key (M05); expectations hand-derived from the card, never dumped",
+  "source": "hand-written on 2026-12-12 from the eight loosening attacks run against origin/main 1dd039da (a dropped lane, a drifted command, a swallow on a permitted addition, a seal flip, a slow flip, a dropped lane from ALL, a widened status set, a widened exemption set) and from the one canary-count attack run against testing/triage.py; every expectation is the severity the rules require, never output dumped from this tool; extended 2026-12-11 with cases from the Dwight Conrad attack run (hermes-subagent/subagent-sa-0-400e24e5 @ 318d2cbd, RATCHET-G01..G15): a comment-minted token narrowing (G01), a vanished count (G02), a deleted seal key (G11), dropped required/four-job stakeholders (G13), help-page and comment-token free passes (G14), and repo-script/pytest lanes that must not be over-refused (G15); extended 2026-12-11 with five mode-coverage cases (M01..M05) from the #434 blind spot -- a count ratchet that saw one number per tool called numbers_gate 'unchanged' while the branch grew a whole second self-test (--contract-self-test): a gained second mode named while the default stands still (M01), a pinned second mode that leaves the lane commands refused (M02), a standalone checker's pin kept as a floor rather than a command claim (M03), a newly commanded mode reporting no count still named (M04), and a legacy bare-stem pin comparing against the migrated composite key (M05); expectations hand-derived from the card, never dumped; extended 2026-12-11 with W01/W02 \u2014 the #434 witness_lanes fold judged both ways: the same append with a dated citation on the exact key::field is NEUTRAL, the same append without one is LOOSEN; expectations hand-derived from the card, never dumped",
   "cases": [
     {
       "name": "an unchanged lane yields nothing",
@@ -490,6 +490,55 @@
       },
       "live": {
         "testing/triage.py::--self-test": 44
+      },
+      "expect": [
+        "loosen"
+      ]
+    },
+    {
+      "name": "W01: a witness_lanes fold appended with a dated citation is NEUTRAL",
+      "kind": "semantics",
+      "baseline": {
+        "witness_lanes": [
+          "commit-identity-no-trailer-credits-an-address-we-do-not-own",
+          "exploration-capture-names-rects-or-refuses-completeness"
+        ]
+      },
+      "live": {
+        "witness_lanes": [
+          "commit-identity-no-trailer-credits-an-address-we-do-not-own",
+          "contract-absence-evidence",
+          "contract-independent-sqlite-anchor",
+          "contract-live-reproducibility",
+          "contract-tier-selection",
+          "exploration-capture-names-rects-or-refuses-completeness"
+        ]
+      },
+      "citations": {
+        "semantics::witness_lanes": "2026-12-11: Cubert approved folding the four contract lanes into the pinned --full highway witness (#434, card t_b7baee68); the witness runs each chained cmd, so the lanes move to the stronger witness"
+      },
+      "expect": [
+        "neutral"
+      ]
+    },
+    {
+      "name": "W02: the same witness_lanes fold without a citation is LOOSEN",
+      "kind": "semantics",
+      "baseline": {
+        "witness_lanes": [
+          "commit-identity-no-trailer-credits-an-address-we-do-not-own",
+          "exploration-capture-names-rects-or-refuses-completeness"
+        ]
+      },
+      "live": {
+        "witness_lanes": [
+          "commit-identity-no-trailer-credits-an-address-we-do-not-own",
+          "contract-absence-evidence",
+          "contract-independent-sqlite-anchor",
+          "contract-live-reproducibility",
+          "contract-tier-selection",
+          "exploration-capture-names-rects-or-refuses-completeness"
+        ]
       },
       "expect": [
         "loosen"
