@@ -183,7 +183,9 @@ after it merged.
   resetting a branch this card did not create (convention: no gate reads git
   history to catch a rebase, force-push, or reset; dispatch discipline, not a
   gated rule). If a card needs an unmerged
-  change, it is gated by a parent card link, never by stacking on that branch.
+  change, it is gated by a parent card link, never by stacking on that branch
+  (convention: no gate reads a branch stack; the parent-card link is dispatch
+  discipline, not a gated rule).
   Stacked branches also die at the squash merge: rebasing three of them through
   one merge is where conflicts get resolved by whoever pushes last.
 - **`main` takes squash merges, so branches are disposable.** A branch older than
