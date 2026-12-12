@@ -1,8 +1,77 @@
 {
+  "schema": "data-contract-anchors/2",
   "build": "1.60.1.71139",
   "recipe": "python3 testing/numbers_gate.py --provenance-anchor",
   "files": {
-    "wow-sync/databases/recipes/wow-forever-db/wow_read.db": "f18ef167d087c1cdd3e3ba9aaee7e3a6c77f6d6d19da52d0191413a31603e7fd",
-    "wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3": "b23b6f73f3a7b7e985d2cd5d5bc2caee68dd4eb13a0746191d806e6581b59cbc"
+    "wow-sync/databases/recipes/wow-forever-db/wow_read.db": {
+      "mode": "content",
+      "exclude": {
+        "columns": [
+          "built_at"
+        ],
+        "meta_keys": [
+          "built_at",
+          "objectives_checked_at",
+          "hotfix_stale"
+        ],
+        "index_suffixes": [
+          "_fts",
+          "_fts_config",
+          "_fts_data",
+          "_fts_docsize",
+          "_fts_idx"
+        ]
+      },
+      "tables": {
+        "item_source_overlay": {
+          "rows": 3183,
+          "sha256": "640550e45974081c4e193a5c55adbd1a930c808979facc7f9fa664ee2e4ca298"
+        },
+        "r_items": {
+          "rows": 32011,
+          "sha256": "2778c9af7de509b74cdbb96c3f53b01b8d6df5722e8a1b9ad6f9e6a6950ebe7e"
+        },
+        "r_npcs": {
+          "rows": 10118,
+          "sha256": "a415be5ebdc0cbd27fd89b42bf4d776b61288cd7d2b6f336ce935e1812117db4"
+        },
+        "r_quest_detail": {
+          "rows": 6268,
+          "sha256": "0f24ae05c277c882c2f10eb8bfc1ded174d724eb482bdcc596eede2def050988"
+        },
+        "r_quest_objectives": {
+          "rows": 6192,
+          "sha256": "e99629f8446721becbdfa478470131a686d75a37a3c505fc24f85b79326a718f"
+        },
+        "r_quest_rewards": {
+          "rows": 2947,
+          "sha256": "8f19c341982a85267c22931477436c04800ae7efa83750084aa1d79ba42160bb"
+        },
+        "r_quests": {
+          "rows": 6142,
+          "sha256": "6a9dc4e29723da1c60d4a8037e2a0272ea0d9c3266d47705679d770919c87e88"
+        },
+        "r_sets": {
+          "rows": 545,
+          "sha256": "f3886d068029cdd7e644d5cdbcac1e578c70a14b3b0f899dd5f453c128ba4de9"
+        },
+        "r_spells": {
+          "rows": 32498,
+          "sha256": "4ac71f2ef17ed13a3407b0f5eb5d8e92904ac11afc6ad7f9f1a0e6c174ccbf0e"
+        },
+        "r_zones": {
+          "rows": 1404,
+          "sha256": "d445bb0bfdafe1df75e1830445c3e985ec0d70df22977b1c7c42cd17912a6f23"
+        },
+        "read_model_meta": {
+          "rows": 37,
+          "sha256": "239584a01419c72eb67e726f65ca61be2d4da4bba622526a1e2365c1545458bc"
+        }
+      }
+    },
+    "wow-sync/databases/polestar/data/sources/client-tables/1.60.1.71139/client_items.sqlite3": {
+      "mode": "sha256",
+      "sha256": "b23b6f73f3a7b7e985d2cd5d5bc2caee68dd4eb13a0746191d806e6581b59cbc"
+    }
   }
 }

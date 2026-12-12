@@ -24,7 +24,7 @@ The named build is 1.60.1.71139. No recipe here needs a running game client.
 | Promise | Case and enforcing gate | Escape hatch / coverage boundary |
 |---|---|---|
 | Sound: tier | `python3 testing/precedence_gate.py --tier-selection` runs the real quest-cache ranking producer, writes its selected completion into a scratch read DB, and renders the real quest page. Installed and older cache disagree; higher only is required anywhere in the HTML. | One field, quest completion prose; not a universal producer audit. Static matrix checks alone do not prove selection. `--producer` and `--module` are explicit mutation-test inputs, not production authority overrides. Other item conflicts still have migration work; this card does not flip their sources. |
-| Sound: bytes | `python3 testing/numbers_gate.py --provenance-anchor` hashes the actual page read sqlite and client export sqlite against independent, committed pins in `testing/fixtures/data-contract/anchors.json`. | Missing databases exit 3, naming both paths, never PASS. `--home` / `NOTTHOTT_CONTRACT_HOME` selects the data tree (falling back to `NOTTHOTT_HOME`); `--anchor` is an explicit test override. A deliberate rebuild needs review of new bytes and new pins in one commit; a byte pin is not a proof of the builder's scientific correctness. The existing CSV provenance check remains separate. |
+| Sound: bytes | Lane `contract-independent-sqlite-anchor`: `python3 testing/numbers_gate.py --provenance-anchor` checks the two files the pages read against independent, committed pins in `testing/fixtures/data-contract/anchors.json`. The client-tables sqlite is compared by sha256. The read model is compared by canonical content: per table, every row in rowid order, with the `built_at` build stamp and the volatile meta keys (`built_at`, `objectives_checked_at`, `hotfix_stale`) dropped. | Missing databases exit 3, naming both paths, never PASS. `--record-anchor` rewrites the pins and is a reviewed commit, not a verification; `--home` / `NOTTHOTT_CONTRACT_HOME` selects the data tree (falling back to `NOTTHOTT_HOME`); `--anchor` is an explicit test override. Why content and not bytes for the read model, measured 2026-12-12 on two consecutive full rebuilds off identical sources: every table's rows were identical except `built_at`, and `read_model_meta` differed only in `built_at`. A byte pin on that file goes red after every routine rebuild, which is a schedule, not evidence; the hotfix sweep's ledger key is the second measured volatility. A deliberate rebuild still needs review of new digests and new pins in one commit, and a pin is not a proof of the builder's scientific correctness. The existing CSV provenance check remains separate. |
 | Reproducible | `python3 testing/numbers_gate.py --live-stats` recomputes 34 live stats claims from their SQL and named build; `python3 testing/mapping_gate.py --verify` re-derives all six mapping families from KB/read DB, rather than replaying the recorded inventory. | Fixture numbers still run separately. A missing live read DB refuses; mapping verification exits 3 when data is absent. `--only` narrows the numbers audit and is not full evidence. `--read-db` / `--home` explicitly select data. `--record` updates the mapping baseline, so a recording alone is not verification. |
 | Honest absence | `python3 testing/precedence_gate.py --absence-evidence` recomputes the offline search recipe and checks the rendered page carries every source, query and full pin. `python3 testing/absence_gate.py` separately holds the four census verdicts and wording. | The search covers all tables ending in `_loot_template`, `npc_vendor`, and KB `item_sources`, not every table/column in the KB or every possible acquisition method. Missing dump or KB exits 3 by name. Missing per-item evidence is a named refusal, never the old global claim. `--record-path`, `--dump`, `--kb`, `--module` are explicit audit inputs. |
 
@@ -40,10 +40,14 @@ The named build is 1.60.1.71139. No recipe here needs a running game client.
    `python3 testing/mapping_gate.py --verify --self-test` records a synthetic
    build, verifies it green, changes a database quality row without changing the
    recording, then requires verification red.
-3. **Independent provenance anchor:** the same numbers contract self-test changes
-   the client sqlite and page-read sqlite separately while the stored CSV digest
-   remains unchanged. Each byte comparison must fail. The real host run hashes
-   both databases; the normal CSV self-digest cannot satisfy this check.
+3. **Independent provenance anchor:** `python3 testing/numbers_gate.py --contract-self-test`
+   plants the cases a byte-pinned read model cannot survive. A routine rebuild
+   (a fresh `built_at` on every row, plus the hotfix sweep's ledger key) stays
+   green with the pins untouched. One moved `r_items` row goes red naming the
+   table. The client sqlite's bytes move while the digest it records for its own
+   CSV source does not, and that goes red separately. A missing database exits 3
+   instead of passing. The real host run checks both databases; the normal CSV
+   self-digest cannot satisfy either check.
 4. **Absence evidence:** `python3 testing/precedence_gate.py --absence-evidence --self-test`
    recomputes a fixture search, then separately changes a recorded hit, drops a
    source from the page, and adds a matching row to the dump. Each child gate
