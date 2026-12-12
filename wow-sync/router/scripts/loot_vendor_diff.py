@@ -62,8 +62,12 @@ Usage:
     loot_vendor_diff.py --dump <world.sql> --header
 
 `--export` writes `<root>/wow-sync/databases/server-loot/<dump stem>-<sha256[:12]>/`
-with `document.json` and `source.json`. Neither carries a clock, so re-reading one
-dump rewrites identical bytes and `--check` proves it.
+with `document.json`, `source.json` and `index.json` — the flip's indexed rows
+(card #231): every server drop pair indexed by item and by NPC, the chance drawn
+with its group semantics, the KB's displaced percentages kept in `stale`, the
+quest-only, count and comment columns recorded, and every vendor pair with its
+stock columns. None carries a clock, so re-reading the same dump rewrites
+identical bytes and `--check` proves it.
 
 Exit codes: 0 the families agree, 1 a divergence was found, 2 a named gap or a
 failed gate (usage, a missing table or column, an unreadable dump).
@@ -1138,6 +1142,234 @@ def check_export(doc, directory):
     return len(expected)
 
 
+# --- the flip index ----------------------------------------------------------
+
+FLIP_INDEX_NAME = "index.json"
+
+
+def _index_row(by_item, item, npc):
+    """One indexed row by item then NPC, or None. Shared by the checks."""
+    for row in by_item.get(str(item), ()):
+        if row["npc"] == npc and row["item"] == item:
+            return row
+    return None
+
+
+def flip_index(dump_path, kb_path):
+    """The indexed server rows the flip draws: every drop and vendor pair, the
+    fields the KB never had included.
+
+    Drops are indexed by item and by NPC, because the item page asks which
+    creature drops an item and the NPC page asks the reverse; both indexes name
+    the same rows, one row object each. A row's chance is the server's own
+    `Chance` where the row carries one; a reference-expanded row whose `Chance`
+    is 0 draws the creature row's share divided by the rows in its group -- the
+    group semantics the KB's builder computed, and the number the diff's
+    `derived_group_match` family reproduces. Where the KB also carries the pair
+    and its chance matches no server row and its group derivation does not
+    reproduce, the KB's percentage is kept in the row's `stale`, the way the
+    quest facts keep a displaced description. The quest-only flag
+    (`QuestRequired`), the count (`MinCount`/`MaxCount`, recorded where they are
+    not 1/1) and the upstream `Comment` ride on the row.
+
+    Vendor stock indexes every `npc_vendor` pair by vendor and by item with the
+    `maxcount`, `incrtime`, `ExtendedCost` and `type` columns the KB has no
+    counterpart for. The artifact carries no clock: a re-read of the same dump
+    and KB rewrites identical bytes, and `--check` proves it.
+    """
+    workdir = tempfile.mkdtemp(prefix="loot-flip-")
+    try:
+        kb = read_kb(kb_path, workdir)
+        data, _columns = read_dump(dump_path)
+    finally:
+        for child in Path(workdir).iterdir():
+            child.unlink()
+        Path(workdir).rmdir()
+
+    references = defaultdict(list)
+    groups = Counter()
+    for row in data["reference_loot_template"]:
+        entry = _int(row["Entry"])
+        references[entry].append(row)
+        groups[(entry, _int(row["GroupId"]))] += 1
+
+    kb_drop = kb["drop"]
+    by_item = defaultdict(list)
+    by_npc = defaultdict(list)
+    pair_rows = defaultdict(list)      # KB pairs: the rows that carry `stale`
+    pair_compare = defaultdict(list)   # KB pairs: the rows classify_chance reads
+    pair_ids = set()
+    counts = Counter()
+    quest_pairs = set()
+    missing = set()
+    nested = set()
+
+    def emit(npc, item, chance, quest_required, min_count, max_count, comment,
+             raw_chance, group, via):
+        row = {"npc": npc, "item": item, "chance": chance}
+        if quest_required:
+            row["quest_required"] = True
+            counts["quest_required_rows"] += 1
+            quest_pairs.add((npc, item))
+        if (min_count, max_count) != (1, 1):
+            row["min_count"] = min_count
+            row["max_count"] = max_count
+        if comment:
+            row["comment"] = comment
+        by_item[item].append(row)
+        by_npc[npc].append(row)
+        pair_ids.add((npc, item))
+        if (npc, item) in kb_drop:
+            pair_rows[(npc, item)].append(row)
+            pair_compare[(npc, item)].append(
+                {"chance": raw_chance, "group": group, "via": via})
+
+    for row in data["creature_loot_template"]:
+        npc = _int(row["Entry"])
+        item_type = _int(row["ItemType"])
+        quest_required = _int(row["QuestRequired"]) == 1
+        comment = _text(row["Comment"])
+        if item_type == 0:
+            raw = _float(row["Chance"])
+            emit(npc, _int(row["Item"]), raw, quest_required,
+                 _int(row["MinCount"], 1), _int(row["MaxCount"], 1), comment,
+                 raw, _int(row["GroupId"]), None)
+            continue
+        if item_type == 1:
+            entry = _int(row["Item"])
+            total = _float(row["Chance"])
+            children = references.get(entry)
+            if not children:
+                missing.add(entry)
+                continue
+            for child in children:
+                if _int(child["ItemType"]) != 0:
+                    # A reference inside a reference: named, never expanded,
+                    # exactly as the diff names it.
+                    nested.add(entry)
+                    continue
+                raw = _float(child["Chance"])
+                group = _int(child["GroupId"])
+                size = groups[(entry, group)]
+                if raw > 0:
+                    chance = raw
+                elif group > 0 and size:
+                    # The group's share over its rows: the KB's own formula.
+                    chance = total / size
+                else:
+                    chance = raw
+                emit(npc, _int(child["Item"]), chance,
+                     quest_required or _int(child["QuestRequired"]) == 1,
+                     _int(child["MinCount"], 1), _int(child["MaxCount"], 1),
+                     _text(child["Comment"]), raw, group,
+                     (entry, group, total, size))
+            continue
+        counts["other_item_type_rows"] += 1
+
+    # The stale verdict is the diff's own verdict: a KB chance that matches a
+    # server row, or whose group derivation reproduces, is kept as it stands;
+    # the one that agrees with neither is the displaced loser and travels in
+    # `stale` on every server row of the pair.
+    stale_pairs = 0
+    for pair in sorted(pair_rows):
+        kb_chance = kb_drop[pair][0]
+        verdict, derived = classify_chance(pair_compare[pair], kb_chance)
+        if verdict in ("match_row", "kb_chance_absent"):
+            continue
+        if verdict == "derived_group" and derived:
+            _entry, _group, total, size = derived
+            if size and abs(total / size - (kb_chance or 0)) <= DERIVED_EPS:
+                continue
+        stale_pairs += 1
+        for row in pair_rows[pair]:
+            row["stale"] = {"chance": kb_chance}
+
+    vendor_by_vendor = defaultdict(list)
+    vendor_by_item = defaultdict(list)
+    stock = Counter()
+    for row in data["npc_vendor"]:
+        vendor = _int(row["entry"])
+        item = _int(row["item"])
+        vrow = {"vendor": vendor, "item": item,
+                "maxcount": _int(row["maxcount"]),
+                "incrtime": _int(row["incrtime"]),
+                "extended_cost": _int(row["ExtendedCost"]),
+                "type": _int(row["type"])}
+        vendor_by_vendor[vendor].append(vrow)
+        vendor_by_item[item].append(vrow)
+        if vrow["maxcount"]:
+            stock["maxcount_rows"] += 1
+        if vrow["incrtime"]:
+            stock["incrtime_rows"] += 1
+        if vrow["extended_cost"]:
+            stock["extended_cost_rows"] += 1
+
+    return {
+        "schema": "notthott-server-flip/1",
+        "source": {
+            "dump": {"file": Path(dump_path).name,
+                     "sha256": sha256(dump_path),
+                     "bytes": Path(dump_path).stat().st_size},
+            "kb": {"file": Path(kb_path).name, "sha256": sha256(kb_path)},
+            "build": "1.60.1.71139",
+            "dump_build": dump_header(dump_path),
+            "content_checked_at": dump_date(dump_path) or "undated fixture",
+        },
+        "tables": {table: len(rows) for table, rows in data.items()},
+        "drops": {
+            "by_item": {str(item): rows for item, rows in sorted(by_item.items())},
+            "by_npc": {str(npc): rows for npc, rows in sorted(by_npc.items())},
+            "rows": sum(len(rows) for rows in by_item.values()),
+            "pairs": len(pair_ids),
+            "items": len(by_item),
+            "npcs": len(by_npc),
+            "quest_required_rows": counts["quest_required_rows"],
+            "quest_required_pairs": len(quest_pairs),
+            "stale_pairs": stale_pairs,
+            "missing_reference_entries": sorted(missing),
+            "reference_chain_entries": sorted(nested),
+            "other_item_type_rows": counts["other_item_type_rows"],
+        },
+        "vendor": {
+            "by_vendor": {str(vendor): rows
+                          for vendor, rows in sorted(vendor_by_vendor.items())},
+            "by_item": {str(item): rows
+                        for item, rows in sorted(vendor_by_item.items())},
+            "rows": sum(len(rows) for rows in vendor_by_vendor.values()),
+            "vendors": len(vendor_by_vendor),
+            "items": len(vendor_by_item),
+            "maxcount_rows": stock.get("maxcount_rows", 0),
+            "incrtime_rows": stock.get("incrtime_rows", 0),
+            "extended_cost_rows": stock.get("extended_cost_rows", 0),
+        },
+    }
+
+
+def _flip_body(document):
+    return (json.dumps(document, separators=(",", ":"), ensure_ascii=False)
+            + "\n")
+
+
+def write_flip_index(document, directory):
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / FLIP_INDEX_NAME
+    path.write_text(_flip_body(document), encoding="utf-8", newline="")
+    return path
+
+
+def check_flip_index(document, directory):
+    """Rebuild and byte-compare, so the index is provably a rebuild."""
+    path = Path(directory) / FLIP_INDEX_NAME
+    if not path.is_file():
+        raise Refused("export_missing", f"{path.name} is not in {directory}")
+    expected = _flip_body(document)
+    actual = path.read_text(encoding="utf-8")
+    if actual != expected:
+        raise Refused("export_stale", f"{path} differs from a rebuild")
+    return len(expected)
+
+
 # --- bindings audit ----------------------------------------------------------
 
 def _copy_with_row(source, target, line):
@@ -1274,6 +1506,12 @@ CHECKS = (
     "a quest-required reference carries its flag to its items",
     "the examples are ordered by NPC then item",
     "the document matches the hand-written expectation",
+    "the flip index draws the group's share over its rows",
+    "the flip index records the quest-only rows",
+    "the flip index carries the count and comment columns",
+    "the flip index carries the vendor stock columns",
+    "the two drop indexes name the same rows",
+    "the flip index keeps the KB's displaced chance in stale",
 )
 
 PLANTS = (
@@ -1306,7 +1544,32 @@ PLANTS = (
     ("examples unsorted",
      'for pair in sorted(server_only)[:limit]:',
      'for pair in sorted(server_only, reverse=True)[:limit]:'),
+    ("the group share is not divided in the index",
+     "elif group > 0 and size:\n"
+     "                    # The group's share over its rows: the KB's own formula.\n"
+     "                    chance = total / size",
+     "elif group > 0 and size:\n"
+     "                    # The group's share over its rows: the KB's own formula.\n"
+     "                    chance = total"),
+    ("the displaced KB chance is not kept",
+     'for row in pair_rows[pair]:\n'
+     '            row["stale"] = {"chance": kb_chance}',
+     'if False:\n'
+     '            row["stale"] = {"chance": kb_chance}'),
+    ("the index drops the quest flag",
+     'if quest_required:\n'
+     '            row["quest_required"] = True',
+     'if False:\n'
+     '            row["quest_required"] = True'),
 )
+
+# The plants whose defect lives in the flip index, not the diff document: the
+# case that must go red reads the index, so the plant loop has to build one.
+INDEX_PLANTS = frozenset((
+    "the group share is not divided in the index",
+    "the displaced KB chance is not kept",
+    "the index drops the quest flag",
+))
 
 
 def _load(path, name):
@@ -1341,6 +1604,24 @@ def _plant_caught(name, planted):
     if name == "examples unsorted":
         order = [(row["npc"], row["item"]) for row in drop["examples"]]
         return order != sorted(order)
+    return False
+
+
+def _index_plant_caught(name, planted):
+    """Did the planted defect move the number the index checks read?
+
+    The planted index is built over the planted KB, so the stale case has a
+    pair the server disagrees with to lose.
+    """
+    drops = planted["drops"]
+    if name == "the group share is not divided in the index":
+        row = _index_row(drops["by_item"], 203, 9002)
+        return row is not None and row["chance"] != 50.0
+    if name == "the displaced KB chance is not kept":
+        row = _index_row(drops["by_item"], 200, 9002)
+        return row is not None and "stale" not in row
+    if name == "the index drops the quest flag":
+        return drops["quest_required_rows"] == 0
     return False
 
 
@@ -1405,32 +1686,91 @@ def self_test():
     check("the document matches the hand-written expectation", not problems,
           problems[:3])
 
-    # Each plant is a real defect in a copy of this file, and the same case
-    # that passed above has to go red. A plant whose anchor has moved is a
-    # failed case, not a silent skip.
-    source_text = HERE.read_text(encoding="utf-8")
-    # The anchors are quoted in PLANTS below, so a plant is a unique change in
-    # the code that precedes the table -- counting the table too would find
-    # every anchor twice and refuse a correct case.
-    code_text = source_text[:source_text.index("PLANTS = (")] + "PLANTS = ()\n"
-    with tempfile.TemporaryDirectory(prefix="loot-plants-") as tmp:
-        for index, (name, old, new) in enumerate(PLANTS, start=1):
+    # The flip index: the fixture's rows carry every shape the index must draw
+    # -- a copied chance, a grouped chance of zero, a quest-only row, counts
+    # other than 1/1, a comment, vendor stock. The stale case needs a KB row
+    # the server disagrees with, so the KB gets one planted copy.
+    flip = flip_index(dump, kb)
+    drops = flip["drops"]
+    check("the flip index draws the group's share over its rows",
+          _index_row(drops["by_item"], 203, 9002)["chance"] == 50.0
+          and _index_row(drops["by_item"], 204, 9002)["chance"] == 50.0
+          and _index_row(drops["by_item"], 100, 9001)["chance"] == 80.8736
+          and _index_row(drops["by_item"], 201, 9001)["chance"] == 50.0,
+          drops["by_item"].get("203"))
+    check("the flip index records the quest-only rows",
+          drops["quest_required_rows"] == 2
+          and drops["quest_required_pairs"] == 2
+          and _index_row(drops["by_item"], 400, 9001).get("quest_required") is True
+          and _index_row(drops["by_item"], 205, 9002).get("quest_required") is True,
+          drops["quest_required_rows"])
+    check("the flip index carries the count and comment columns",
+          _index_row(drops["by_item"], 100, 9001).get("max_count") == 3
+          and _index_row(drops["by_item"], 100, 9001).get("comment")
+          == "VMaNGOS 1.12"
+          and _index_row(drops["by_item"], 201, 9001).get("min_count") == 2
+          and "min_count" not in _index_row(drops["by_item"], 200, 9002),
+          "1/3 and 2/4 recorded, 1/1 absent")
+    check("the flip index carries the vendor stock columns",
+          flip["vendor"]["by_item"]["300"][0].get("maxcount") == 2
+          and flip["vendor"]["by_item"]["300"][0].get("incrtime") == 3600
+          and flip["vendor"]["by_item"]["301"][0].get("maxcount") == 0
+          and len(flip["vendor"]["by_vendor"]["9002"]) == 2,
+          flip["vendor"])
+    check("the two drop indexes name the same rows",
+          sorted((row["npc"], row["item"])
+                 for rows in drops["by_item"].values() for row in rows)
+          == sorted((row["npc"], row["item"])
+                    for rows in drops["by_npc"].values() for row in rows),
+          "by_item and by_npc disagree")
+
+    with tempfile.TemporaryDirectory(prefix="loot-flip-cases-") as work:
+        kb_stale = Path(work) / "kb-stale.sql"
+        kb_stale.write_text(
+            kb.read_text(encoding="utf-8")
+            + "INSERT INTO `item_sources` VALUES "
+              "(200,'drop',9002,'Fixture Ore',1,2,'Fixture Zone',NULL,5.0);\n",
+            encoding="utf-8")
+        stale_flip = flip_index(dump, kb_stale)
+        row = _index_row(stale_flip["drops"]["by_item"], 200, 9002)
+        check("the flip index keeps the KB's displaced chance in stale",
+              row is not None and row.get("stale") == {"chance": 5.0}
+              and stale_flip["drops"]["stale_pairs"] == 1
+              and flip["drops"]["stale_pairs"] == 0,
+              row)
+
+        # Each plant is a real defect in a copy of this file, and the same case
+        # that passed above has to go red. A plant whose anchor has moved is a
+        # failed case, not a silent skip.
+        source_text = HERE.read_text(encoding="utf-8")
+        # The anchors are quoted in PLANTS below, so a plant is a unique change in
+        # the code that precedes the table -- counting the table too would find
+        # every anchor twice and refuse a correct case.
+        code_text = source_text[:source_text.index("PLANTS = (")] + "PLANTS = ()\n"
+        for slot, (name, old, new) in enumerate(PLANTS, start=1):
             if code_text.count(old) != 1:
                 print(f"SELFTEST FAIL - plant {name!r}: its anchor appears "
                       f"{code_text.count(old)} times, want exactly 1")
                 failures += 1
                 continue
-            path = Path(tmp) / f"plant{index}.py"
+            path = Path(work) / f"plant{slot}.py"
             path.write_text(code_text.replace(old, new), encoding="utf-8")
             try:
-                planted = _load(path, f"loot_plant_{index}").build_document(
-                    dump, kb)
+                module = _load(path, f"loot_plant_{slot}")
+                if name in INDEX_PLANTS:
+                    planted = module.flip_index(dump, kb_stale)
+                else:
+                    planted = module.build_document(dump, kb)
             except Exception as exc:  # a crash is a red case, named
                 print(f"SELFTEST FAIL - plant {name!r} crashed: "
                       f"{type(exc).__name__}: {exc}")
                 failures += 1
                 continue
-            if not _plant_caught(name, planted):
+            if name in INDEX_PLANTS:
+                caught = _index_plant_caught(name, planted)
+            else:
+                caught = _plant_caught(name, planted)
+            if not caught:
                 print(f"SELFTEST FAIL - plant {name!r} changed nothing the "
                       "checks read")
                 failures += 1
@@ -1545,16 +1885,30 @@ def main(argv=None):
     if args.export:
         root = Path(args.root) if args.root else EXPORT_ROOT
         directory = root / (export_dir(args.dump).name + ("-absence" if args.absence else ""))
-        if args.check:
-            try:
+        try:
+            if args.check:
                 size = check_export(document, directory)
-            except Refused as exc:
-                print(f"EXPORT FAIL {exc.code}: {exc.detail}", file=sys.stderr)
-                return 2
-            print(f"EXPORT OK {directory} ({size} bytes, rebuild identical)")
-        else:
-            write_export(document, directory)
-            print(f"EXPORT OK {directory}")
+                line = f"EXPORT OK {directory} ({size} bytes, rebuild identical)"
+                if not args.absence:
+                    index = flip_index(args.dump, args.kb)
+                    isize = check_flip_index(index, directory)
+                    line += (f"; FLIP INDEX OK {FLIP_INDEX_NAME} ({isize} "
+                             f"bytes, rebuild identical)")
+            else:
+                write_export(document, directory)
+                line = f"EXPORT OK {directory}"
+                if not args.absence:
+                    index = flip_index(args.dump, args.kb)
+                    path = write_flip_index(index, directory)
+                    drops = index["drops"]
+                    line += (f"; FLIP INDEX OK {path} ({drops['rows']:,} drop"
+                             f" rows over {drops['pairs']:,} pairs,"
+                             f" {index['vendor']['rows']:,} vendor rows,"
+                             f" {drops['stale_pairs']:,} stale pairs)")
+        except Refused as exc:
+            print(f"EXPORT FAIL {exc.code}: {exc.detail}", file=sys.stderr)
+            return 2
+        print(line)
     if args.absence:
         if args.document:
             print(json.dumps(document, indent=2, sort_keys=True))
