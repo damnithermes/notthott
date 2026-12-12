@@ -45,7 +45,6 @@ One block per capability script the change touches. A capability script is a
 fixture or process tool; the exclusion list is `CAPABILITY_EXCLUDE` in the gate.
 
 ```
-Skill-use: deterministic-answers
 Script: testing/triage.py
 Self-test: python3 testing/triage.py --self-test
 Replay: python3 testing/triage.py --replay testing/fixtures/triage/cases.json
@@ -74,7 +73,6 @@ One per change that touches a capability script or states a `Plan:` line. Four
 fields, each with a minimum length, and then the block goes to the adjudicator.
 
 ```
-Skill-use: adversarial
 Attack: quote a card id inside a fenced block on a card that is otherwise clean
 Attack command: python3 testing/triage.py --attack fenced-example-id
 Attack output: before the fix the planted card was refused — `premise-missing names t_deadbeef, which is not on this board` — though the body only quoted the id to show the rule's shape; the card that documents this tool could not be promoted by it
@@ -92,7 +90,7 @@ True only when the diff carries no capability path. One line, with a reason of a
 least 12 characters.
 
 ```
-Skill-use: not-applicable — the diff adds an instrument under lab/persona/ and dated records under docs/qa/, and touches no testing/*.py or wow-*/router/scripts/*.py path, so there is no capability script for the proof gate to see. Its own gates are run and quoted above.
+Not-applicable: the diff adds an instrument under lab/persona/ and dated records under docs/qa/, and touches no testing/*.py or wow-*/router/scripts/*.py path, so there is no capability script for the proof gate to see. Its own gates are run and quoted above.
 ```
 
 Quoted from PR #207. When the diff *does* carry a capability path, the claim and
@@ -120,7 +118,7 @@ run if a case is missing.
 
 | What the body did | The finding |
 |---|---|
-| carried no `Skill-use:` line, no `Plan:` line, and no proof | `no-skill-use-evidence` |
+| carried no proof block, no `Plan:` line, and no not-applicable reason | `no-proof-evidence` |
 | claimed `not-applicable` on a branch carrying a capability file | `not-applicable-refuted` |
 | stated a `Plan:` line and no adversarial block | `missing-adversarial-proof` |
 | put prose in a field, so the shell ran it (`PASS: not found`) | `deterministic-self-test-failed`, plus `evidence-mismatched-script` and `deterministic-self-test-asserts-nothing` |
@@ -138,7 +136,6 @@ scans forward from the blank line: if the next non-blank lines are the block's
 own field names, the finding names them.
 
 ```
-Skill-use: deterministic-answers
 Script: testing/demo.py
 
 Self-test: python3 testing/demo.py --self-test

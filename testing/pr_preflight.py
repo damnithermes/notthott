@@ -2,7 +2,7 @@
 """pr_preflight.py — refuse a bad pull-request body locally, in seconds.
 
 Six CI cycles were spent on 2026-12-05 on the *shape* of a proof block, not on
-code, at about 200 s each: no `Skill-use:` line at all; a `not-applicable` claim
+code, at about 200 s each: no proof block at all; a `not-applicable` claim
 refuted because the branch carried a capability file; a `Plan:` line silently
 demanding an adversarial block; prose inside a block executed as shell
 (`PASS: not found`); a blank line truncating a block so its fields read as
@@ -74,7 +74,7 @@ SCHEMA = "pr-preflight/1"
 # were paid for: the fixture case name, the finding code that names it, and what
 # the body was doing. `--self-test` walks this table.
 FAULTS = (
-    ("no-skill-use-line", "no-skill-use-evidence", "no Skill-use: line at all"),
+    ("no-proof-block", "no-proof-evidence", "no proof block at all"),
     ("not-applicable-refuted", "not-applicable-refuted",
      "not-applicable over a branch carrying a capability file"),
     ("plan-demands-attack", "missing-adversarial-proof",

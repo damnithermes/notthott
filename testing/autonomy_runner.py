@@ -401,7 +401,6 @@ def revert(cycle, class_name, merge_sha, repo=REPO, base="origin/main"):
             f"Revert-Of: {merge_sha}",
             f"Permit-Disabled: {class_name}",
             "",
-            "Skill-use: deterministic-answers",
             "Script: testing/autonomy_runner.py",
             "Self-test: python3 testing/autonomy_runner.py --self-test",
             "Result: PASS — the revert canaries (named refusal, idempotence, one-run",

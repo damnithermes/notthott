@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """determinism.py — every capability script stays a tool, never prose.
 
-`deterministic-answers` states the contract: a capability is a script whose
+The proof gate states the contract: a capability is a script whose
 answer is a fact over data, and it owes five properties — a `--self-test` that
 runs byte-identical twice, a `--replay` against an expectation a human wrote,
 a `BINDINGS` declaration proved by `--check-bindings`, a `--json` header
