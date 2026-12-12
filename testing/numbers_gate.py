@@ -38,12 +38,29 @@ Run: python3 testing/numbers_gate.py              (the seeded pages)
      python3 testing/numbers_gate.py --self-test  (one planted defect per rule)
      python3 testing/numbers_gate.py --json       (the claim table and findings)
      python3 testing/numbers_gate.py --only coverage
+     python3 testing/numbers_gate.py --verify-anchor     (pins derived from this
+                                                          data, not typed)
+     python3 testing/numbers_gate.py --anchor-self-test  (the defects
+                                                          --verify-anchor must catch)
+
+--verify-anchor is the mirror of --provenance-anchor: that lane proves data
+against committed pins; this proves the pins were derived from this data. It
+re-derives the pin document through the same function that backs
+--record-anchor (one derivation, no second table list), compares it
+byte-for-byte with the blob committed at HEAD -- read with `git show`, never
+the working file -- and recomputes every sha256-mode pin with a raw hashlib
+pass over the file bytes that is deliberately independent of the derivation.
+That second implementation is the point, not duplication to be deleted: it
+answers "is the pin the hash of this file?" without going through the
+recorder's arithmetic (docs/data-contract.md promise 2; card t_d775002d).
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import html as html_module
+import io
 import json
 import os
 import re
@@ -1704,6 +1721,7 @@ ANCHOR_CLIENT_SQLITE = (f"wow-sync/databases/polestar/data/sources/"
 # the build-stamp column and the volatile meta keys dropped. A planted data
 # change still goes red; a routine rebuild stays green with the pins untouched.
 ANCHOR_MODES = {ANCHOR_READ_MODEL: "content", ANCHOR_CLIENT_SQLITE: "sha256"}
+ANCHOR_SCHEMA = "data-contract-anchors/2"
 ANCHOR_STAMP_COLUMNS = ("built_at",)
 ANCHOR_VOLATILE_META_KEYS = ("built_at", "objectives_checked_at",
                              "hotfix_stale")
@@ -1827,23 +1845,25 @@ def _anchor_delta(previous, document):
     return lines
 
 
-def record_anchor(home, anchor):
-    """Write the pin document from the data tree. A record is a reviewed commit.
+def derive_anchor_document(home):
+    """The pin document the data tree at `home` derives to.
 
-    Recording reads the sqlite files the pages read and writes their digests. It
-    verifies nothing about where those bytes came from: the review of the diff is
-    what says the new bytes are the ones the sources justify, per
-    docs/data-contract.md ("a deliberate rebuild needs review of new bytes and
-    new pins in one commit").
+    One derivation, two consumers: --record-anchor writes it as a reviewed
+    commit, and --verify-anchor re-derives through this same function and
+    compares with the committed blob. The table walk, the volatile-key drop
+    list and the ordering rule live here and nowhere else; docs/qa/PREFLIGHT.md
+    names a second implementation of the rule as the bug this repository keeps
+    catching. Refusals come back as (kind, message) pairs, each message
+    already naming its target, so every caller prefixes its own mode name.
     """
     import hashlib
-    anchor = Path(anchor)
     files = {}
+    refusals = []
     for relative, mode in ANCHOR_MODES.items():
         path = Path(home) / relative
         if not path.is_file():
-            print(f"UNVERIFIED record-anchor: missing {path}")
-            return 3
+            refusals.append(("UNVERIFIED", f"missing {path}"))
+            return None, refusals
         if mode == "sha256":
             with path.open("rb") as handle:
                 files[relative] = {
@@ -1853,9 +1873,8 @@ def record_anchor(home, anchor):
             continue
         content, gaps = read_model_content(path)
         if gaps:
-            for gap in gaps:
-                print(f"FAIL record-anchor: {relative} {gap}")
-            return 1
+            refusals.extend(("FAIL", f"{relative} {gap}") for gap in gaps)
+            return None, refusals
         files[relative] = {
             "mode": "content",
             "exclude": {
@@ -1866,13 +1885,37 @@ def record_anchor(home, anchor):
             "tables": content,
         }
     document = {
-        "schema": "data-contract-anchors/2",
+        "schema": ANCHOR_SCHEMA,
         "build": PIN,
         "recipe": "python3 testing/numbers_gate.py --provenance-anchor",
         "files": files,
     }
+    return document, []
+
+
+def _anchor_text(document):
+    """The one serialization both the recorder and the verifier produce."""
+    return json.dumps(document, indent=2) + "\n"
+
+
+def record_anchor(home, anchor):
+    """Write the pin document from the data tree. A record is a reviewed commit.
+
+    Recording reads the sqlite files the pages read and writes their digests. It
+    verifies nothing about where those bytes came from: the review of the diff is
+    what says the new bytes are the ones the sources justify, per
+    docs/data-contract.md ("a deliberate rebuild needs review of new bytes and
+    new pins in one commit"). --verify-anchor closes that loop: it re-derives
+    through the same function and compares with the blob committed at HEAD.
+    """
+    anchor = Path(anchor)
+    document, refusals = derive_anchor_document(home)
+    if document is None:
+        for kind, message in refusals:
+            print(f"{kind} record-anchor: {message}")
+        return 3 if all(kind == "UNVERIFIED" for kind, _ in refusals) else 1
+    text = _anchor_text(document)
     previous = anchor.read_text(encoding="utf-8") if anchor.is_file() else ""
-    text = json.dumps(document, indent=2) + "\n"
     if text == previous:
         print(f"record-anchor: unchanged {anchor}")
         return 0
@@ -1958,6 +2001,298 @@ def provenance_anchor(home, anchor):
     for line in unverified + failures:
         print(line)
     return 1 if failures else 3 if unverified else 0
+
+
+def _raw_sha256(path):
+    """The independent recomputation: raw hashlib, chunk by chunk, over the file.
+
+    This is deliberately a second implementation -- manual digest updates
+    instead of hashlib.file_digest inside the derivation, and no code path
+    shared with the recorder -- because it answers a different question: not
+    "what does the recorder compute" but "is the committed pin the hash of this
+    file?", computed without repo arithmetic (docs/data-contract.md promise 2;
+    case 3: the normal CSV self-digest cannot satisfy this check). Deleting it
+    as duplication would delete the check. Card t_d775002d.
+    """
+    import hashlib
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as handle:
+        while True:
+            chunk = handle.read(1 << 20)
+            if not chunk:
+                break
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _committed_anchor_text(anchor, repo_root):
+    """The blob committed at HEAD for `anchor`, read with `git show`.
+
+    The working file is never the source: a tampered checkout must not be able
+    to agree with a tampered pin. Returns (text, None), or (None, reason).
+    """
+    try:
+        relative = Path(anchor).resolve().relative_to(Path(repo_root).resolve())
+    except (ValueError, OSError):
+        return None, (f"anchor {anchor} is not inside repository {repo_root}; "
+                      f"verification reads committed blobs only")
+    command = ["git", "-C", str(repo_root), "show",
+               f"HEAD:{relative.as_posix()}"]
+    done = subprocess.run(command, capture_output=True, text=True)
+    if done.returncode != 0:
+        detail = (done.stderr or "").strip().splitlines()
+        return None, (f"`{' '.join(command)}` failed: "
+                      f"{detail[0] if detail else 'no blob at HEAD'}")
+    return done.stdout, None
+
+
+def verify_anchor(home, anchor, repo_root=None, committed_text=None):
+    """Prove the committed pins are derived from this data, not typed.
+
+    --provenance-anchor verifies data against pins; this is the mirror. It
+    re-derives the pin document through the same function that backs
+    --record-anchor (one derivation, no second table list), compares it
+    byte-for-byte with the blob committed at HEAD -- read with `git show`,
+    never the working file -- and recomputes every sha256-mode pin with the
+    independent raw-hashlib pass in _raw_sha256. Exit codes follow the contract:
+    0 derived and identical, 1 a named mismatch, 3 the data or the committed
+    blob is absent (UNVERIFIED, never PASS).
+
+    What it cannot cover: whether the builder's science is sound (a pin is not
+    proof beyond these two files), and any database outside ANCHOR_MODES.
+    `repo_root` and `committed_text` are injection points for
+    --anchor-self-test, never production overrides.
+    """
+    repo_root = Path(repo_root) if repo_root is not None else ROOT
+    anchor = Path(anchor)
+    failures = []
+    unverified = []
+
+    if committed_text is None:
+        committed_text, reason = _committed_anchor_text(anchor, repo_root)
+        if committed_text is None:
+            print(f"UNVERIFIED verify-anchor: {reason}")
+            return 3
+    try:
+        committed = json.loads(committed_text)
+    except ValueError as exc:
+        print(f"FAIL verify-anchor: the committed blob is not JSON: {exc}")
+        return 1
+    pinned_files = committed.get("files") or {}
+    if (committed.get("schema") != ANCHOR_SCHEMA
+            or committed.get("build") != PIN
+            or set(pinned_files) != set(ANCHOR_MODES)):
+        print("FAIL verify-anchor: the committed blob shape drifted "
+              f"(schema={committed.get('schema')!r}, "
+              f"build={committed.get('build')!r}, "
+              f"files={sorted(pinned_files)})")
+        return 1
+
+    # The independent recomputation runs ahead of everything that shares code
+    # with the recorder: raw hashlib over the file bytes vs the committed pin.
+    for relative, mode in ANCHOR_MODES.items():
+        if mode != "sha256":
+            continue
+        path = Path(home) / relative
+        if not path.is_file():
+            unverified.append(f"UNVERIFIED verify-anchor: missing {path}")
+            continue
+        expected = str((pinned_files.get(relative) or {}).get("sha256") or "")
+        actual = _raw_sha256(path)
+        if actual != expected:
+            failures.append(
+                f"FAIL verify-anchor: {relative} sha256 recomputed from the "
+                f"file bytes does not match the committed pin: expected "
+                f"{expected} found {actual}")
+        else:
+            print(f"PASS verify-anchor: {relative} sha256 {actual} recomputed "
+                  f"independently of the derivation")
+
+    document, refusals = derive_anchor_document(home)
+    if document is None:
+        for kind, message in refusals:
+            line = f"{kind} verify-anchor: {message}"
+            (failures if kind == "FAIL" else unverified).append(line)
+    else:
+        derived_text = _anchor_text(document)
+        if derived_text != committed_text:
+            before = len(failures)
+            for field in ("schema", "build", "recipe"):
+                if document.get(field) != committed.get(field):
+                    failures.append(
+                        f"FAIL verify-anchor: {field} re-derived "
+                        f"{document.get(field)!r}, committed "
+                        f"{committed.get(field)!r}")
+            failures.extend(f"FAIL verify-anchor: {line}"
+                            for line in _anchor_delta(committed_text, document))
+            if len(failures) == before:
+                failures.append(
+                    "FAIL verify-anchor: the re-derived document differs from "
+                    "the committed blob outside the summaries above (shape, "
+                    "exclusions or recipe)")
+        elif not failures and not unverified:
+            tables = sum(len((pinned_files.get(rel) or {}).get("tables") or {})
+                         for rel, mode in ANCHOR_MODES.items()
+                         if mode == "content")
+            print(f"PASS verify-anchor: re-derived byte-identical to the blob "
+                  f"committed at HEAD ({len(pinned_files)} files, {tables} "
+                  f"pinned tables)")
+
+    for line in unverified + failures:
+        print(line)
+    return 1 if failures else 3 if unverified else 0
+
+
+def anchor_self_test(args):
+    """The canary for --verify-anchor: every plant must go red by name.
+
+    Controls on a composed tree inside one TemporaryDirectory that restores
+    itself: a clean recorded tree verifies through the real `git show` loader;
+    one planted r_zones row under an untouched pin goes red naming the table;
+    a hand-edited (typed) sha256 in the committed blob goes red naming its
+    table; the client sqlite's bytes move while the digest it records for its
+    own CSV source does not, and the independent raw-hash pass goes red naming
+    the file; a missing database is UNVERIFIED exit 3; and a blob git cannot
+    resolve is UNVERIFIED, never PASS. Nothing here touches the committed
+    anchors.json or the live data tree. CONTRIBUTING.md: a gate without a
+    canary is decoration.
+    """
+    fixture_read = Path(args.fixture) / "read.db"
+    if not fixture_read.is_file():
+        print(f"FAIL anchor-self-test: no fixture read model at {fixture_read}")
+        return 1
+    with tempfile.TemporaryDirectory(prefix="anchor-selftest-") as temporary:
+        temp = Path(temporary)
+        home = temp / "home"
+        read_model = home / ANCHOR_READ_MODEL
+        read_model.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(fixture_read, read_model)
+        client = home / ANCHOR_CLIENT_SQLITE
+        client.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(client) as conn:
+            conn.executescript(
+                "CREATE TABLE meta(sha256 TEXT); "
+                "INSERT INTO meta VALUES('unchanged CSV digest'); "
+                "CREATE TABLE items(value INTEGER); "
+                "INSERT INTO items VALUES(1)")
+        repo = temp / "repo"
+        repo.mkdir()
+        committed = repo / "anchors.json"
+
+        def git(*cmd):
+            done = subprocess.run(["git", "-C", str(repo), *cmd],
+                                  capture_output=True, text=True)
+            if done.returncode != 0:
+                raise RuntimeError(
+                    f"git {' '.join(cmd)}: {(done.stderr or '').strip()}")
+            return done.stdout
+
+        git("init", "-q")
+        if record_anchor(home, committed):
+            print("FAIL anchor-self-test: recording the composed tree refused")
+            return 1
+        git("add", "anchors.json")
+        git("-c", "user.name=anchor-self-test",
+            "-c", "user.email=anchor-self-test@invalid",
+            "commit", "-qm", "recorded pins")
+        pristine_read = temp / "read-model.pristine"
+        pristine_client = temp / "client.pristine"
+        pristine_committed = temp / "anchors.pristine.json"
+        shutil.copyfile(read_model, pristine_read)
+        shutil.copyfile(client, pristine_client)
+        shutil.copyfile(committed, pristine_committed)
+
+        def run_verify():
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                rc = verify_anchor(home, committed, repo_root=repo)
+            return rc, buffer.getvalue()
+
+        def expect_red(label, rc, output, needles):
+            if rc != 1 or not all(needle in output for needle in needles):
+                print(f"FAIL anchor-self-test: {label} escaped (rc={rc}); "
+                      f"output:\\n{output.strip()}")
+                return False
+            print(f"PASS verify-anchor: {label}")
+            return True
+
+        # Control 1: the clean recorded tree verifies through the real loader.
+        rc, output = run_verify()
+        if rc != 0:
+            print(f"FAIL anchor-self-test: the clean tree did not verify "
+                  f"(rc={rc}); output:\\n{output.strip()}")
+            return 1
+        print("PASS verify-anchor: clean recorded tree re-derived "
+              "byte-identical to the committed blob via git show")
+
+        # Control 2: one planted r_zones row under an untouched pin.
+        with sqlite3.connect(read_model) as conn:
+            conn.execute("UPDATE r_zones SET name = name || ' (planted)' "
+                         "WHERE area_id = (SELECT min(area_id) FROM r_zones)")
+        rc, output = run_verify()
+        if not expect_red("a planted r_zones row went red naming r_zones",
+                          rc, output, ("r_zones", "FAIL verify-anchor")):
+            return 1
+        shutil.copyfile(pristine_read, read_model)
+
+        # Control 3: a typed pin -- one hex digit of a committed table digest
+        # edited by hand -- goes red naming its table. This is the direct
+        # answer to "were the pins derived or typed".
+        document = json.loads(pristine_committed.read_text(encoding="utf-8"))
+        entry = document["files"][ANCHOR_READ_MODEL]["tables"]["r_items"]
+        old = entry["sha256"]
+        entry["sha256"] = ("0" if old[0] != "0" else "1") + old[1:]
+        typed_text = json.dumps(document, indent=2) + "\n"
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            rc = verify_anchor(home, committed, repo_root=repo,
+                               committed_text=typed_text)
+        if not expect_red("a hand-edited sha256 went red naming r_items",
+                          rc, buffer.getvalue(), ("r_items", "FAIL verify-anchor")):
+            return 1
+
+        # Control 4: the client sqlite's bytes move while the digest it records
+        # for its own CSV source does not; the independent pass must catch it.
+        with sqlite3.connect(client) as conn:
+            conn.execute("UPDATE items SET value = 2")
+            untouched = conn.execute("SELECT sha256 FROM meta").fetchone()[0]
+        if untouched != "unchanged CSV digest":
+            print("FAIL anchor-self-test: the planted client change also moved "
+                  "the CSV digest")
+            return 1
+        rc, output = run_verify()
+        if not expect_red("the planted client sqlite went red naming the file "
+                          "with its CSV digest unchanged",
+                          rc, output, (ANCHOR_CLIENT_SQLITE, "FAIL verify-anchor")):
+            return 1
+        shutil.copyfile(pristine_client, client)
+
+        # Control 5: a missing database is UNVERIFIED, never PASS.
+        read_model.unlink()
+        rc, output = run_verify()
+        if rc != 3 or "UNVERIFIED" not in output or str(read_model) not in output:
+            print(f"FAIL anchor-self-test: a missing sqlite was not an "
+                  f"UNVERIFIED exit (rc={rc}); output:\\n{output.strip()}")
+            return 1
+        print("PASS verify-anchor: a missing sqlite exits 3, not PASS")
+        shutil.copyfile(pristine_read, read_model)
+
+        # Control 6: a blob git cannot resolve is UNVERIFIED, never PASS.
+        empty = temp / "repo-empty"
+        empty.mkdir()
+        subprocess.run(["git", "-C", str(empty), "init", "-q"], check=True)
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            rc = verify_anchor(home, empty / "anchors.json", repo_root=empty)
+        if rc != 3 or "UNVERIFIED" not in buffer.getvalue():
+            print(f"FAIL anchor-self-test: an unresolvable committed blob was "
+                  f"not UNVERIFIED (rc={rc})")
+            return 1
+        print("PASS verify-anchor: a blob git cannot resolve exits 3")
+
+    print("PASS anchor-self-test: clean green; planted r_zones row, typed pin, "
+          "client sqlite bytes, missing db and unresolvable blob each named red")
+    return 0
 
 
 def contract_self_test(args):
@@ -2104,6 +2439,14 @@ def parse_args(argv):
     parser.add_argument("--record-anchor", action="store_true",
                         help="write the pin document from the data tree "
                              "(a reviewed commit, not a verification)")
+    parser.add_argument("--verify-anchor", action="store_true",
+                        help="re-derive the pins through the --record-anchor "
+                             "derivation and compare byte-for-byte with the "
+                             "blob committed at HEAD (the mirror of "
+                             "--provenance-anchor)")
+    parser.add_argument("--anchor-self-test", action="store_true",
+                        help="the planted defects --verify-anchor must catch "
+                             "by name")
     parser.add_argument("--home", type=Path, default=Path(os.environ.get(
         "NOTTHOTT_CONTRACT_HOME", os.environ.get("NOTTHOTT_HOME", ROOT))))
     parser.add_argument("--anchor", type=Path, default=ROOT / "testing/fixtures/data-contract/anchors.json")
@@ -2127,6 +2470,10 @@ def main(argv=None):
         return record_anchor(args.home, args.anchor)
     if args.provenance_anchor:
         return provenance_anchor(args.home, args.anchor)
+    if args.verify_anchor:
+        return verify_anchor(args.home, args.anchor)
+    if args.anchor_self_test:
+        return anchor_self_test(args)
     if args.contract_self_test:
         return _with_fixture_home(args, contract_self_test)
     if args.self_test:
