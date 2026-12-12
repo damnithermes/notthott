@@ -877,6 +877,14 @@ def suggestions(read_conn, term):
                 "id": entity_id,
                 "name": best["name"],
                 "href": f"/{SEARCH_KIND_PATHS[kind]}/{entity_id}",
+                # The tier's class name from quality_class, or "" when the
+                # client recorded no tier. Computed here so the box's script
+                # only wears it under the `q-` convention the sheets spell,
+                # and never invents a tier of its own. A kind that carries
+                # no quality, or a row whose quality is absent, answers ""
+                # and stays unpainted — the honest absence, never a borrowed
+                # tier (the unrecorded-quality rule, at the box).
+                "class": quality_class(best.get("quality")),
             },
         ))
     ranked.sort(key=lambda entry: entry[:3])
