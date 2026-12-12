@@ -456,8 +456,10 @@ def assignable_profiles() -> set[str]:
     """The assignees the dispatcher can spawn, borrowed from the board check.
 
     One definition, two readers: `board_health.py` reports the live board and
-    this audit refuses the same name before promotion. `teammates` is the
-    plugin's lane; a crew nickname is chosen with teammate_assign, not here.
+    this audit refuses the same name before promotion. The crew seats are Hermes
+    profiles now (`fry`, `bender`, `amy`, `dwight`, `bender-seek`), so a seat
+    name is exactly what belongs on a card; `teammates` is the retired lane and
+    still resolves because historical rows carry it.
     """
     import board_health
 
@@ -491,9 +493,8 @@ def audit(cards: list[dict], primary: Path | None = None,
     # A card assigned to a name no profile answers to is a card the dispatcher
     # skips as a terminal lane. This runs over every open card, not only the
     # live lanes: triage is exempt from the template, not from being
-    # dispatchable, and triage is where a crew nickname gets typed in. Crew
-    # nicknames live in the teammate layer; the board takes `teammates` and
-    # nothing else from it.
+    # dispatchable, and triage is where a name gets typed in. A crew seat is a
+    # profile the dispatcher spawns; a name no profile answers to is the finding.
     known = assignable_profiles()
     for card in cards:
         if (card.get("status") or "") in ("done", "archived"):
@@ -504,8 +505,8 @@ def audit(cards: list[dict], primary: Path | None = None,
             fail.append({
                 "kind": "unassignable", "id": cid,
                 "detail": f"{cid} is assigned to {assignee!r}, which the dispatcher "
-                          f"cannot spawn; assign 'teammates' and choose the crew "
-                          f"member with teammate_assign",
+                          f"cannot spawn; assign a profile, which is what a crew "
+                          f"seat is",
             })
 
     for card in live:
@@ -1095,15 +1096,16 @@ def self_test() -> int:
         return 1
     print("ok   canary merge claim in a body")
 
-    # A crew nickname is not a profile. The board takes `teammates` and the
-    # dispatcher routes it; `bender` on the board is a card nobody picks up.
+    # A name no profile answers to is a card nobody picks up. The planted name is
+    # deliberately not a crew seat: every seat is a profile now, so planting one
+    # would prove nothing.
     named = merge_case("", body=GOOD)
-    named["assignee"] = "bender"
+    named["assignee"] = "not-a-profile"
     result = audit([named], primary=primary)
     if not any(f["kind"] == "unassignable" for f in result["fail"]):
-        print(f"FAIL canary crew nickname on the board: {json.dumps(result)}")
+        print(f"FAIL canary unknown assignee on the board: {json.dumps(result)}")
         return 1
-    print("ok   canary crew nickname on the board")
+    print("ok   canary unknown assignee on the board")
 
     lane = merge_case("", body=GOOD)
     lane["assignee"] = "teammates"
@@ -1114,13 +1116,21 @@ def self_test() -> int:
     print("ok   canary teammates lane accepted")
 
     triaged = merge_case("", body=GOOD)
-    triaged["assignee"] = "bender"
+    triaged["assignee"] = "not-a-profile"
     triaged["status"] = "triage"
     result = audit([triaged], primary=primary)
     if not any(f["kind"] == "unassignable" for f in result["fail"]):
-        print(f"FAIL canary triage crew nickname on the board: {json.dumps(result)}")
+        print(f"FAIL canary triage unknown assignee on the board: {json.dumps(result)}")
         return 1
-    print("ok   canary triage crew nickname on the board")
+    print("ok   canary triage unknown assignee on the board")
+
+    seat = merge_case("", body=GOOD)
+    seat["assignee"] = "bender"
+    result = audit([seat], primary=primary)
+    if any(f["kind"] == "unassignable" for f in result["fail"]):
+        print(f"FAIL canary crew seat is a profile: {json.dumps(result)}")
+        return 1
+    print("ok   canary crew seat is a profile")
 
     history = merge_case("The #161 head was merged with a failing check, "
                          "which is why the rule exists.")
